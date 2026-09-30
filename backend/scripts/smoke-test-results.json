@@ -1,0 +1,229 @@
+{
+  "timestamp": "2026-09-29T12:04:24.083Z",
+  "backendUrl": "http://localhost:5001/api",
+  "frontendUrl": "http://localhost:5173",
+  "categories": {
+    "INFRA": [
+      {
+        "name": "Backend Health Endpoint (/api/health)",
+        "status": "PASS",
+        "durationMs": 28,
+        "details": "Status: healthy, Service: HMS Student Hostel Backend API"
+      },
+      {
+        "name": "Frontend Server Availability (Vite Port 5173)",
+        "status": "PASS",
+        "durationMs": 8,
+        "details": "Vite HTML loaded, status 200"
+      },
+      {
+        "name": "Database Connectivity (Prisma PostgreSQL)",
+        "status": "PASS",
+        "durationMs": 91,
+        "details": "Database online: 88 students, 10 staff/admins, 3 blocks, 21 rooms"
+      }
+    ],
+    "AUTH": [
+      {
+        "name": "Student Login with Valid Credentials",
+        "status": "PASS",
+        "durationMs": 135,
+        "details": "Logged in as Flexible Alloc Student 0655 (FLEX0655A, Role: STUDENT)"
+      },
+      {
+        "name": "Admin Login with Valid Credentials",
+        "status": "PASS",
+        "durationMs": 118,
+        "details": "Logged in as System Administrator (ADMIN)"
+      },
+      {
+        "name": "Reject Invalid Credentials (401)",
+        "status": "PASS",
+        "durationMs": 142,
+        "details": "Unauthorized response properly returned for incorrect password"
+      },
+      {
+        "name": "RBAC Security: Student Denied Access to Management API (403)",
+        "status": "PASS",
+        "durationMs": 7,
+        "details": "Access correctly rejected with HTTP 403"
+      },
+      {
+        "name": "Unauthenticated Call Rejection on Protected API (401)",
+        "status": "PASS",
+        "durationMs": 3,
+        "details": "Protected API rejects missing token with HTTP 401"
+      }
+    ],
+    "STUDENT": [
+      {
+        "name": "Student Dashboard Overview (/api/student/dashboard)",
+        "status": "PASS",
+        "durationMs": 25,
+        "details": "Student profile & stats loaded for Flexible Alloc Student 0655"
+      },
+      {
+        "name": "Room Details & Allocation (/api/student/my-room)",
+        "status": "PASS",
+        "durationMs": 12,
+        "details": "Block: N/A, Room: 101"
+      },
+      {
+        "name": "Mess Indent Status & Config (/api/student/mess/indent)",
+        "status": "PASS",
+        "durationMs": 6,
+        "details": "Cutoff times: Breakfast (undefined), Lunch (undefined)"
+      },
+      {
+        "name": "Mess Tokens History (/api/student/mess-tokens)",
+        "status": "PASS",
+        "durationMs": 12,
+        "details": "Token records: 0"
+      },
+      {
+        "name": "Outing History & Requests (/api/student/outing-requests)",
+        "status": "PASS",
+        "durationMs": 8,
+        "details": "Outings count: 0"
+      },
+      {
+        "name": "Leave Applications (/api/student/leaves)",
+        "status": "PASS",
+        "durationMs": 10,
+        "details": "Leaves count: 0"
+      },
+      {
+        "name": "Notifications Feed (/api/student/notifications)",
+        "status": "PASS",
+        "durationMs": 9,
+        "details": "Unread count: 2, Items: 2"
+      }
+    ],
+    "MANAGEMENT": [
+      {
+        "name": "Operational Dashboard Overview (/api/management/dashboard)",
+        "status": "PASS",
+        "durationMs": 277,
+        "details": "Occupancy: 0/0 beds"
+      },
+      {
+        "name": "Block Management Roster (/api/management/blocks)",
+        "status": "PASS",
+        "durationMs": 23,
+        "details": "Configured blocks: 3"
+      },
+      {
+        "name": "Room Allocation & Capacity Inventory (/api/management/rooms)",
+        "status": "PASS",
+        "durationMs": 21,
+        "details": "Rooms monitored: 21"
+      },
+      {
+        "name": "Mess Management: Attendance Marking Roster",
+        "status": "PASS",
+        "durationMs": 13,
+        "details": "Total students: 82, Page sample: 10"
+      },
+      {
+        "name": "Mess Management: Indent Plan & Forecast",
+        "status": "PASS",
+        "durationMs": 11,
+        "details": "Plan verified for date: 2026-09-29"
+      },
+      {
+        "name": "Outing Approvals Roster (/api/management/outings)",
+        "status": "PASS",
+        "durationMs": 11,
+        "details": "Requests: 0"
+      },
+      {
+        "name": "Outing Statistics & KPIs (/api/management/outings/stats)",
+        "status": "PASS",
+        "durationMs": 84,
+        "details": "Active inside: 0, Out: 0"
+      },
+      {
+        "name": "Leaves & Suspensions Oversight (/api/management/leaves)",
+        "status": "PASS",
+        "durationMs": 12,
+        "details": "Applications listed: 0"
+      },
+      {
+        "name": "Fee Management KPI Stats (/api/management/fee-management/kpi-stats)",
+        "status": "PASS",
+        "durationMs": 9,
+        "details": "KPI loaded: Total collections & dues reconciled"
+      },
+      {
+        "name": "Fee Collection: Student Financial Ledger (/api/management/fee-collection/students)",
+        "status": "PASS",
+        "durationMs": 10,
+        "details": "Ledger sample size: 5 students"
+      },
+      {
+        "name": "Guest Billing & Invoicing (/api/management/guest-billing/guests)",
+        "status": "PASS",
+        "durationMs": 8,
+        "details": "Registered guests: 10"
+      },
+      {
+        "name": "Outing Log History (/api/management/outing-log-history)",
+        "status": "PASS",
+        "durationMs": 11,
+        "details": "Log events: 0"
+      },
+      {
+        "name": "User Management Summary (/api/management/users/summary)",
+        "status": "PASS",
+        "durationMs": 56,
+        "details": "Total users: 98, Active: 92"
+      },
+      {
+        "name": "User Management Roles (/api/management/users/roles)",
+        "status": "PASS",
+        "durationMs": 5,
+        "details": "Supported roles: 9"
+      }
+    ]
+  },
+  "total": 29,
+  "passed": 29,
+  "failed": 0,
+  "latencies": [
+    28,
+    8,
+    91,
+    135,
+    118,
+    142,
+    7,
+    3,
+    25,
+    12,
+    6,
+    12,
+    8,
+    10,
+    9,
+    277,
+    23,
+    21,
+    13,
+    11,
+    11,
+    84,
+    12,
+    9,
+    10,
+    8,
+    11,
+    56,
+    5
+  ],
+  "metrics": {
+    "avgLatencyMs": 40,
+    "maxLatencyMs": 277,
+    "minLatencyMs": 3,
+    "passRatePercent": 100
+  }
+}

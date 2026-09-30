@@ -99,13 +99,32 @@ export const ManagementHostelApplicationsPage: React.FC<ManagementHostelApplicat
     managementApiService
       .getRooms({ blockId: selectedBlockId, status: 'ACTIVE' })
       .then((res) => {
-        setRoomsInBlock(res.rooms || []);
-        if (res.rooms && res.rooms.length > 0) {
-          // Select first available room with free capacity
-          const availableRoom = res.rooms.find(
-            (r) => (r.occupancy || 0) < r.capacity
-          ) || res.rooms[0];
-          setSelectedRoomId(availableRoom.id);
+        const roomList = res.rooms || [];
+        setRoomsInBlock(roomList);
+        if (roomList.length > 0) {
+          const prefType = (allocateModalApp?.preferredRoomType || '').trim().toLowerCase();
+          const vacantRooms = roomList.filter((r) => (r.occupancy || 0) < r.capacity);
+
+          // 1. Try to find a vacant room matching student's preferred room type
+          const matchingPrefRoom = vacantRooms.find((r) => {
+            if (!prefType) return false;
+            const rType = (r.roomType || '').toLowerCase();
+            const pDigits = prefType.match(/\d+/)?.[0];
+            const rDigits = rType.match(/\d+/)?.[0] || String(r.capacity);
+            if (pDigits && rDigits) return pDigits === rDigits;
+            return rType.includes(prefType) || prefType.includes(rType);
+          });
+
+          if (matchingPrefRoom) {
+            // Preferred room is available!
+            setSelectedRoomId(matchingPrefRoom.id);
+          } else if (vacantRooms.length > 0) {
+            // Preferred room not available, allocate what's free!
+            setSelectedRoomId(vacantRooms[0].id);
+          } else {
+            // No free rooms in this block
+            setSelectedRoomId(roomList[0].id);
+          }
         } else {
           setSelectedRoomId('');
         }
@@ -116,7 +135,7 @@ export const ManagementHostelApplicationsPage: React.FC<ManagementHostelApplicat
       .finally(() => {
         setIsLoadingRooms(false);
       });
-  }, [selectedBlockId]);
+  }, [selectedBlockId, allocateModalApp]);
 
   // Update bed options when room changes
   useEffect(() => {
@@ -492,8 +511,19 @@ export const ManagementHostelApplicationsPage: React.FC<ManagementHostelApplicat
                             onClick={() => {
                               setAllocateModalApp(app);
                               if (blocksList.length > 0) {
-                                // Default to preferred block if match found
-                                const matched = blocksList.find((b) => b.name === app.preferredBlock);
+                                // Default to preferred block if match found (by name or code)
+                                const pBlock = (app.preferredBlock || '').toLowerCase().trim();
+                                const matched = blocksList.find((b) => {
+                                  const bName = b.name.toLowerCase();
+                                  const bCode = b.code.toLowerCase();
+                                  return (
+                                    bName === pBlock ||
+                                    bCode === pBlock ||
+                                    bName.includes(pBlock) ||
+                                    pBlock.includes(bName) ||
+                                    bCode.includes(pBlock)
+                                  );
+                                });
                                 setSelectedBlockId(matched ? matched.id : blocksList[0].id);
                               }
                             }}
@@ -794,22 +824,83 @@ export const ManagementHostelApplicationsPage: React.FC<ManagementHostelApplicat
                 ) : roomsInBlock.length === 0 ? (
                   <p style={{ fontSize: '0.85rem', color: '#DC2626' }}>No active rooms in this block.</p>
                 ) : (
-                  <select
-                    value={selectedRoomId}
-                    onChange={(e) => setSelectedRoomId(e.target.value)}
-                    className="input"
-                    style={{ width: '100%', height: '38px', fontSize: '0.875rem' }}
-                  >
-                    {roomsInBlock.map((r) => {
-                      const occupied = r.occupancy || 0;
-                      const isFull = occupied >= r.capacity;
+                  <>
+                    {(() => {
+                      const currentRoom = roomsInBlock.find((r) => r.id === selectedRoomId);
+                      const prefType = (allocateModalApp.preferredRoomType || '').trim().toLowerCase();
+                      const isCurrentPrefMatch = currentRoom && prefType ? (() => {
+                        const rType = (currentRoom.roomType || '').toLowerCase();
+                        const pDigits = prefType.match(/\d+/)?.[0];
+                        const rDigits = rType.match(/\d+/)?.[0] || String(currentRoom.capacity);
+                        if (pDigits && rDigits) return pDigits === rDigits;
+                        return rType.includes(prefType) || prefType.includes(rType);
+                      })() : false;
+
+                      const vacantRooms = roomsInBlock.filter((r) => (r.occupancy || 0) < r.capacity);
+                      const hasPrefVacant = vacantRooms.some((r) => {
+                        if (!prefType) return false;
+                        const rType = (r.roomType || '').toLowerCase();
+                        const pDigits = prefType.match(/\d+/)?.[0];
+                        const rDigits = rType.match(/\d+/)?.[0] || String(r.capacity);
+                        if (pDigits && rDigits) return pDigits === rDigits;
+                        return rType.includes(prefType) || prefType.includes(rType);
+                      });
+
                       return (
-                        <option key={r.id} value={r.id} disabled={isFull}>
-                          Room {r.roomNumber} ({r.roomType || 'Standard'}) — {occupied}/{r.capacity} beds occupied {isFull ? '[FULL]' : ''}
-                        </option>
+                        <div
+                          style={{
+                            padding: '8px 12px',
+                            borderRadius: '6px',
+                            fontSize: '0.78rem',
+                            fontWeight: 600,
+                            backgroundColor: isCurrentPrefMatch ? '#F0FDF4' : vacantRooms.length > 0 ? '#FFFBEB' : '#FEF2F2',
+                            border: isCurrentPrefMatch ? '1px solid #BBF7D0' : vacantRooms.length > 0 ? '1px solid #FDE68A' : '1px solid #FECACA',
+                            color: isCurrentPrefMatch ? '#166534' : vacantRooms.length > 0 ? '#92400E' : '#991B1B',
+                            marginBottom: '0.5rem',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '6px',
+                          }}
+                        >
+                          {isCurrentPrefMatch ? (
+                            <span>
+                              ✓ Student's preferred room type ({allocateModalApp.preferredRoomType || 'Standard'}) is <strong>AVAILABLE</strong> in this block and pre-selected.
+                            </span>
+                          ) : vacantRooms.length > 0 ? (
+                            <span>
+                              ⚠ Preferred room type ({allocateModalApp.preferredRoomType || 'Standard'}) is {hasPrefVacant ? 'available in another room' : 'NOT AVAILABLE or FULL'} in this block.
+                            </span>
+                          ) : (
+                            <span>❌ All rooms in this block are currently FULL. Please switch to another hostel block above to allocate a free room.</span>
+                          )}
+                        </div>
                       );
-                    })}
-                  </select>
+                    })()}
+
+                    <select
+                      value={selectedRoomId}
+                      onChange={(e) => setSelectedRoomId(e.target.value)}
+                      className="input"
+                      style={{ width: '100%', height: '38px', fontSize: '0.875rem' }}
+                    >
+                      {roomsInBlock.map((r) => {
+                        const occupied = r.occupancy || 0;
+                        const isFull = occupied >= r.capacity;
+                        const freeBeds = r.capacity - occupied;
+                        const prefType = (allocateModalApp.preferredRoomType || '').trim().toLowerCase();
+                        const rType = (r.roomType || '').toLowerCase();
+                        const pDigits = prefType.match(/\d+/)?.[0];
+                        const rDigits = rType.match(/\d+/)?.[0] || String(r.capacity);
+                        const isPrefMatch = prefType ? (pDigits && rDigits ? pDigits === rDigits : rType.includes(prefType) || prefType.includes(rType)) : false;
+
+                        return (
+                          <option key={r.id} value={r.id} disabled={isFull}>
+                            Room {r.roomNumber} ({r.roomType || 'Standard'}){isPrefMatch ? ' [★ Preferred Type]' : ''} — {occupied}/{r.capacity} beds occupied {isFull ? '[FULL]' : `(${freeBeds} free)`}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </>
                 )}
               </div>
 

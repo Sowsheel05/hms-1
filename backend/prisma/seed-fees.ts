@@ -118,36 +118,9 @@ async function seedFees() {
       academicYearId: year2026.id,
       module: 'HOSTEL',
       category: 'REGULAR',
-      feeKind: 'MESS_FEE',
-      name: 'Annual Hostel Mess & Dining Charges',
-      amount: new Prisma.Decimal('45000.00'),
-      status: 'ACTIVE',
-    },
-    {
-      academicYearId: year2026.id,
-      module: 'HOSTEL',
-      category: 'REGULAR',
       feeKind: 'ROOM_RENT',
-      name: 'Hostel Accommodation & Room Rent',
-      amount: new Prisma.Decimal('35000.00'),
-      status: 'ACTIVE',
-    },
-    {
-      academicYearId: year2026.id,
-      module: 'COLLEGE',
-      category: 'REGULAR',
-      feeKind: 'TUITION',
-      name: 'Annual College Tuition Fee',
-      amount: new Prisma.Decimal('85000.00'),
-      status: 'ACTIVE',
-    },
-    {
-      academicYearId: year2026.id,
-      module: 'COLLEGE',
-      category: 'REGULAR',
-      feeKind: 'SPECIAL',
-      name: 'Special Institutional & Lab Amenities Fee',
-      amount: new Prisma.Decimal('15000.00'),
+      name: 'Monthly Hostel Fee',
+      amount: new Prisma.Decimal('6000.00'),
       status: 'ACTIVE',
     },
   ];
@@ -209,9 +182,16 @@ async function seedFees() {
     });
   }
 
-  // 6. Synchronize initial fee items for existing students in 2026-2027
+  // 6. Synchronize initial fee items for existing hostel students in 2026-2027
   const students = await prisma.student.findMany({
-    where: { role: 'STUDENT', isActive: true },
+    where: {
+      role: 'STUDENT',
+      isActive: true,
+      OR: [
+        { allocationStatus: 'ALLOCATED' },
+        { roomAllocations: { some: { status: 'ACTIVE' } } },
+      ],
+    },
     select: { id: true, name: true, jntuNo: true },
   });
 

@@ -93,7 +93,7 @@ async function runTests() {
   // 2. Obtain student token and verify 403
   await test('Student login cannot access management fee APIs (403 Forbidden)', async () => {
     const loginRes = await postJson('/auth/login', {
-      jntuNo: '25331A05H7',
+      jntuNo: 'HMS0001',
       password: 'Password@123',
     });
     assert.strictEqual(loginRes.status, 200);

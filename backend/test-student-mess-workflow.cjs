@@ -57,6 +57,11 @@ async function runMessWorkflowTests() {
         date: { in: [targetDateA, targetDateB] },
       },
     });
+    await prisma.messIndent.deleteMany({
+      where: {
+        date: { in: [targetDateA, targetDateB] },
+      },
+    });
 
     // TEST 1: Authenticated student access
     console.log('[TEST 1] Authenticated student access to /api/student/mess-tokens...');
@@ -459,6 +464,11 @@ async function runMessWorkflowTests() {
 
     // Cleanup test records
     await prisma.messToken.deleteMany({
+      where: {
+        date: { in: [targetDateA, targetDateB] },
+      },
+    });
+    await prisma.messIndent.deleteMany({
       where: {
         date: { in: [targetDateA, targetDateB] },
       },

@@ -27,6 +27,7 @@ import adminNotificationRouter from './admin-notification.routes';
 import hostelApplicationManagementRouter from './hostel-application-management.routes';
 import biometricRoutes from './biometric.routes';
 import collegeRoutes from './college.routes';
+import complaintManagementRouter from './complaint-management.routes';
 import { auditService } from '../services/audit.service';
 
 
@@ -50,6 +51,7 @@ router.use('/notifications', adminNotificationRouter);
 router.use('/hostel-applications', hostelApplicationManagementRouter);
 router.use('/colleges', collegeRoutes);
 router.use('/biometric', biometricRoutes);
+router.use('/complaints', complaintManagementRouter);
 
 
 /**

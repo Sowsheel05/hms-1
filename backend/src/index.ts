@@ -8,9 +8,11 @@ import messRoutes from './routes/mess.routes';
 import outingRoutes from './routes/outing.routes';
 import leaveRoutes from './routes/leave.routes';
 import notificationRoutes from './routes/notification.routes';
+import complaintRoutes from './routes/complaint.routes';
 import managementRoutes from './routes/management.routes';
 import hostelApplicationRoutes from './routes/hostel-application.routes';
 import biometricRoutes, { testBiometricRouter } from './routes/biometric.routes';
+import { monthlyFeeService } from './services/monthly-fee.service';
 
 const app = express();
 
@@ -69,6 +71,7 @@ app.use('/api/student', dashboardRoutes);
 app.use('/api/student', roomRoutes);
 app.use('/api/student', messRoutes);
 app.use('/api/student', outingRoutes);
+app.use('/api/student', complaintRoutes);
 app.use('/api/student', leaveRoutes);
 app.use('/api/student', notificationRoutes);
 app.use('/api/student', biometricRoutes);
@@ -99,6 +102,7 @@ app.use((err: any, req: express.Request, res: express.Response, next: express.Ne
 const server = app.listen(config.port, () => {
   console.log(`HMS Backend Server running on port ${config.port}`);
   console.log(`Health check: http://localhost:${config.port}/api/health`);
+  monthlyFeeService.startMonthlyFeeScheduler();
 });
 
 server.on('error', (err: any) => {

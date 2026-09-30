@@ -28,12 +28,15 @@ export interface RequestMetrics {
   pendingLeaves: number;
   activeLeaves: number;
   activeSuspensions: number;
+  openComplaints?: number;
+  inProgressComplaints?: number;
+  resolvedComplaints?: number;
   actionableTotal: number;
 }
 
 export interface AttentionItem {
   id: string;
-  category: 'OUTING' | 'LEAVE' | 'SUSPENSION';
+  category: 'OUTING' | 'LEAVE' | 'SUSPENSION' | 'COMPLAINT';
   title: string;
   count: number;
   urgency: 'HIGH' | 'MEDIUM' | 'LOW';
@@ -99,9 +102,15 @@ export class ManagementService {
       studentWhere.collegeCode = collegeCode;
     }
     if (hostelScope === 'BOYS') {
-      studentWhere.blockName = { contains: 'Boys', mode: 'insensitive' };
+      studentWhere.OR = [
+        { blockName: { contains: 'Boys', mode: 'insensitive' } },
+        { blockName: { startsWith: 'BH', mode: 'insensitive' } },
+      ];
     } else if (hostelScope === 'GIRLS') {
-      studentWhere.blockName = { contains: 'Girls', mode: 'insensitive' };
+      studentWhere.OR = [
+        { blockName: { contains: 'Girls', mode: 'insensitive' } },
+        { blockName: { startsWith: 'GH', mode: 'insensitive' } },
+      ];
     }
 
     // 1. Fetch Students (active in system)
@@ -208,9 +217,21 @@ export class ManagementService {
       roomWhere.block = { collegeCode };
     }
     if (hostelScope === 'BOYS') {
-      roomWhere.block = { ...(roomWhere.block || {}), name: { contains: 'Boys', mode: 'insensitive' } };
+      roomWhere.block = {
+        ...(roomWhere.block || {}),
+        OR: [
+          { name: { contains: 'Boys', mode: 'insensitive' } },
+          { name: { startsWith: 'BH', mode: 'insensitive' } },
+        ],
+      };
     } else if (hostelScope === 'GIRLS') {
-      roomWhere.block = { ...(roomWhere.block || {}), name: { contains: 'Girls', mode: 'insensitive' } };
+      roomWhere.block = {
+        ...(roomWhere.block || {}),
+        OR: [
+          { name: { contains: 'Girls', mode: 'insensitive' } },
+          { name: { startsWith: 'GH', mode: 'insensitive' } },
+        ],
+      };
     }
 
     const dbRooms = await prisma.room.findMany({
@@ -318,6 +339,9 @@ export class ManagementService {
       pendingLeaves,
       activeLeaves,
       activeSuspensions,
+      openComplaints,
+      inProgressComplaints,
+      resolvedComplaints,
     ] = await Promise.all([
       prisma.outingRequest.count({ where: { status: 'PENDING' } }),
       prisma.outingRequest.count({ where: { status: 'APPROVED' } }),
@@ -331,9 +355,12 @@ export class ManagementService {
         },
       }),
       prisma.suspension.count({ where: { status: 'ACTIVE' } }),
+      prisma.complaint.count({ where: { status: 'OPEN' } }),
+      prisma.complaint.count({ where: { status: 'IN_PROGRESS' } }),
+      prisma.complaint.count({ where: { status: { in: ['RESOLVED', 'CLOSED'] } } }),
     ]);
 
-    const actionableTotal = pendingOutings + pendingLeaves;
+    const actionableTotal = pendingOutings + pendingLeaves + openComplaints;
 
     // 8. Actionable Attention Items
     const attention: AttentionItem[] = [];
@@ -465,6 +492,9 @@ export class ManagementService {
         pendingLeaves,
         activeLeaves: onLeave,
         activeSuspensions,
+        openComplaints,
+        inProgressComplaints,
+        resolvedComplaints,
         actionableTotal,
       },
       attention,

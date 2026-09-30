@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Menu, LogOut, ChevronDown, RotateCw, Radio, Shield, Building2, Check } from 'lucide-react';
+import { Menu, LogOut, ChevronDown, Radio, Shield, Building2, Check } from 'lucide-react';
 import { ManagementUser, CollegeItem, managementApiService } from '../services/api';
 
 interface ManagementHeaderProps {
@@ -261,20 +261,6 @@ export const ManagementHeader: React.FC<ManagementHeaderProps> = ({
           <span className="realtime-text">{isRealtimeConnected ? 'Live SSE' : 'Connecting'}</span>
         </div>
 
-        {/* Sync / Refresh Button */}
-        {onRefresh && (
-          <button
-            type="button"
-            onClick={onRefresh}
-            disabled={isRefreshing}
-            className="sync-btn desktop-header-control"
-            title="Refresh dashboard metrics from PostgreSQL"
-            aria-label="Refresh metrics"
-          >
-            <RotateCw size={16} className={isRefreshing ? 'spin-anim' : ''} />
-            <span className="sync-btn-label">Sync</span>
-          </button>
-        )}
 
         {/* Management User Profile Menu */}
         <div className="profile-dropdown-wrapper" ref={profileMenuRef}>

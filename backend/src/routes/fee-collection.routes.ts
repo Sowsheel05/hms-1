@@ -7,6 +7,7 @@ import {
   requireRoles,
 } from '../middleware/management.middleware';
 import { feeCollectionService } from '../services/fee-collection.service';
+import { monthlyFeeService } from '../services/monthly-fee.service';
 import { prisma } from '../services/prisma.service';
 
 const router = Router();
@@ -52,6 +53,9 @@ const FINANCIAL_ADMIN_ROLES = [
   'CHIEF_WARDEN',
   'CHIEF_WARDEN_BOYS',
   'CHIEF_WARDEN_GIRLS',
+  'WARDEN',
+  'WARDEN_BOYS',
+  'WARDEN_GIRLS',
   'OFFICE_STAFF',
   'FINANCE_OFFICER',
   'COLLEGE_DIRECTOR',
@@ -225,6 +229,7 @@ router.post(
     try {
       const {
         studentId,
+        studentIds,
         academicYearId,
         feeType,
         module,
@@ -234,29 +239,102 @@ router.post(
         endDate,
         workingDays,
         dailyRate,
+        markAsPaid,
+        paymentMethod,
+        bankAccountId,
+        upiApp,
+        upiReference,
+        chequeNumber,
+        bankName,
+        sbiCollectReference,
+        receivedBy,
+        verifiedBy,
       } = req.body;
 
-      if (!studentId || !academicYearId || !feeType) {
-        res.status(400).json({ success: false, message: 'studentId, academicYearId, and feeType are required.' });
+      // Extract target student IDs
+      const targetIds: string[] = [];
+      if (Array.isArray(studentIds) && studentIds.length > 0) {
+        studentIds.forEach((id: any) => {
+          if (typeof id === 'string' && id.trim()) targetIds.push(id.trim());
+        });
+      } else if (studentId && typeof studentId === 'string' && studentId.trim()) {
+        targetIds.push(studentId.trim());
+      }
+
+      if (targetIds.length === 0 || !academicYearId || !feeType) {
+        res.status(400).json({ success: false, message: 'At least one student, academicYearId, and feeType are required.' });
         return;
       }
 
-      const item = await feeCollectionService.addExtraFee({
-        studentId,
-        academicYearId,
-        feeType,
-        module,
-        amount,
-        isBiometricAttendance: !!isBiometricAttendance,
-        startDate,
-        endDate,
-        workingDays,
-        dailyRate,
-        actorId: req.managementUser!.id,
-        actorRole: req.managementUser!.role,
-      });
+      const results = [];
+      const errors = [];
 
-      res.status(201).json({ success: true, feeItem: item, message: `Extra fee '${item.feeType}' added successfully.` });
+      for (const sId of targetIds) {
+        try {
+          const item = await feeCollectionService.addExtraFee({
+            studentId: sId,
+            academicYearId,
+            feeType,
+            module,
+            amount,
+            isBiometricAttendance: !!isBiometricAttendance,
+            startDate,
+            endDate,
+            workingDays,
+            dailyRate,
+            actorId: req.managementUser!.id,
+            actorRole: req.managementUser!.role,
+          });
+
+          // Optional: automatically record payment if markAsPaid is true
+          if (markAsPaid && bankAccountId && paymentMethod) {
+            try {
+              const paymentAmount = Number(item.totalFee);
+              await feeCollectionService.recordPayment({
+                studentId: sId,
+                academicYearId,
+                feeItemId: item.id,
+                amount: paymentAmount,
+                paymentMethod: paymentMethod as any,
+                bankAccountId,
+                upiApp,
+                upiReference: upiReference || `EXT-${Date.now()}-${sId.slice(-4)}`,
+                chequeNumber,
+                bankName,
+                receivedBy: receivedBy || req.managementUser?.name || 'Admin',
+                sbiCollectReference,
+                verifiedBy: verifiedBy || req.managementUser?.name || 'Admin',
+                actorId: req.managementUser!.id,
+                actorRole: req.managementUser!.role,
+              });
+            } catch (payErr: any) {
+              console.error(`Auto-payment for extra fee failed for student ${sId}:`, payErr);
+            }
+          }
+
+          results.push(item);
+        } catch (err: any) {
+          errors.push({ studentId: sId, error: err.message });
+        }
+      }
+
+      if (results.length === 0 && errors.length > 0) {
+        res.status(400).json({ success: false, message: errors[0].error || 'Failed to add extra fee.' });
+        return;
+      }
+
+      const feeTypeName = results[0]?.feeType || feeType;
+      const paidMsg = markAsPaid ? ' and marked as PAID' : '';
+      const countMsg = results.length === 1 ? '1 student' : `${results.length} students`;
+
+      res.status(201).json({
+        success: true,
+        count: results.length,
+        feeItem: results[0],
+        feeItems: results,
+        message: `Extra fee '${feeTypeName}' successfully added to ${countMsg}${paidMsg}.`,
+        errors: errors.length > 0 ? errors : undefined,
+      });
     } catch (error: any) {
       res.status(400).json({ success: false, message: error.message || 'Failed to add extra fee.' });
     }
@@ -320,6 +398,27 @@ router.post(
       });
     } catch (error: any) {
       res.status(400).json({ success: false, message: error.message || 'Fee synchronization failed.' });
+    }
+  }
+);
+
+// =========================================================================
+// 7b. CHARGE MONTHLY HOSTEL FEES (₹6,000 DEFAULT FOR HOSTEL RESIDENTS)
+// =========================================================================
+router.post(
+  '/charge-monthly-fees',
+  requireRoles(...FINANCIAL_ADMIN_ROLES),
+  async (req: AuthenticatedManagementRequest, res: Response): Promise<void> => {
+    try {
+      const result = await monthlyFeeService.chargeMonthlyHostelFees(
+        new Date(),
+        req.managementUser!.id,
+        req.managementUser!.role
+      );
+
+      res.json(result);
+    } catch (error: any) {
+      res.status(400).json({ success: false, message: error.message || 'Monthly fee billing failed.' });
     }
   }
 );

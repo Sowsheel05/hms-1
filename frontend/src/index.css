@@ -22853,11 +22853,11 @@ input[type="checkbox"] {
   border: 1px solid #6EE7B7;
 }
 
-/* CALM ABSENT BADGE - Neutral Slate, NO loud red */
+/* ABSENT BADGE - Red */
 .roster-badge.att-absent {
-  background: #F1F5F9;
-  color: #475569;
-  border: 1px solid #CBD5E1;
+  background: #FEF2F2;
+  color: #DC2626;
+  border: 1px solid #FECACA;
 }
 
 .roster-badge.att-pending {
@@ -22904,12 +22904,12 @@ input[type="checkbox"] {
   box-shadow: 0 1px 2px rgba(16, 185, 129, 0.25);
 }
 
-/* CALM ABSENT ACTIVE BUTTON - Clean Slate, NO loud red */
+/* ABSENT ACTIVE BUTTON - Red */
 .roster-btn.active-absent {
-  background: #475569;
+  background: #EF4444;
   color: #FFFFFF;
   font-weight: 700;
-  box-shadow: 0 1px 2px rgba(71, 85, 105, 0.2);
+  box-shadow: 0 1px 2px rgba(239, 68, 68, 0.25);
 }
 
 .roster-detail-link {
@@ -23144,11 +23144,11 @@ input[type="checkbox"] {
   border: 1px solid #6EE7B7;
 }
 
-/* CALM ABSENT CHIP - NO LOUD RED */
+/* ABSENT CHIP - Red */
 .chip-attendance.absent {
-  background: #F1F5F9;
-  color: #475569;
-  border: 1px solid #CBD5E1;
+  background: #FEF2F2;
+  color: #DC2626;
+  border: 1px solid #FECACA;
 }
 
 .chip-attendance.pending {
@@ -23206,29 +23206,29 @@ input[type="checkbox"] {
   border-color: #059669;
 }
 
-/* CALM ABSENT BUTTON STATES - NO LOUD RED */
+/* ABSENT BUTTON STATES - Red */
 .btn-card-action.btn-absent-inactive {
   background: #FFFFFF;
-  border-color: #E2E8F0;
-  color: #64748B;
+  border-color: #FECACA;
+  color: #DC2626;
 }
 
 .btn-card-action.btn-absent-inactive:hover {
-  background: #F1F5F9;
-  border-color: #CBD5E1;
-  color: #1E293B;
+  background: #FEF2F2;
+  border-color: #F87171;
+  color: #B91C1C;
 }
 
 .btn-card-action.btn-absent-active {
-  background: #475569;
-  border-color: #475569;
+  background: #EF4444;
+  border-color: #EF4444;
   color: #FFFFFF;
-  box-shadow: 0 2px 4px rgba(71, 85, 105, 0.2);
+  box-shadow: 0 2px 4px rgba(239, 68, 68, 0.25);
 }
 
 .btn-card-action.btn-absent-active:hover {
-  background: #334155;
-  border-color: #334155;
+  background: #DC2626;
+  border-color: #DC2626;
 }
 
 /* CampusStay Waving Hand Animation */

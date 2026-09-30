@@ -139,9 +139,20 @@ class AuditService {
 
     const actionTypeVal = params.actionType || params.action || 'SYSTEM';
 
+    let effectiveActorId = params.actorId;
+    if (!effectiveActorId || effectiveActorId === 'SYSTEM') {
+      const adminUser = await prisma.student.findFirst({
+        where: { role: 'ADMIN' },
+        select: { id: true },
+      });
+      if (adminUser) {
+        effectiveActorId = adminUser.id;
+      }
+    }
+
     const logEntry = await client.activityLog.create({
       data: {
-        studentId: params.actorId,
+        studentId: effectiveActorId,
         actionType: actionTypeVal,
         action: params.action,
         actorRole: resolvedRole || 'UNKNOWN',

@@ -1146,7 +1146,13 @@ export class FeeCollectionService {
 
     const students = await prisma.student.findMany({
       where: { role: 'STUDENT', isActive: true },
-      select: { id: true, name: true, jntuNo: true },
+      select: {
+        id: true,
+        name: true,
+        jntuNo: true,
+        allocationStatus: true,
+        roomAllocations: { where: { status: 'ACTIVE' }, select: { id: true } },
+      },
     });
 
     return prisma.$transaction(async (tx) => {
@@ -1155,6 +1161,12 @@ export class FeeCollectionService {
 
       for (const struct of activeStructures) {
         for (const st of students) {
+          const isInHostel = st.allocationStatus === 'ALLOCATED' || (st.roomAllocations && st.roomAllocations.length > 0);
+          // If structure is HOSTEL fee, only apply to students who are currently in the hostel
+          if (struct.module === 'HOSTEL' && !isInHostel) {
+            continue;
+          }
+
           const existing = await tx.feeItem.findFirst({
             where: {
               studentId: st.id,

@@ -293,19 +293,8 @@ export const ManagementLogHistoryPage: React.FC<ManagementLogHistoryPageProps> =
             title={isLiveConnected ? 'SSE Audit Stream Online' : 'Connecting Realtime...'}
           >
             <span className={`log-live-dot ${isLiveConnected ? 'connected' : ''}`} />
-            <span>{isLiveConnected ? 'Live Synchronized' : 'Connecting Stream...'}</span>
+            <span>{isLiveConnected ? 'Live Connected' : 'Connecting Stream...'}</span>
           </div>
-
-          <button
-            type="button"
-            className="log-header-btn-sync"
-            onClick={refreshAll}
-            disabled={isManualRefreshing}
-            title="Refresh latest audit data"
-          >
-            <RefreshCw size={15} className={isManualRefreshing ? 'animate-spin' : ''} />
-            <span>{isManualRefreshing ? 'Syncing...' : 'Sync'}</span>
-          </button>
         </div>
       </div>
 
@@ -738,7 +727,7 @@ export const ManagementLogHistoryPage: React.FC<ManagementLogHistoryPageProps> =
             <div className="modal-body">
               {isLoadingDetail && (
                 <div className="text-center py-2 text-xs text-slate-500">
-                  <RefreshCw size={14} className="animate-spin inline mr-1" /> Synchronizing authoritative log details...
+                  <RefreshCw size={14} className="animate-spin inline mr-1" /> Loading authoritative log details...
                 </div>
               )}
 

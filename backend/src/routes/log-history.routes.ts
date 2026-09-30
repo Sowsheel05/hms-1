@@ -130,13 +130,7 @@ router.get('/', async (req: AuthenticatedManagementRequest, res: Response): Prom
     // Actor Role filter
     if (typeof actorRole === 'string' && actorRole.trim() && actorRole.toUpperCase() !== 'ALL') {
       const roleUpper = actorRole.trim().toUpperCase();
-      if (roleUpper === 'CHIEF_WARDEN') {
-        where.actorRole = { in: ['CHIEF_WARDEN', 'CHIEF_WARDEN_BOYS', 'CHIEF_WARDEN_GIRLS'] };
-      } else if (roleUpper === 'WARDEN') {
-        where.actorRole = { in: ['WARDEN', 'WARDEN_BOYS', 'WARDEN_GIRLS'] };
-      } else {
-        where.actorRole = roleUpper;
-      }
+      where.actorRole = roleUpper;
     }
 
     // Actor ID filter

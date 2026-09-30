@@ -47,6 +47,8 @@ model Student {
   feeReceipts      FeeReceipt[]
   feeRefunds       FeeRefund[]
   hostelApplications HostelApplication[]
+  complaints       Complaint[]
+  attachments      Attachment[]
 
   @@index([role])
   @@index([isActive])
@@ -174,6 +176,52 @@ model MealConfig {
   updatedAt    DateTime @updatedAt
 
   @@index([isActive])
+}
+
+model Complaint {
+  id              String       @id @default(uuid())
+  ticketNumber    String?      @unique
+  studentId       String
+  student         Student      @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  category        String       // ROOM, ELECTRICAL, PLUMBING, CLEANING, FURNITURE, WIFI, MESS, SECURITY, OTHER
+  title           String
+  description     String
+  location        String?
+  priority        String       @default("MEDIUM") // LOW, MEDIUM, HIGH, URGENT
+  status          String       @default("OPEN") // OPEN, ASSIGNED, IN_PROGRESS, RESOLVED, CLOSED, CANCELLED, REJECTED
+  // Management workflow fields
+  assignedTo      String?      // Maintenance staff display name
+  assignedToId    String?      // Staff member Student.id (MAINTENANCE_STAFF role)
+  assignedAt      DateTime?    // Timestamp of assignment
+  assignedBy      String?      // Manager name who performed assignment
+  resolutionNotes String?
+  resolvedBy      String?      // Staff/manager who resolved
+  resolvedAt      DateTime?
+  closedAt        DateTime?    // Timestamp of closure
+  closedBy        String?      // Manager who closed
+  comments        String?      // JSON-serialized follow-up comments array
+  attachments     Attachment[]
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  @@index([status])
+  @@index([priority])
+  @@index([category])
+  @@index([studentId])
+  @@index([assignedToId])
+}
+
+model Attachment {
+  id          String    @id @default(uuid())
+  complaintId String
+  complaint   Complaint @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+  studentId   String
+  student     Student   @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  fileName    String
+  storedName  String
+  mimeType    String
+  fileSize    Int
+  createdAt   DateTime  @default(now())
 }
 
 model LeaveRequest {

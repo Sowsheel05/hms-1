@@ -5,7 +5,6 @@ import {
   Clock,
   AlertCircle,
   AlertTriangle,
-  RefreshCw,
   X,
   ExternalLink,
   Footprints,
@@ -321,17 +320,6 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
         </div>
 
         <div className="portal-header-actions">
-          <button
-            type="button"
-            className="btn-secondary-action"
-            onClick={() => fetchNotifications(true)}
-            disabled={isRefreshing}
-            title="Synchronize notifications"
-          >
-            <RefreshCw size={16} className={isRefreshing ? 'spin-icon text-primary' : ''} />
-            <span>Sync</span>
-          </button>
-
           <button
             type="button"
             className="btn-secondary-action"

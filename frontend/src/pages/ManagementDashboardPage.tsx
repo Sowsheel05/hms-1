@@ -350,19 +350,9 @@ export const ManagementDashboardPage: React.FC<ManagementDashboardPageProps> = (
         <div className="mgmt-meta-right">
           {lastRefreshedAt && (
             <span className="mgmt-sync-time">
-              Synced at {lastRefreshedAt.toLocaleTimeString()}
+              Updated at {lastRefreshedAt.toLocaleTimeString()}
             </span>
           )}
-          <button
-            type="button"
-            onClick={() => fetchDashboardData(true)}
-            disabled={isRefreshing}
-            className="mgmt-inline-refresh"
-            title="Fetch authoritative counts from PostgreSQL"
-          >
-            <RotateCw size={13} className={isRefreshing ? 'spin-anim' : ''} />
-            <span>{isRefreshing ? 'Syncing...' : 'Sync'}</span>
-          </button>
         </div>
       </div>
 

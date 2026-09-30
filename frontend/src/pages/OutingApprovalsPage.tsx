@@ -438,7 +438,7 @@ export const OutingApprovalsPage: React.FC<OutingApprovalsPageProps> = () => {
             title="Refresh statistics and requests from PostgreSQL"
           >
             <RefreshCw size={15} className={isRefreshing ? 'spin' : ''} />
-            <span>{isRefreshing ? 'Syncing...' : 'Refresh'}</span>
+            <span>{isRefreshing ? 'Refreshing...' : 'Refresh'}</span>
           </button>
         </div>
       </div>

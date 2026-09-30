@@ -143,6 +143,14 @@ async function runStaticQrTests() {
   markPass('Date Invariance: Querying different calendar dates retains the exact same QR');
 
   // Test 11: Draft state does not alter the QR
+  // Ensure clean slate for tomorrow's date for userA
+  await prisma.messToken.deleteMany({
+    where: { studentId: userA.id, date: tomorrowStr },
+  }).catch(() => {});
+  await prisma.messIndent.deleteMany({
+    where: { studentId: userA.id, date: tomorrowStr },
+  }).catch(() => {});
+
   // Save a draft attendance intent
   const saveDraftRes = await postJson('/api/student/mess-tokens/draft', {
     mealType: 'BREAKFAST',
@@ -165,8 +173,11 @@ async function runStaticQrTests() {
   assert.strictEqual(qrResA1.data.payload, qrResAfterLock.data.payload, 'Locking an indent must not change the QR');
   markPass('Lock Invariance: Submitting & locking indents leaves the static QR unchanged');
 
-  // Clean up tomorrow's test token
+  // Clean up tomorrow's test token and indent
   await prisma.messToken.deleteMany({
+    where: { studentId: userA.id, date: tomorrowStr },
+  }).catch(() => {});
+  await prisma.messIndent.deleteMany({
     where: { studentId: userA.id, date: tomorrowStr },
   }).catch(() => {});
 

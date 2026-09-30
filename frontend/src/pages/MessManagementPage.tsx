@@ -440,7 +440,7 @@ export const MessManagementPage: React.FC<MessManagementPageProps> = () => {
   // Attendance Correction Modal State
   const [correctionTarget, setCorrectionTarget] = useState<AttendanceMarkingStudent | null>(null);
   const [isCorrectionModalOpen, setIsCorrectionModalOpen] = useState<boolean>(false);
-  const [isCorrectionSubmitting, setIsCorrectionSubmitting] = useState<boolean>(false);
+  const [isResettingMarking, setIsResettingMarking] = useState<boolean>(false);
 
   const fetchAttendanceMarking = useCallback(async (page = markingPage, isBg = false) => {
     if (!isBg) setIsMarkingLoading(true);
@@ -590,31 +590,30 @@ export const MessManagementPage: React.FC<MessManagementPageProps> = () => {
     setIsCorrectionModalOpen(true);
   };
 
-  const handleSaveCorrection = async (newStatus: 'ATE' | 'DID_NOT_EAT' | 'PENDING') => {
+  const handleResetMarking = async () => {
     if (!correctionTarget) return;
-    setIsCorrectionSubmitting(true);
+    setIsResettingMarking(true);
     try {
-      handleStudentStatusUpdate(correctionTarget, newStatus);
-      showToast(`Attendance updated to ${newStatus === 'ATE' ? 'Ate (Consumed)' : newStatus === 'DID_NOT_EAT' ? 'Did Not Eat' : 'Pending'}`);
+      handleStudentStatusUpdate(correctionTarget, 'PENDING');
 
       if (correctionTarget.attendanceId) {
-        await managementApiService.correctAttendance(correctionTarget.attendanceId, newStatus);
-      } else if (newStatus !== 'PENDING') {
-        await managementApiService.markAttendance({
-          studentId: correctionTarget.id || correctionTarget.studentId,
+        await managementApiService.correctAttendance(correctionTarget.attendanceId, 'PENDING');
+      } else {
+        await managementApiService.batchMarkAttendance({
           date: markingDate,
           mealType: markingMeal,
-          status: newStatus,
+          items: [{ studentId: correctionTarget.id || correctionTarget.studentId, status: 'PENDING' }],
         });
       }
 
+      showToast(`Attendance reset to Pending for ${correctionTarget.studentName}`);
       setIsCorrectionModalOpen(false);
       setCorrectionTarget(null);
       await fetchAttendanceMarking(markingPage, true);
     } catch (err: any) {
-      showToast(err.message || 'Failed to update attendance.', 'error');
+      showToast(err.message || 'Failed to reset attendance marking.', 'error');
     } finally {
-      setIsCorrectionSubmitting(false);
+      setIsResettingMarking(false);
     }
   };
 
@@ -961,11 +960,11 @@ export const MessManagementPage: React.FC<MessManagementPageProps> = () => {
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', fontSize: '0.8rem' }}>
               {isAutoSaving ? (
                 <span style={{ color: '#D97706', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.35rem', backgroundColor: '#FEF3C7', padding: '0.25rem 0.65rem', borderRadius: '6px' }}>
-                  <RotateCw size={14} className="spin-anim" /> Syncing ({pendingSaves.length} pending)...
+                  <RotateCw size={14} className="spin-anim" /> Saving ({pendingSaves.length} pending)...
                 </span>
               ) : lastAutoSaveTime ? (
                 <span style={{ color: '#059669', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.35rem', backgroundColor: '#D1FAE5', padding: '0.25rem 0.65rem', borderRadius: '6px' }}>
-                  <CheckCircle2 size={14} /> Synced live at {lastAutoSaveTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                  <CheckCircle2 size={14} /> Saved at {lastAutoSaveTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
                 </span>
               ) : (
                 <span style={{ color: '#64748B', fontWeight: 600 }}>💡 Tap student cards to mark attendance</span>
@@ -3034,7 +3033,7 @@ export const MessManagementPage: React.FC<MessManagementPageProps> = () => {
             }}
           >
             <div className="notice-modal-header" style={{ backgroundColor: '#151B54', color: 'white', padding: '1rem 1.25rem' }}>
-              <h2 className="notice-modal-title" style={{ color: 'white', fontSize: '1.05rem', fontWeight: 700, margin: 0 }}>Student Mess Attendance Action</h2>
+              <h2 className="notice-modal-title" style={{ color: 'white', fontSize: '1.05rem', fontWeight: 700, margin: 0 }}>Student Mess Record & Details</h2>
               <button
                 type="button"
                 className="notice-close-btn"
@@ -3080,51 +3079,213 @@ export const MessManagementPage: React.FC<MessManagementPageProps> = () => {
               </div>
 
               {/* Meal Context & Indent Callout */}
-              <div style={{ padding: '0.75rem 1rem', borderRadius: '8px', backgroundColor: correctionTarget.indentMarked ? '#F0FDF4' : '#FEF2F2', border: `1px solid ${correctionTarget.indentMarked ? '#BBF7D0' : '#FECACA'}`, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                <div>
-                  <span style={{ fontSize: '0.725rem', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.04em', display: 'block' }}>TARGET MEAL SLOT</span>
-                  <span style={{ fontSize: '0.9rem', fontWeight: 700, color: '#0F172A' }}>{markingMeal} ({markingDate})</span>
+              <div
+                style={{
+                  padding: '0.85rem 1rem',
+                  borderRadius: '8px',
+                  backgroundColor:
+                    correctionTarget.indentStatus === 'MARKED'
+                      ? '#F0FDF4'
+                      : correctionTarget.indentStatus === 'SKIPPED'
+                      ? '#FAF5FF'
+                      : '#FEF2F2',
+                  border: `1px solid ${
+                    correctionTarget.indentStatus === 'MARKED'
+                      ? '#BBF7D0'
+                      : correctionTarget.indentStatus === 'SKIPPED'
+                      ? '#E9D5FF'
+                      : '#FECACA'
+                  }`,
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '0.45rem',
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <div>
+                    <span style={{ fontSize: '0.725rem', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.04em', display: 'block' }}>TARGET MEAL SLOT</span>
+                    <span style={{ fontSize: '0.95rem', fontWeight: 700, color: '#0F172A' }}>{markingMeal} ({markingDate})</span>
+                  </div>
+                  <span
+                    style={{
+                      fontSize: '0.75rem',
+                      fontWeight: 700,
+                      padding: '0.25rem 0.65rem',
+                      borderRadius: '6px',
+                      backgroundColor:
+                        correctionTarget.indentStatus === 'MARKED'
+                          ? '#10B981'
+                          : correctionTarget.indentStatus === 'SKIPPED'
+                          ? '#7C3AED'
+                          : '#EF4444',
+                      color: '#FFFFFF',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '0.3rem',
+                    }}
+                  >
+                    {correctionTarget.indentStatus === 'MARKED' ? (
+                      <>
+                        <Check size={13} /> ALREADY MARKED
+                      </>
+                    ) : correctionTarget.indentStatus === 'SKIPPED' ? (
+                      <>
+                        <Ban size={13} /> ALREADY MARKED (SKIPPED)
+                      </>
+                    ) : (
+                      <>
+                        <Minus size={13} /> NO INDENT
+                      </>
+                    )}
+                  </span>
                 </div>
-                <span style={{ fontSize: '0.75rem', fontWeight: 700, padding: '0.25rem 0.65rem', borderRadius: '6px', backgroundColor: correctionTarget.indentMarked ? '#10B981' : '#EF4444', color: '#FFFFFF' }}>
-                  {correctionTarget.indentMarked ? '✓ INDENT KEPT' : '✗ NO INDENT'}
-                </span>
+
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    paddingTop: '0.45rem',
+                    borderTop: '1px solid rgba(0, 0, 0, 0.06)',
+                    fontSize: '0.8rem',
+                    flexWrap: 'wrap',
+                    gap: '0.35rem',
+                  }}
+                >
+                  <span style={{ color: '#475569' }}>
+                    Option Chosen:{' '}
+                    <strong
+                      style={{
+                        color:
+                          correctionTarget.indentStatus === 'MARKED'
+                            ? '#059669'
+                            : correctionTarget.indentStatus === 'SKIPPED'
+                            ? '#7C3AED'
+                            : '#DC2626',
+                      }}
+                    >
+                      {correctionTarget.indentStatus === 'MARKED'
+                        ? 'Who Kept Indent (Will Attend)'
+                        : correctionTarget.indentStatus === 'SKIPPED'
+                        ? 'Skipped / Not Coming'
+                        : 'No Indent Submitted'}
+                    </strong>
+                  </span>
+                  {correctionTarget.indentTime && (
+                    <span style={{ color: '#64748B', fontSize: '0.75rem' }}>
+                      Marked on: {new Date(correctionTarget.indentTime).toLocaleDateString([], { month: 'short', day: 'numeric' })}{' '}
+                      {new Date(correctionTarget.indentTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                    </span>
+                  )}
+                </div>
               </div>
 
-              {/* Attendance State Selector */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
-                <label style={{ fontSize: '0.775rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Select Attendance Status:</label>
-                
-                <button
-                  type="button"
-                  className="btn-mark-ate"
-                  disabled={isCorrectionSubmitting}
-                  style={{ justifyContent: 'center', padding: '0.75rem 1rem', fontSize: '0.95rem', fontWeight: 700, borderRadius: '8px', backgroundColor: '#10B981', color: 'white', display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}
-                  onClick={() => handleSaveCorrection('ATE')}
-                >
-                  <Check size={18} />
-                  <span>Mark as Ate (Allowed / Consumed)</span>
-                </button>
+              {/* Attendance Status Summary (Read-Only) */}
+              <div
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: '0.5rem',
+                  padding: '0.85rem 1rem',
+                  borderRadius: '8px',
+                  backgroundColor:
+                    correctionTarget.attendanceStatus === 'ATE'
+                      ? '#F0FDF4'
+                      : correctionTarget.attendanceStatus === 'DID_NOT_EAT'
+                      ? '#FEF2F2'
+                      : '#F8FAFC',
+                  border: `1px solid ${
+                    correctionTarget.attendanceStatus === 'ATE'
+                      ? '#BBF7D0'
+                      : correctionTarget.attendanceStatus === 'DID_NOT_EAT'
+                      ? '#FECACA'
+                      : '#E2E8F0'
+                  }`,
+                }}
+              >
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                  <span style={{ fontSize: '0.725rem', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                    Current Attendance Status
+                  </span>
+                  <span
+                    style={{
+                      fontSize: '0.75rem',
+                      fontWeight: 700,
+                      padding: '0.25rem 0.65rem',
+                      borderRadius: '6px',
+                      backgroundColor:
+                        correctionTarget.attendanceStatus === 'ATE'
+                          ? '#10B981'
+                          : correctionTarget.attendanceStatus === 'DID_NOT_EAT'
+                          ? '#EF4444'
+                          : '#F59E0B',
+                      color: '#FFFFFF',
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: '0.3rem',
+                    }}
+                  >
+                    {correctionTarget.attendanceStatus === 'ATE' ? (
+                      <>
+                        <Check size={13} /> ATE / CONSUMED
+                      </>
+                    ) : correctionTarget.attendanceStatus === 'DID_NOT_EAT' ? (
+                      <>
+                        <Slash size={13} /> DID NOT EAT (ABSENT)
+                      </>
+                    ) : (
+                      <>
+                        <Clock size={13} /> PENDING / UNMARKED
+                      </>
+                    )}
+                  </span>
+                </div>
+                {correctionTarget.attendanceTime && (
+                  <div style={{ fontSize: '0.75rem', color: '#64748B' }}>
+                    Recorded at: {new Date(correctionTarget.attendanceTime).toLocaleDateString([], { month: 'short', day: 'numeric' })}{' '}
+                    {new Date(correctionTarget.attendanceTime).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                  </div>
+                )}
+                {correctionTarget.markedBy && (
+                  <div style={{ fontSize: '0.75rem', color: '#64748B' }}>
+                    Verified by: {correctionTarget.markedBy}
+                  </div>
+                )}
+                <div style={{ fontSize: '0.75rem', color: '#94A3B8', fontStyle: 'italic', marginTop: '0.1rem' }}>
+                  To mark or adjust attendance, use the Ate / Absent buttons on the roster table or scan the meal token.
+                </div>
+              </div>
 
-                <button
-                  type="button"
-                  className="btn-mark-dne"
-                  disabled={isCorrectionSubmitting}
-                  style={{ justifyContent: 'center', padding: '0.75rem 1rem', fontSize: '0.95rem', fontWeight: 700, borderRadius: '8px', backgroundColor: '#EF4444', color: 'white', display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}
-                  onClick={() => handleSaveCorrection('DID_NOT_EAT')}
-                >
-                  <Slash size={18} />
-                  <span>Mark as Did Not Eat (Absent)</span>
-                </button>
-
+              {/* Reset Marking Action Button */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                 <button
                   type="button"
                   className="btn-light-secondary"
-                  disabled={isCorrectionSubmitting}
-                  style={{ justifyContent: 'center', padding: '0.75rem 1rem', fontSize: '0.875rem', fontWeight: 600, borderRadius: '8px', color: '#475569', display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}
-                  onClick={() => handleSaveCorrection('PENDING')}
+                  disabled={isResettingMarking || correctionTarget.attendanceStatus === 'PENDING'}
+                  style={{
+                    justifyContent: 'center',
+                    padding: '0.75rem 1rem',
+                    fontSize: '0.875rem',
+                    fontWeight: 600,
+                    borderRadius: '8px',
+                    color: correctionTarget.attendanceStatus === 'PENDING' ? '#94A3B8' : '#475569',
+                    backgroundColor: '#F8FAFC',
+                    border: '1.5px solid #E2E8F0',
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.5rem',
+                    cursor: correctionTarget.attendanceStatus === 'PENDING' ? 'not-allowed' : 'pointer',
+                    boxShadow: '0 1px 2px rgba(0, 0, 0, 0.05)',
+                  }}
+                  onClick={handleResetMarking}
+                  title={
+                    correctionTarget.attendanceStatus === 'PENDING'
+                      ? 'Student is already pending (unmarked)'
+                      : 'Reset attendance back to pending (unmarked)'
+                  }
                 >
-                  <RotateCw size={15} />
-                  <span>Reset to Pending (Unmarked)</span>
+                  <RotateCw size={15} className={isResettingMarking ? 'spin-anim' : ''} />
+                  <span>{isResettingMarking ? 'Resetting Marking...' : 'Reset to Pending (Unmarked)'}</span>
                 </button>
               </div>
 
@@ -3133,7 +3294,7 @@ export const MessManagementPage: React.FC<MessManagementPageProps> = () => {
                   type="button"
                   className="btn-light-secondary"
                   onClick={() => setIsCorrectionModalOpen(false)}
-                  style={{ padding: '0.45rem 1rem', fontWeight: 600 }}
+                  style={{ padding: '0.45rem 1.25rem', fontWeight: 600, borderRadius: '8px' }}
                 >
                   Close
                 </button>

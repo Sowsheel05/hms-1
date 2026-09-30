@@ -135,13 +135,15 @@ export type FeeEventType =
   | 'ACADEMIC_YEAR_UPDATED'
   | 'BANK_ACCOUNT_UPDATED'
   | 'INSTITUTION_SETTINGS_UPDATED'
-  | 'FEE_COLLECTION_STATS_UPDATED';
+  | 'FEE_COLLECTION_STATS_UPDATED'
+  | 'FEE_ITEMS_SYNCED';
 
 export interface FeeDomainEvent {
   type: FeeEventType;
   entityId?: string;
   studentId?: string;
   academicYearId?: string;
+  createdCount?: number;
   details?: any;
   timestamp: string;
 }
@@ -252,6 +254,18 @@ class ComplaintEventsService extends EventEmitter {
         }
       }
     }
+    this.emitManagementDashboardUpdate({
+      type: event.type,
+      timestamp: event.timestamp || new Date().toISOString(),
+      details: event,
+    });
+  }
+
+  /**
+   * Broadcasts an event to a specific student connection
+   */
+  public emitToStudent(studentId: string, event: any): void {
+    this.writeToStudentConnections(studentId, 'complaint_event', event, 'COMPLAINT');
     this.emitManagementDashboardUpdate({
       type: event.type,
       timestamp: event.timestamp || new Date().toISOString(),

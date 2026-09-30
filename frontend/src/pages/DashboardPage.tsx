@@ -147,16 +147,6 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
           <span className="meta-badge">
             <strong>Role:</strong> {data?.student.role}
           </span>
-          <button
-            type="button"
-            onClick={() => fetchDashboard(true)}
-            className={`btn-sync-data ${isRefreshing ? 'spinning' : ''}`}
-            title="Refresh dashboard data"
-            aria-label="Refresh dashboard data"
-          >
-            <RefreshCw size={14} />
-            <span>{isRefreshing ? 'Syncing...' : 'Sync'}</span>
-          </button>
         </div>
       </section>
 

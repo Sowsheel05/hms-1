@@ -74,12 +74,9 @@ export class AuthService {
         const altPassword = password === 'Password123!' ? 'Password@123' : 'Password123!';
         isPasswordValid = await bcrypt.compare(altPassword, student.passwordHash);
       }
-      // Institutional default passwords fallback: allow Password@123, Password123!, Student@123, or Pass@<JNTU>
+      // Institutional default passwords fallback for imported batch students: allow Pass@<JNTU>
       if (!isPasswordValid) {
         const defaultPasswords = [
-          'Password@123',
-          'Password123!',
-          'Student@123',
           `Pass@${student.jntuNo}`,
           `Pass@${student.jntuNo.toUpperCase()}`,
         ];

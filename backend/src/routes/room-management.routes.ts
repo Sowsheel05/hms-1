@@ -6,6 +6,7 @@ import {
   AuthenticatedManagementRequest,
 } from '../middleware/management.middleware';
 import { complaintEventsService } from '../services/events.service';
+import { monthlyFeeService } from '../services/monthly-fee.service';
 
 const roomManagementRouter = Router();
 const roomAllocationRouter = Router();
@@ -16,13 +17,7 @@ roomAllocationRouter.use(authenticateManagement);
 
 export const formatRoomTypeClean = (roomType?: string | null): string => {
   if (!roomType) return 'Standard Room';
-  let clean = roomType
-    .replace(/\bNon-AC\s*/gi, '')
-    .replace(/\bAC\s*/gi, '')
-    .trim();
-  const m = clean.match(/^Room\s*\(([^)]+)\)$/i);
-  if (m) return `${m[1]} Room`;
-  return clean || 'Standard Room';
+  return roomType.trim();
 };
 
 // =========================================================================
@@ -291,6 +286,7 @@ roomManagementRouter.get('/export-excel', async (req: AuthenticatedManagementReq
 
       return {
         'S.No': idx + 1,
+        'Block': r.block?.name || 'Alliance Hostel',
         'Floor': getFloorLabel(r.floor, r.roomNumber),
         'Floor Number': r.floor ?? 1,
         'Room Number': r.roomNumber,
@@ -301,7 +297,6 @@ roomManagementRouter.get('/export-excel', async (req: AuthenticatedManagementReq
         'Occupancy Status': occupancyStatus,
         'Allocated Residents': residentNames || 'None (Vacant)',
         'Roll / JNTU Numbers': residentRolls || '—',
-        'Block': r.block?.name || 'Alliance Hostel',
       };
     });
 
@@ -310,9 +305,11 @@ roomManagementRouter.get('/export-excel', async (req: AuthenticatedManagementReq
     const studentRows: any[] = [];
     rooms.forEach((r) => {
       const floorName = getFloorLabel(r.floor, r.roomNumber);
+      const blockName = r.block?.name || 'Alliance Hostel';
       (r.allocations || []).forEach((a) => {
         studentRows.push({
           'S.No': studentIndex++,
+          'Block': blockName,
           'Floor': floorName,
           'Room Number': r.roomNumber,
           'Bed Number': a.bedNumber || 'Bed',
@@ -322,7 +319,6 @@ roomManagementRouter.get('/export-excel', async (req: AuthenticatedManagementReq
           'Room Type': formatRoomTypeClean(r.roomType),
           'Allocation Status': a.status,
           'Allocated Date': a.allocatedAt ? new Date(a.allocatedAt).toLocaleDateString('en-IN') : '—',
-          'Block': r.block?.name || 'Alliance Hostel',
         });
       });
     });
@@ -339,9 +335,11 @@ roomManagementRouter.get('/export-excel', async (req: AuthenticatedManagementReq
       });
 
       floorRooms.forEach((r) => {
+        const blockName = r.block?.name || 'Alliance Hostel';
         if (!r.allocations || r.allocations.length === 0) {
           rows.push({
             'S.No': fIndex++,
+            'Block': blockName,
             'Room Number': r.roomNumber,
             'Room Type': formatRoomTypeClean(r.roomType),
             'Bed Number': '—',
@@ -355,6 +353,7 @@ roomManagementRouter.get('/export-excel', async (req: AuthenticatedManagementReq
           r.allocations.forEach((a) => {
             rows.push({
               'S.No': fIndex++,
+              'Block': blockName,
               'Room Number': r.roomNumber,
               'Room Type': formatRoomTypeClean(r.roomType),
               'Bed Number': a.bedNumber || 'Bed',
@@ -376,8 +375,9 @@ roomManagementRouter.get('/export-excel', async (req: AuthenticatedManagementReq
     const summarySheet = XLSX.utils.json_to_sheet(summaryRows);
     summarySheet['!cols'] = [
       { wch: 6 },
+      { wch: 18 },
       { wch: 15 },
-      { wch: 12 },
+      { wch: 14 },
       { wch: 14 },
       { wch: 28 },
       { wch: 14 },
@@ -386,7 +386,6 @@ roomManagementRouter.get('/export-excel', async (req: AuthenticatedManagementReq
       { wch: 22 },
       { wch: 55 },
       { wch: 35 },
-      { wch: 18 },
     ];
     XLSX.utils.book_append_sheet(workbook, summarySheet, 'Floor Plan Overview');
 
@@ -394,6 +393,7 @@ roomManagementRouter.get('/export-excel', async (req: AuthenticatedManagementReq
     const studentSheet = XLSX.utils.json_to_sheet(studentRows);
     studentSheet['!cols'] = [
       { wch: 6 },
+      { wch: 18 },
       { wch: 15 },
       { wch: 14 },
       { wch: 12 },
@@ -403,7 +403,6 @@ roomManagementRouter.get('/export-excel', async (req: AuthenticatedManagementReq
       { wch: 28 },
       { wch: 18 },
       { wch: 16 },
-      { wch: 18 },
     ];
     XLSX.utils.book_append_sheet(workbook, studentSheet, 'Student Allocations');
 
@@ -411,21 +410,21 @@ roomManagementRouter.get('/export-excel', async (req: AuthenticatedManagementReq
     const f1Rows = createFloorRows(1);
     if (f1Rows.length > 0) {
       const f1Sheet = XLSX.utils.json_to_sheet(f1Rows);
-      f1Sheet['!cols'] = [{ wch: 6 }, { wch: 14 }, { wch: 28 }, { wch: 12 }, { wch: 26 }, { wch: 18 }, { wch: 32 }, { wch: 10 }, { wch: 14 }];
+      f1Sheet['!cols'] = [{ wch: 6 }, { wch: 18 }, { wch: 14 }, { wch: 28 }, { wch: 12 }, { wch: 26 }, { wch: 18 }, { wch: 32 }, { wch: 10 }, { wch: 14 }];
       XLSX.utils.book_append_sheet(workbook, f1Sheet, 'First Floor');
     }
 
     const f2Rows = createFloorRows(2);
     if (f2Rows.length > 0) {
       const f2Sheet = XLSX.utils.json_to_sheet(f2Rows);
-      f2Sheet['!cols'] = [{ wch: 6 }, { wch: 14 }, { wch: 28 }, { wch: 12 }, { wch: 26 }, { wch: 18 }, { wch: 32 }, { wch: 10 }, { wch: 14 }];
+      f2Sheet['!cols'] = [{ wch: 6 }, { wch: 18 }, { wch: 14 }, { wch: 28 }, { wch: 12 }, { wch: 26 }, { wch: 18 }, { wch: 32 }, { wch: 10 }, { wch: 14 }];
       XLSX.utils.book_append_sheet(workbook, f2Sheet, 'Second Floor');
     }
 
     const f3Rows = createFloorRows(3);
     if (f3Rows.length > 0) {
       const f3Sheet = XLSX.utils.json_to_sheet(f3Rows);
-      f3Sheet['!cols'] = [{ wch: 6 }, { wch: 14 }, { wch: 28 }, { wch: 12 }, { wch: 26 }, { wch: 18 }, { wch: 32 }, { wch: 10 }, { wch: 14 }];
+      f3Sheet['!cols'] = [{ wch: 6 }, { wch: 18 }, { wch: 14 }, { wch: 28 }, { wch: 12 }, { wch: 26 }, { wch: 18 }, { wch: 32 }, { wch: 10 }, { wch: 14 }];
       XLSX.utils.book_append_sheet(workbook, f3Sheet, 'Third Floor');
     }
 
@@ -1415,18 +1414,33 @@ roomAllocationRouter.get('/eligible-students', async (req: AuthenticatedManageme
   try {
     const now = new Date();
 
-    // 1. Find all active students with role STUDENT
+    // 1. Find all active or pending students with role STUDENT
     const allStudents = await prisma.student.findMany({
       where: {
         role: 'STUDENT',
-        isActive: true,
+        OR: [
+          { isActive: true },
+          { allocationStatus: 'PENDING' },
+        ],
       },
       select: {
         id: true,
         name: true,
         jntuNo: true,
         email: true,
+        blockName: true,
+        roomType: true,
         allocationStatus: true,
+        hostelApplications: {
+          select: {
+            preferredBlock: true,
+            preferredRoomType: true,
+            preferredFloor: true,
+            gender: true,
+          },
+          orderBy: { createdAt: 'desc' },
+          take: 1,
+        },
       },
       orderBy: { name: 'asc' },
     });
@@ -1448,10 +1462,23 @@ roomAllocationRouter.get('/eligible-students', async (req: AuthenticatedManageme
     });
     const suspendedStudentIds = new Set(activeSuspensions.map((s) => s.studentId));
 
-    // 4. Filter eligible
-    const eligibleStudents = allStudents.filter(
-      (s) => !allocatedStudentIds.has(s.id) && !suspendedStudentIds.has(s.id)
-    );
+    // 4. Filter eligible and map preferences
+    const eligibleStudents = allStudents
+      .filter((s) => !allocatedStudentIds.has(s.id) && !suspendedStudentIds.has(s.id))
+      .map((s) => {
+        const app = s.hostelApplications?.[0];
+        return {
+          id: s.id,
+          name: s.name,
+          jntuNo: s.jntuNo,
+          email: s.email,
+          allocationStatus: s.allocationStatus,
+          gender: app?.gender || 'Male',
+          preferredBlock: app?.preferredBlock || s.blockName || null,
+          preferredRoomType: app?.preferredRoomType || s.roomType || null,
+          preferredFloor: app?.preferredFloor || null,
+        };
+      });
 
     res.status(200).json({
       success: true,
@@ -1749,6 +1776,11 @@ roomAllocationRouter.post('/', async (req: AuthenticatedManagementRequest, res: 
       });
 
       return allocation;
+    });
+
+    // Automatically ensure student has current month's ₹6,000 hostel fee charged
+    await monthlyFeeService.ensureStudentCurrentMonthFee(sId).catch((err) => {
+      console.warn(`[MonthlyFee] Failed to auto-bill 6000 hostel fee for student ${sId}:`, err?.message || err);
     });
 
     // 10. Dispatch SSE events

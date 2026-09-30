@@ -122,17 +122,6 @@ export const MyRoomPage: React.FC = () => {
             {allocation?.status || 'NOT_ALLOCATED'}
           </span>
         </div>
-
-        <button
-          type="button"
-          onClick={() => fetchRoomData(true)}
-          className={`btn-sync-room ${isRefreshing ? 'spinning' : ''}`}
-          aria-label="Refresh room information"
-          title="Refresh room information"
-        >
-          <RefreshCw size={14} />
-          <span>{isRefreshing ? 'Syncing...' : 'Sync'}</span>
-        </button>
       </div>
 
       {isAllocated && room ? (

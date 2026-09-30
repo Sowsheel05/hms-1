@@ -367,30 +367,6 @@ export const BlockManagementPage: React.FC<BlockManagementPageProps> = () => {
         </div>
 
         <div style={{ display: 'flex', gap: '0.65rem', alignItems: 'center' }}>
-          <button
-            type="button"
-            onClick={() => {
-              fetchRooms(true);
-              fetchBlocks();
-            }}
-            disabled={isRefreshing}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.4rem',
-              padding: '0.6rem 1rem',
-              borderRadius: '8px',
-              border: '1px solid #CBD5E1',
-              background: '#FFFFFF',
-              color: '#334155',
-              fontSize: '0.85rem',
-              fontWeight: 600,
-              cursor: 'pointer',
-            }}
-          >
-            <RotateCw size={15} className={isRefreshing ? 'spin-anim' : ''} />
-            <span>Sync</span>
-          </button>
 
           <button
             type="button"

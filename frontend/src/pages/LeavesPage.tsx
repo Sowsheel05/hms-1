@@ -466,16 +466,6 @@ export const LeavesPage: React.FC = () => {
         <div className="portal-header-actions">
           <button
             type="button"
-            className="btn-secondary-action"
-            onClick={() => fetchLeaves(true)}
-            disabled={isRefreshing}
-            title="Refresh leave requests"
-          >
-            <RefreshCw size={16} className={isRefreshing ? 'spin-icon text-primary' : ''} />
-            <span>Sync</span>
-          </button>
-          <button
-            type="button"
             className={`btn-primary-action ${isSuspended ? 'opacity-60 cursor-not-allowed' : ''}`}
             onClick={() => {
               if (isSuspended) {

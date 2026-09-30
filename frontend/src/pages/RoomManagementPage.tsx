@@ -23,7 +23,6 @@ import {
   ChevronLeft,
   ChevronRight,
   Bookmark,
-  MapPin,
   SlidersHorizontal,
 } from 'lucide-react';
 import {
@@ -337,60 +336,163 @@ export const RoomManagementPage: React.FC<RoomManagementPageProps> = () => {
     return s.includes('girls') || s.includes('gh') || s.includes('girl');
   };
 
+  const isTargetFemale = (target: PendingAllocationItem | null): boolean => {
+    if (!target) return false;
+    const g = (target.gender || '').toLowerCase();
+    if (g.includes('female') || g.includes('girl') || g === 'f') return true;
+    if (g.includes('male') || g.includes('boy') || g === 'm') return false;
+    const prefBlock = (target.preferences?.blockPreference || '').toLowerCase();
+    const prefRoom = (target.preferences?.roomPreference || '').toLowerCase();
+    return isGirlsBlockName(prefBlock) || isGirlsBlockName(prefRoom);
+  };
+
+  const isBlockCompatibleWithGender = (block: { name: string; code?: string }, isFemale: boolean): boolean => {
+    const isGirlBlock = isGirlsBlockName(block.name) || (block.code ? isGirlsBlockName(block.code) : false);
+    const isBoyBlock = isBoysBlockName(block.name) || (block.code ? isBoysBlockName(block.code) : false);
+    if (isFemale) {
+      return !isBoyBlock; // Female student cannot be allocated to explicit boys block
+    } else {
+      return !isGirlBlock; // Male student cannot be allocated to explicit girls block
+    }
+  };
+
+  const isRoomMatchingPreference = (room: RoomItem, prefBlock?: string, prefRoomType?: string): boolean => {
+    if (!room) return false;
+    const rType = (room.roomType || '').toLowerCase();
+    const rBlockName = (room.block?.name || '').toLowerCase();
+    const rBlockCode = (room.block?.code || '').toLowerCase();
+    const rNum = (room.roomNumber || '').toLowerCase();
+
+    const pBlock = (prefBlock || '').toLowerCase().trim();
+    const pType = (prefRoomType || '').toLowerCase().trim();
+
+    let blockMatches = true;
+    if (pBlock && pBlock !== 'all') {
+      blockMatches =
+        rBlockName.includes(pBlock) ||
+        pBlock.includes(rBlockName) ||
+        rBlockCode.includes(pBlock) ||
+        pBlock.includes(rBlockCode);
+    }
+
+    let typeMatches = true;
+    if (pType) {
+      const pDigits = pType.match(/\d+/)?.[0];
+      const rDigits = rType.match(/\d+/)?.[0] || String(room.capacity);
+      const isSingleP = pType.includes('single') || pDigits === '1';
+      const isSingleR = rType.includes('single') || rDigits === '1' || room.capacity === 1;
+
+      if (isSingleP || isSingleR) {
+        typeMatches = isSingleP === isSingleR;
+      } else if (pDigits && rDigits) {
+        typeMatches = pDigits === rDigits;
+      } else {
+        typeMatches = rType.includes(pType) || pType.includes(rType) || rNum === pType;
+      }
+    }
+
+    return blockMatches && typeMatches;
+  };
+
+  // Helper to determine first free bed for a room
+  const getFirstFreeBedInRoom = (targetRoom: RoomItem): string => {
+    const occupied = (targetRoom.activeOccupants || []).map((o: any) =>
+      (o.bedNumber || '').toLowerCase().trim()
+    );
+    for (let i = 1; i <= targetRoom.capacity; i++) {
+      const bName = `Bed-${i}`;
+      const bSpace = `Bed ${i}`;
+      if (!occupied.includes(bName.toLowerCase()) && !occupied.includes(bSpace.toLowerCase())) {
+        return bName;
+      }
+    }
+    return `Bed-${(targetRoom.occupancy || 0) + 1}`;
+  };
+
   // Open Assign Modal for a pending resident
   const handleOpenAssignModal = (item: PendingAllocationItem) => {
     setAssignStudentTarget(item);
-    setSelectedAssignRoomId('');
-    setSelectedAssignBed('');
     setAssignError(null);
     setIsWardenVerified(false);
 
-    const pref = item.preferences.blockPreference || '';
-    const roomPref = item.preferences.roomPreference || '';
-    const isGirl = isGirlsBlockName(pref) || isGirlsBlockName(roomPref);
+    const isGirl = isTargetFemale(item);
+    const prefBlock = (item.preferences.blockPreference || '').trim();
+    const prefRoomType = (item.preferences.roomPreference || '').trim();
 
-    const matchingBlocks = blocks.filter(
-      (b) => b.status === 'ACTIVE' && (isGirl ? (isGirlsBlockName(b.name) || isGirlsBlockName(b.code)) : (isBoysBlockName(b.name) || isBoysBlockName(b.code)))
+    // 1. Get all gender-compatible active blocks
+    const compatibleBlocks = blocks.filter(
+      (b) => b.status === 'ACTIVE' && isBlockCompatibleWithGender(b, isGirl)
     );
 
-    setAssignModalBlockFilter(matchingBlocks.length > 0 ? matchingBlocks[0].name : 'ALL');
+    // 2. Find all vacant rooms that are active and gender-compatible
+    const vacantRooms = rooms.filter(
+      (r) =>
+        r.status === 'ACTIVE' &&
+        r.occupancy < r.capacity &&
+        r.availableBeds > 0 &&
+        isBlockCompatibleWithGender(r.block, isGirl)
+    );
+
+    // 3. Check if any vacant room matches student's preferred room (block + room type)
+    const matchingPrefRoom = vacantRooms.find((r) =>
+      isRoomMatchingPreference(r, prefBlock, prefRoomType)
+    );
+
+    if (matchingPrefRoom) {
+      // PREFERRED ROOM IS AVAILABLE! Auto-select it
+      setAssignModalBlockFilter(matchingPrefRoom.block.name);
+      setSelectedAssignRoomId(matchingPrefRoom.id);
+      setSelectedAssignBed(getFirstFreeBedInRoom(matchingPrefRoom));
+    } else {
+      // PREFERRED ROOM NOT AVAILABLE -> ALLOCATE WHAT'S FREE!
+      // Check if any other room in preferred block has vacancy
+      const freeInPrefBlock = vacantRooms.find((r) => {
+        if (!prefBlock) return false;
+        const pB = prefBlock.toLowerCase();
+        return (
+          r.block.name.toLowerCase().includes(pB) ||
+          pB.includes(r.block.name.toLowerCase()) ||
+          r.block.code.toLowerCase().includes(pB)
+        );
+      });
+
+      const freeTarget = freeInPrefBlock || vacantRooms[0] || null;
+
+      if (freeTarget) {
+        setAssignModalBlockFilter(freeTarget.block.name);
+        setSelectedAssignRoomId(freeTarget.id);
+        setSelectedAssignBed(getFirstFreeBedInRoom(freeTarget));
+      } else {
+        const defaultBlock = compatibleBlocks.length > 0 ? compatibleBlocks[0].name : 'ALL';
+        setAssignModalBlockFilter(defaultBlock);
+        setSelectedAssignRoomId('');
+        setSelectedAssignBed('');
+      }
+    }
+
     setIsAssignModalOpen(true);
   };
 
-  // Filter blocks list for assign modal strictly by gender
+  // Filter blocks list for assign modal strictly by gender compatibility
   const filteredBlocksForAssignModal = useMemo(() => {
     if (!assignStudentTarget) return blocks.filter((b) => b.status === 'ACTIVE');
-    const prefBlock = assignStudentTarget.preferences.blockPreference || '';
-    const roomPref = assignStudentTarget.preferences.roomPreference || '';
-    const isGirl = isGirlsBlockName(prefBlock) || isGirlsBlockName(roomPref);
-
-    return blocks.filter((b) => {
-      if (b.status !== 'ACTIVE') return false;
-      if (isGirl) {
-        return isGirlsBlockName(b.name) || isGirlsBlockName(b.code);
-      } else {
-        return isBoysBlockName(b.name) || isBoysBlockName(b.code);
-      }
-    });
+    const isGirl = isTargetFemale(assignStudentTarget);
+    return blocks.filter((b) => b.status === 'ACTIVE' && isBlockCompatibleWithGender(b, isGirl));
   }, [blocks, assignStudentTarget]);
 
-  // Rooms available for pending allocation (Strictly Gender Scoped)
+  // Rooms available for pending allocation (Strictly Gender Scoped and Preference Prioritized)
   const availableRoomsForPending = useMemo(() => {
     if (!assignStudentTarget) return [];
-    const prefBlock = assignStudentTarget.preferences.blockPreference || '';
-    const roomPref = assignStudentTarget.preferences.roomPreference || '';
-    const isGirlTarget = isGirlsBlockName(prefBlock) || isGirlsBlockName(roomPref);
+    const isGirlTarget = isTargetFemale(assignStudentTarget);
+    const prefBlock = (assignStudentTarget.preferences.blockPreference || '').trim();
+    const roomPref = (assignStudentTarget.preferences.roomPreference || '').trim();
 
-    return rooms.filter((r) => {
+    const candidateRooms = rooms.filter((r) => {
       if (r.status !== 'ACTIVE') return false;
       if (r.occupancy >= r.capacity) return false;
 
       // Enforce Gender Scoping
-      const blockIsGirl = isGirlsBlockName(r.block.name) || isGirlsBlockName(r.block.code);
-      const blockIsBoy = isBoysBlockName(r.block.name) || isBoysBlockName(r.block.code);
-
-      if (isGirlTarget && !blockIsGirl) return false;
-      if (!isGirlTarget && !blockIsBoy) return false;
+      if (!isBlockCompatibleWithGender(r.block, isGirlTarget)) return false;
 
       if (assignModalBlockFilter !== 'ALL') {
         const matchesName = r.block.name.toLowerCase().includes(assignModalBlockFilter.toLowerCase());
@@ -400,65 +502,69 @@ export const RoomManagementPage: React.FC<RoomManagementPageProps> = () => {
       }
       return true;
     });
+
+    // Sort: Preferred room matches FIRST, then same block, then room number
+    return candidateRooms.sort((a, b) => {
+      const aPrefMatch = isRoomMatchingPreference(a, prefBlock, roomPref) ? 1 : 0;
+      const bPrefMatch = isRoomMatchingPreference(b, prefBlock, roomPref) ? 1 : 0;
+      if (aPrefMatch !== bPrefMatch) return bPrefMatch - aPrefMatch;
+
+      const pB = prefBlock.toLowerCase();
+      const aBlockMatch = pB && (a.block.name.toLowerCase().includes(pB) || pB.includes(a.block.name.toLowerCase())) ? 1 : 0;
+      const bBlockMatch = pB && (b.block.name.toLowerCase().includes(pB) || pB.includes(b.block.name.toLowerCase())) ? 1 : 0;
+      if (aBlockMatch !== bBlockMatch) return bBlockMatch - aBlockMatch;
+
+      return a.roomNumber.localeCompare(b.roomNumber, undefined, { numeric: true });
+    });
   }, [rooms, assignModalBlockFilter, assignStudentTarget]);
 
   // Check if student's preferred room (or room type & block) is available in current inventory
   const preferredRoomAvailability = useMemo(() => {
     if (!assignStudentTarget) return null;
-    const prefRoom = (assignStudentTarget.preferences.roomPreference || '').trim().toLowerCase();
-    const prefBlock = (assignStudentTarget.preferences.blockPreference || '').trim().toLowerCase();
+    const isGirlTarget = isTargetFemale(assignStudentTarget);
+    const prefRoom = (assignStudentTarget.preferences.roomPreference || '').trim();
+    const prefBlock = (assignStudentTarget.preferences.blockPreference || '').trim();
 
-    const matchingRooms = rooms.filter((r) => {
+    const vacantCompatibleRooms = rooms.filter((r) => {
       if (r.status !== 'ACTIVE' || r.occupancy >= r.capacity || r.availableBeds <= 0) return false;
+      return isBlockCompatibleWithGender(r.block, isGirlTarget);
+    });
 
-      const isGirlTarget = isGirlsBlockName(prefBlock) || isGirlsBlockName(prefRoom);
-      const blockIsGirl = isGirlsBlockName(r.block.name) || isGirlsBlockName(r.block.code);
-      const blockIsBoy = isBoysBlockName(r.block.name) || isBoysBlockName(r.block.code);
-      if (isGirlTarget && !blockIsGirl) return false;
-      if (!isGirlTarget && !blockIsBoy) return false;
+    const matchingRooms = vacantCompatibleRooms.filter((r) =>
+      isRoomMatchingPreference(r, prefBlock, prefRoom)
+    );
 
-      const rType = (r.roomType || '').toLowerCase();
-      const rNum = (r.roomNumber || '').toLowerCase();
-      const bName = (r.block.name || '').toLowerCase();
-      const bCode = (r.block.code || '').toLowerCase();
-
-      const matchesRoom = !prefRoom || rType.includes(prefRoom) || prefRoom.includes(rType) || rNum === prefRoom;
-      const matchesBlock = !prefBlock || bName.includes(prefBlock) || prefBlock.includes(bName) || bCode.includes(prefBlock) || prefBlock.includes(bCode);
-
-      return matchesRoom || matchesBlock;
+    const vacantInPrefBlock = vacantCompatibleRooms.filter((r) => {
+      if (!prefBlock) return true;
+      const pB = prefBlock.toLowerCase();
+      return (
+        r.block.name.toLowerCase().includes(pB) ||
+        pB.includes(r.block.name.toLowerCase()) ||
+        r.block.code.toLowerCase().includes(pB)
+      );
     });
 
     return {
       isAvailable: matchingRooms.length > 0,
       matchingCount: matchingRooms.length,
       matchingRooms,
+      hasVacantInPrefBlock: vacantInPrefBlock.length > 0,
+      vacantInPrefBlockCount: vacantInPrefBlock.length,
+      totalFreeRooms: vacantCompatibleRooms.length,
     };
   }, [rooms, assignStudentTarget]);
 
   // Check if student's preferred room is available for View modal
   const viewStudentPreferredRoomAvailability = useMemo(() => {
     if (!viewStudentTarget) return null;
-    const prefRoom = (viewStudentTarget.preferences.roomPreference || '').trim().toLowerCase();
-    const prefBlock = (viewStudentTarget.preferences.blockPreference || '').trim().toLowerCase();
+    const isGirlTarget = isTargetFemale(viewStudentTarget);
+    const prefRoom = (viewStudentTarget.preferences.roomPreference || '').trim();
+    const prefBlock = (viewStudentTarget.preferences.blockPreference || '').trim();
 
     const matchingRooms = rooms.filter((r) => {
       if (r.status !== 'ACTIVE' || r.occupancy >= r.capacity || r.availableBeds <= 0) return false;
-
-      const isGirlTarget = isGirlsBlockName(prefBlock) || isGirlsBlockName(prefRoom);
-      const blockIsGirl = isGirlsBlockName(r.block.name) || isGirlsBlockName(r.block.code);
-      const blockIsBoy = isBoysBlockName(r.block.name) || isBoysBlockName(r.block.code);
-      if (isGirlTarget && !blockIsGirl) return false;
-      if (!isGirlTarget && !blockIsBoy) return false;
-
-      const rType = (r.roomType || '').toLowerCase();
-      const rNum = (r.roomNumber || '').toLowerCase();
-      const bName = (r.block.name || '').toLowerCase();
-      const bCode = (r.block.code || '').toLowerCase();
-
-      const matchesRoom = !prefRoom || rType.includes(prefRoom) || prefRoom.includes(rType) || rNum === prefRoom;
-      const matchesBlock = !prefBlock || bName.includes(prefBlock) || prefBlock.includes(bName) || bCode.includes(prefBlock) || prefBlock.includes(bCode);
-
-      return matchesRoom || matchesBlock;
+      if (!isBlockCompatibleWithGender(r.block, isGirlTarget)) return false;
+      return isRoomMatchingPreference(r, prefBlock, prefRoom);
     });
 
     return {
@@ -852,7 +958,7 @@ export const RoomManagementPage: React.FC<RoomManagementPageProps> = () => {
           </div>
         </div>
 
-        {/* Right Toolbar Controls: Search input, Map Attendance Status, Filter, Refresh */}
+        {/* Right Toolbar Controls: Search input, Filter, Refresh */}
         <div className="room-allocation-toolbar">
           <div className="allocation-search-pill">
             <Search size={16} className="search-pill-icon" />
@@ -875,19 +981,6 @@ export const RoomManagementPage: React.FC<RoomManagementPageProps> = () => {
               </button>
             )}
           </div>
-
-          <button
-            type="button"
-            onClick={() => {
-              showToast('Attendance status mapped to latest PostgreSQL gate logs.');
-              fetchPendingAllocations(true);
-            }}
-            className="btn-navy-action"
-            title="Map attendance status with gate records"
-          >
-            <MapPin size={15} />
-            <span>Map Attendance Status</span>
-          </button>
 
           <button
             type="button"
@@ -1077,10 +1170,6 @@ export const RoomManagementPage: React.FC<RoomManagementPageProps> = () => {
                     <div className="detail-col">
                       <span className="col-heading">DOCUMENTS</span>
                       <div className="status-badge-row">
-                        <span className="badge-meta-label">Attendance Status</span>
-                        <span className="badge-pill badge-amber">PENDING</span>
-                      </div>
-                      <div className="status-badge-row">
                         <span className="badge-meta-label">Photos</span>
                         <span className="badge-pill badge-sky">{item.documents.photos || 'SUBMITTED'}</span>
                       </div>
@@ -1181,18 +1270,6 @@ export const RoomManagementPage: React.FC<RoomManagementPageProps> = () => {
             </div>
 
             <div className="room-header-actions">
-              <button
-                type="button"
-                onClick={() => fetchRooms(true)}
-                className="btn-secondary"
-                title="Synchronize authoritative data"
-                disabled={isRefreshing}
-                style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', padding: '0.55rem 0.9rem' }}
-              >
-                <RotateCw size={15} className={isRefreshing ? 'spin-anim' : ''} />
-                <span>Sync</span>
-              </button>
-
               <button
                 type="button"
                 onClick={() => handleOpenAllocateModal()}
@@ -1643,22 +1720,44 @@ export const RoomManagementPage: React.FC<RoomManagementPageProps> = () => {
                     {preferredRoomAvailability && (
                       <div
                         style={{
-                          padding: '6px 10px',
+                          padding: '8px 12px',
                           borderRadius: '6px',
-                          fontSize: '0.78rem',
+                          fontSize: '0.8rem',
                           fontWeight: 600,
-                          backgroundColor: preferredRoomAvailability.isAvailable ? '#F0FDF4' : '#FFF5F5',
-                          border: preferredRoomAvailability.isAvailable ? '1px solid #DCFCE7' : '1px solid #FED7D7',
-                          color: preferredRoomAvailability.isAvailable ? '#15803D' : '#991B1B',
+                          backgroundColor: preferredRoomAvailability.isAvailable
+                            ? '#F0FDF4'
+                            : preferredRoomAvailability.totalFreeRooms > 0
+                            ? '#FFFBEB'
+                            : '#FEF2F2',
+                          border: preferredRoomAvailability.isAvailable
+                            ? '1px solid #BBF7D0'
+                            : preferredRoomAvailability.totalFreeRooms > 0
+                            ? '1px solid #FDE68A'
+                            : '1px solid #FECACA',
+                          color: preferredRoomAvailability.isAvailable
+                            ? '#166534'
+                            : preferredRoomAvailability.totalFreeRooms > 0
+                            ? '#92400E'
+                            : '#991B1B',
                           display: 'flex',
                           alignItems: 'center',
                           gap: '6px',
                         }}
                       >
                         <span>
-                          {preferredRoomAvailability.isAvailable
-                            ? `✓ Preferred room specification (${assignStudentTarget.preferences.roomPreference}) is AVAILABLE in active inventory (${preferredRoomAvailability.matchingCount} matching vacant room${preferredRoomAvailability.matchingCount > 1 ? 's' : ''}).`
-                            : `⚠ Preferred room specification (${assignStudentTarget.preferences.roomPreference}) is NOT AVAILABLE (0 matching vacant rooms). Please select an alternate available room from the list below.`}
+                          {preferredRoomAvailability.isAvailable ? (
+                            <>
+                              ✓ Preferred room specification (<strong>{assignStudentTarget.preferences.roomPreference}</strong> in <strong>{assignStudentTarget.preferences.blockPreference || 'Hostel'}</strong>) is <strong>AVAILABLE</strong> ({preferredRoomAvailability.matchingCount} vacant room{preferredRoomAvailability.matchingCount > 1 ? 's' : ''}). Auto-selected below.
+                            </>
+                          ) : preferredRoomAvailability.totalFreeRooms > 0 ? (
+                            <>
+                              ⚠ Preferred room specification (<strong>{assignStudentTarget.preferences.roomPreference}</strong> in <strong>{assignStudentTarget.preferences.blockPreference || 'Hostel'}</strong>) is <strong>NOT AVAILABLE / FULL</strong>.
+                            </>
+                          ) : (
+                            <>
+                              ❌ No vacant rooms are currently available in active compatible blocks.
+                            </>
+                          )}
                         </span>
                       </div>
                     )}
@@ -1668,18 +1767,31 @@ export const RoomManagementPage: React.FC<RoomManagementPageProps> = () => {
                 {/* Filter by Block (Gender-Scoped Only) */}
                 <div>
                   <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, marginBottom: '4px' }}>
-                    1. Select {isGirlsBlockName(assignStudentTarget.preferences.blockPreference || '') ? 'Girls' : 'Boys'} Hostel Block *
+                    1. Select {isTargetFemale(assignStudentTarget) ? 'Girls' : 'Boys'} Hostel Block *
                   </label>
                   <select
                     value={assignModalBlockFilter}
                     onChange={(e) => {
                       setAssignModalBlockFilter(e.target.value);
-                      setSelectedAssignRoomId('');
+                      // Check if current room is in new block filter
+                      const newFilter = e.target.value;
+                      if (newFilter !== 'ALL') {
+                        const inBlock = rooms.find(
+                          (r) =>
+                            r.status === 'ACTIVE' &&
+                            r.occupancy < r.capacity &&
+                            (r.block.name === newFilter || r.block.code === newFilter || r.blockId === newFilter)
+                        );
+                        if (inBlock) {
+                          setSelectedAssignRoomId(inBlock.id);
+                          setSelectedAssignBed(getFirstFreeBedInRoom(inBlock));
+                        }
+                      }
                     }}
                     className="mgmt-select"
                     style={{ width: '100%', height: '38px' }}
                   >
-                    <option value="ALL">All Active {isGirlsBlockName(assignStudentTarget.preferences.blockPreference || '') ? 'Girls' : 'Boys'} Blocks</option>
+                    <option value="ALL">All Active {isTargetFemale(assignStudentTarget) ? 'Girls' : 'Boys'} Blocks (Show All Free Rooms)</option>
                     {filteredBlocksForAssignModal.map((b) => (
                       <option key={b.id} value={b.name}>
                         {b.name} ({b.code})
@@ -1690,9 +1802,15 @@ export const RoomManagementPage: React.FC<RoomManagementPageProps> = () => {
 
                 {/* Select Room */}
                 <div>
-                  <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, marginBottom: '4px' }}>
-                    2. Select Available Room *
-                  </label>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '4px' }}>
+                    <label style={{ fontSize: '0.82rem', fontWeight: 600, margin: 0 }}>
+                      2. Select Available Room *
+                    </label>
+                    <span style={{ fontSize: '0.75rem', color: '#64748B' }}>
+                      {availableRoomsForPending.length} room{availableRoomsForPending.length === 1 ? '' : 's'} available
+                    </span>
+                  </div>
+
                   {availableRoomsForPending.length === 0 ? (
                     <div
                       style={{
@@ -1705,29 +1823,67 @@ export const RoomManagementPage: React.FC<RoomManagementPageProps> = () => {
                         fontSize: '0.85rem',
                       }}
                     >
-                      No active rooms with available beds in the selected {isGirlsBlockName(assignStudentTarget.preferences.blockPreference || '') ? 'Girls' : 'Boys'} block. Please select another block.
+                      No active rooms with available vacancy in the selected block. Switch to "All Active Blocks" or choose another block.
                     </div>
                   ) : (
                     <div className="room-selection-list">
                       {availableRoomsForPending.map((r) => {
                         const isSelected = selectedAssignRoomId === r.id;
+                        const isPrefMatch = isRoomMatchingPreference(
+                          r,
+                          assignStudentTarget.preferences.blockPreference,
+                          assignStudentTarget.preferences.roomPreference
+                        );
+
                         return (
                           <div
                             key={r.id}
                             className={`room-select-item ${isSelected ? 'selected' : ''}`}
-                            onClick={() => setSelectedAssignRoomId(r.id)}
+                            onClick={() => {
+                              setSelectedAssignRoomId(r.id);
+                              setSelectedAssignBed(getFirstFreeBedInRoom(r));
+                            }}
                             role="button"
                             tabIndex={0}
+                            style={{
+                              border: isSelected
+                                ? '2px solid #1E40AF'
+                                : isPrefMatch
+                                ? '1.5px solid #86EFAC'
+                                : '1px solid #E2E8F0',
+                              backgroundColor: isSelected
+                                ? '#EFF6FF'
+                                : isPrefMatch
+                                ? '#F0FDF4'
+                                : '#FFFFFF',
+                            }}
                           >
                             <div>
-                              <strong style={{ color: '#0F172A', fontSize: '0.95rem' }}>
-                                Room {r.roomNumber}
-                              </strong>{' '}
-                              <span style={{ color: '#64748B', fontSize: '0.82rem' }}>
-                                ({r.block.name} • Floor {r.floor || 1})
-                              </span>
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                                <strong style={{ color: '#0F172A', fontSize: '0.95rem' }}>
+                                  Room {r.roomNumber}
+                                </strong>
+                                <span style={{ color: '#64748B', fontSize: '0.82rem' }}>
+                                  ({r.block.name} • Floor {r.floor || 1})
+                                </span>
+                                {isPrefMatch && (
+                                  <span
+                                    style={{
+                                      fontSize: '0.7rem',
+                                      fontWeight: 700,
+                                      color: '#15803D',
+                                      backgroundColor: '#DCFCE7',
+                                      border: '1px solid #BBF7D0',
+                                      padding: '1px 6px',
+                                      borderRadius: '4px',
+                                    }}
+                                  >
+                                    ★ Student Preferred Room
+                                  </span>
+                                )}
+                              </div>
                               <div style={{ fontSize: '0.78rem', color: '#475569', marginTop: '2px' }}>
-                                {r.roomType || 'Standard'} • Capacity: {r.capacity}
+                                {r.roomType || 'Standard'} • Capacity: {r.capacity} beds ({r.occupancy || 0} occupied)
                               </div>
                             </div>
 
@@ -1743,13 +1899,13 @@ export const RoomManagementPage: React.FC<RoomManagementPageProps> = () => {
                                   display: 'inline-block',
                                 }}
                               >
-                                {r.availableBeds} beds available
+                                {r.availableBeds} bed{r.availableBeds > 1 ? 's' : ''} free
                               </span>
                               {isSelected && (
                                 <div
                                   style={{
                                     marginTop: '4px',
-                                    color: '#151B54',
+                                    color: '#1E40AF',
                                     display: 'flex',
                                     alignItems: 'center',
                                     justifyContent: 'flex-end',
@@ -1757,7 +1913,7 @@ export const RoomManagementPage: React.FC<RoomManagementPageProps> = () => {
                                   }}
                                 >
                                   <Check size={14} />
-                                  <span style={{ fontSize: '0.75rem', fontWeight: 600 }}>Selected</span>
+                                  <span style={{ fontSize: '0.75rem', fontWeight: 700 }}>Allocated</span>
                                 </div>
                               )}
                             </div>
@@ -1772,11 +1928,49 @@ export const RoomManagementPage: React.FC<RoomManagementPageProps> = () => {
                 {selectedAssignRoom && (
                   <div>
                     <label style={{ display: 'block', fontSize: '0.82rem', fontWeight: 600, marginBottom: '4px' }}>
-                      3. Bed Assignment (Optional)
+                      3. Bed Assignment *
                     </label>
+                    {/* Quick free bed selectors */}
+                    {(() => {
+                      const occupiedBeds = (selectedAssignRoom.activeOccupants || []).map((o: any) =>
+                        (o.bedNumber || '').toLowerCase().trim()
+                      );
+                      const bedOptions = [];
+                      for (let i = 1; i <= selectedAssignRoom.capacity; i++) {
+                        const bName = `Bed-${i}`;
+                        const bSpace = `Bed ${i}`;
+                        const isTaken = occupiedBeds.includes(bName.toLowerCase()) || occupiedBeds.includes(bSpace.toLowerCase());
+                        bedOptions.push({ name: bName, isTaken });
+                      }
+
+                      return (
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '8px' }}>
+                          {bedOptions.map((b) => (
+                            <button
+                              key={b.name}
+                              type="button"
+                              disabled={b.isTaken}
+                              onClick={() => setSelectedAssignBed(b.name)}
+                              style={{
+                                padding: '4px 10px',
+                                borderRadius: '6px',
+                                fontSize: '0.78rem',
+                                fontWeight: 600,
+                                cursor: b.isTaken ? 'not-allowed' : 'pointer',
+                                border: selectedAssignBed === b.name ? '1.5px solid #1E40AF' : '1px solid #CBD5E1',
+                                backgroundColor: selectedAssignBed === b.name ? '#DBEAFE' : b.isTaken ? '#F1F5F9' : '#FFFFFF',
+                                color: selectedAssignBed === b.name ? '#1E40AF' : b.isTaken ? '#94A3B8' : '#334155',
+                              }}
+                            >
+                              {b.name} {b.isTaken ? '(Occupied)' : '(Available)'}
+                            </button>
+                          ))}
+                        </div>
+                      );
+                    })()}
                     <input
                       type="text"
-                      placeholder="e.g. Bed-1, Bed-2 (leave blank to auto-assign)"
+                      placeholder="e.g. Bed-1, Bed-2"
                       value={selectedAssignBed}
                       onChange={(e) => setSelectedAssignBed(e.target.value)}
                       className="mgmt-input"
@@ -2742,20 +2936,53 @@ export const RoomManagementPage: React.FC<RoomManagementPageProps> = () => {
                       No unallocated students eligible for assignment.
                     </div>
                   ) : (
-                    <select
-                      value={allocateStudentId}
-                      onChange={(e) => setAllocateStudentId(e.target.value)}
-                      className="mgmt-select"
-                      required
-                      style={{ width: '100%', height: '38px' }}
-                    >
-                      <option value="">Choose Student</option>
-                      {eligibleStudents.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.name} ({s.jntuNo})
-                        </option>
-                      ))}
-                    </select>
+                    <>
+                      <select
+                        value={allocateStudentId}
+                        onChange={(e) => setAllocateStudentId(e.target.value)}
+                        className="mgmt-select"
+                        required
+                        style={{ width: '100%', height: '38px' }}
+                      >
+                        <option value="">Choose Student</option>
+                        {eligibleStudents.map((s) => (
+                          <option key={s.id} value={s.id}>
+                            {s.name} ({s.jntuNo}){s.preferredRoomType ? ` [Prefers: ${s.preferredRoomType}]` : ''}
+                          </option>
+                        ))}
+                      </select>
+
+                      {(() => {
+                        const chosen = eligibleStudents.find((s) => s.id === allocateStudentId);
+                        if (!chosen || (!chosen.preferredBlock && !chosen.preferredRoomType)) return null;
+                        const curRoom = rooms.find((r) => r.id === allocateRoomId);
+                        const isMatch = curRoom
+                          ? isRoomMatchingPreference(curRoom, chosen.preferredBlock || undefined, chosen.preferredRoomType || undefined)
+                          : false;
+
+                        return (
+                          <div
+                            style={{
+                              marginTop: '6px',
+                              padding: '6px 10px',
+                              borderRadius: '6px',
+                              fontSize: '0.78rem',
+                              backgroundColor: isMatch ? '#F0FDF4' : '#FFFBEB',
+                              border: isMatch ? '1px solid #BBF7D0' : '1px solid #FDE68A',
+                              color: isMatch ? '#166534' : '#92400E',
+                              fontWeight: 500,
+                            }}
+                          >
+                            <span>
+                              <strong>Student Preference:</strong> {chosen.preferredBlock || 'Any Block'} • {chosen.preferredRoomType || 'Standard'}
+                            </span>
+                            <span style={{ marginLeft: '6px', fontWeight: 700 }}>
+                              {isMatch ? '✓ Matches this room' : '• Allocating alternate available room'}
+                            </span>
+                          </div>
+                        );
+                      })()}
+                    </>
                   )}
                 </div>
 

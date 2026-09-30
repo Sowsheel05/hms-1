@@ -12,6 +12,9 @@ import {
   Printer,
   ChevronDown,
   ChevronUp,
+  ChevronLeft,
+  ChevronRight,
+  ArrowLeftRight,
   History,
   Sliders,
   Calendar,
@@ -55,6 +58,15 @@ export const FeeCollectionPage: React.FC<FeeCollectionPageProps> = () => {
   const [dueStatusFilter, setDueStatusFilter] = useState<string>('ALL');
   const [pagination, setPagination] = useState({ page: 1, limit: 20, total: 0, totalPages: 1 });
 
+  // Table Horizontal Scroll Ref & Control
+  const tableResponsiveRef = useRef<HTMLDivElement>(null);
+  const scrollTable = (direction: 'left' | 'right') => {
+    if (tableResponsiveRef.current) {
+      const scrollAmt = direction === 'left' ? -350 : 350;
+      tableResponsiveRef.current.scrollBy({ left: scrollAmt, behavior: 'smooth' });
+    }
+  };
+
   // Bank Accounts
   const [bankAccounts, setBankAccounts] = useState<BankAccountItem[]>([]);
 
@@ -97,7 +109,8 @@ export const FeeCollectionPage: React.FC<FeeCollectionPageProps> = () => {
 
   // Extra Fee Form State
   const [extraFeeForm, setExtraFeeForm] = useState({
-    feeType: 'Annual Hostel Mess & Dining Charges',
+    feeType: 'Hostel Maintenance & Amenity Fee',
+    customFeeType: '',
     module: 'HOSTEL',
     amount: '',
     isBiometricAttendance: false,
@@ -105,6 +118,14 @@ export const FeeCollectionPage: React.FC<FeeCollectionPageProps> = () => {
     endDate: '',
     workingDays: '30',
     dailyRate: '150',
+    markAsPaid: false,
+    paymentMethod: 'UPI' as 'UPI' | 'CHEQUE' | 'SBI_COLLECT',
+    bankAccountId: '',
+    upiApp: 'PhonePe',
+    upiReference: '',
+    chequeNumber: '',
+    chequeBankName: '',
+    sbiCollectReference: '',
   });
 
   // Promote Form State
@@ -208,6 +229,13 @@ export const FeeCollectionPage: React.FC<FeeCollectionPageProps> = () => {
   useEffect(() => {
     loadStudentFees();
   }, [loadStudentFees]);
+
+  // Ensure table starts from the beginning (scrollLeft = 0) whenever students change
+  useEffect(() => {
+    if (tableResponsiveRef.current) {
+      tableResponsiveRef.current.scrollLeft = 0;
+    }
+  }, [students, selectedYearId]);
 
   const loadStudentFeesRef = useRef(loadStudentFees);
   useEffect(() => {
@@ -343,15 +371,59 @@ export const FeeCollectionPage: React.FC<FeeCollectionPageProps> = () => {
     }
   };
 
-  // Add Extra Fee
+  // Open Bulk Extra Fee Modal
+  const handleOpenBulkExtraFee = () => {
+    setExtraFeeStudent(null);
+    if (selectedStudentIds.length === 0 && students.length > 0) {
+      setSelectedStudentIds(students.map((s) => s.student.id));
+      showToast(`Selected all ${students.length} students on this page.`);
+    }
+    setExtraFeeForm({
+      feeType: 'Hostel Maintenance & Amenity Fee',
+      customFeeType: '',
+      module: 'HOSTEL',
+      amount: '',
+      isBiometricAttendance: false,
+      startDate: '',
+      endDate: '',
+      workingDays: '30',
+      dailyRate: '150',
+      markAsPaid: false,
+      paymentMethod: 'UPI',
+      bankAccountId: bankAccounts[0]?.id || '',
+      upiApp: 'PhonePe',
+      upiReference: '',
+      chequeNumber: '',
+      chequeBankName: '',
+      sbiCollectReference: '',
+    });
+    setShowExtraFeeModal(true);
+  };
+
+  // Add Extra Fee (Single or Multiple Students)
   const handleAddExtraFee = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!extraFeeStudent) return;
     try {
-      await managementApiService.addExtraFee({
-        studentId: extraFeeStudent.student.id,
+      const finalFeeType =
+        extraFeeForm.feeType === 'CUSTOM'
+          ? extraFeeForm.customFeeType.trim() || 'Custom Extra Fee'
+          : extraFeeForm.feeType;
+
+      const targetIds = extraFeeStudent
+        ? [extraFeeStudent.student.id]
+        : selectedStudentIds.length > 0
+        ? selectedStudentIds
+        : students.map((s) => s.student.id);
+
+      if (targetIds.length === 0) {
+        showToast('Please select at least one student.', 'error');
+        return;
+      }
+
+      const res = await managementApiService.addExtraFee({
+        studentIds: targetIds,
         academicYearId: selectedYearId,
-        feeType: extraFeeForm.feeType,
+        feeType: finalFeeType,
         module: extraFeeForm.module as any,
         amount: extraFeeForm.isBiometricAttendance ? undefined : parseFloat(extraFeeForm.amount),
         isBiometricAttendance: extraFeeForm.isBiometricAttendance,
@@ -359,10 +431,20 @@ export const FeeCollectionPage: React.FC<FeeCollectionPageProps> = () => {
         endDate: extraFeeForm.endDate,
         workingDays: parseInt(extraFeeForm.workingDays, 10),
         dailyRate: parseFloat(extraFeeForm.dailyRate),
+        markAsPaid: extraFeeForm.markAsPaid,
+        paymentMethod: extraFeeForm.markAsPaid ? extraFeeForm.paymentMethod : undefined,
+        bankAccountId: extraFeeForm.markAsPaid ? (extraFeeForm.bankAccountId || bankAccounts[0]?.id) : undefined,
+        upiApp: extraFeeForm.upiApp,
+        upiReference: extraFeeForm.upiReference,
+        chequeNumber: extraFeeForm.chequeNumber,
+        bankName: extraFeeForm.chequeBankName,
+        sbiCollectReference: extraFeeForm.sbiCollectReference,
       });
 
-      showToast('Extra fee added successfully.');
+      showToast(res.message || 'Extra fee processed successfully.');
       setShowExtraFeeModal(false);
+      setSelectedStudentIds([]);
+      setExtraFeeStudent(null);
       loadStudentFees();
     } catch (err: any) {
       showToast(err.message || 'Failed to add extra fee', 'error');
@@ -386,6 +468,17 @@ export const FeeCollectionPage: React.FC<FeeCollectionPageProps> = () => {
       loadStudentFees();
     } catch (err: any) {
       showToast(err.message || 'Promotion failed.', 'error');
+    }
+  };
+
+  // Charge Monthly Fees (₹6,000 default on 1st of month for hostel residents)
+  const handleChargeMonthlyFees = async () => {
+    try {
+      const res = await managementApiService.chargeMonthlyFees();
+      showToast(res.message || 'Monthly hostel fees billed successfully.');
+      loadStudentFees();
+    } catch (err: any) {
+      showToast(err.message || 'Failed to charge monthly fees.', 'error');
     }
   };
 
@@ -541,148 +634,267 @@ export const FeeCollectionPage: React.FC<FeeCollectionPageProps> = () => {
       </div>
 
       {/* Academic Year Selector Pills */}
-      <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.25rem', overflowX: 'auto', paddingBottom: '0.25rem' }}>
-        {academicYears.map((yr) => (
-          <button
-            key={yr.id}
-            type="button"
-            className={`fee-tab-button ${selectedYearId === yr.id ? 'active' : ''}`}
-            style={{
-              padding: '0.5rem 1rem',
-              backgroundColor: selectedYearId === yr.id ? '#1e293b' : '#ffffff',
-              color: selectedYearId === yr.id ? '#ffffff' : '#334155',
-              borderRadius: '20px',
-              border: '1px solid #cbd5e1',
-            }}
-            onClick={() => setSelectedYearId(yr.id)}
-          >
+      {academicYears.length > 0 && (
+        <div className="fee-academic-year-bar">
+          <span style={{ fontSize: '0.8125rem', fontWeight: 700, color: '#475569', display: 'flex', alignItems: 'center', gap: '0.35rem', whiteSpace: 'nowrap' }}>
             <Calendar size={14} />
-            {yr.code} {yr.isCurrent ? '★' : ''}
-          </button>
-        ))}
-      </div>
+            Academic Year:
+          </span>
+          {academicYears.map((yr) => (
+            <button
+              key={yr.id}
+              type="button"
+              className={`fee-year-pill-btn ${selectedYearId === yr.id ? 'active' : ''}`}
+              onClick={() => setSelectedYearId(yr.id)}
+            >
+              {yr.code} {yr.isCurrent ? '★ Current' : ''}
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Operations Toolbar */}
       <div className="fee-toolbar-container">
-        <div className="fee-search-input-wrapper">
-          <Search size={16} className="fee-search-icon" />
-          <input
-            type="text"
-            placeholder="Search student by name, roll no, email..."
-            className="fee-search-input"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
+        <div className="fee-toolbar-filters-row">
+          <div className="fee-search-input-wrapper">
+            <Search size={16} className="fee-search-icon" />
+            <input
+              type="text"
+              placeholder="Search student by name, roll no, email..."
+              className="fee-search-input"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+
+          <select
+            className="fee-select-filter"
+            value={moduleFilter}
+            onChange={(e) => setModuleFilter(e.target.value)}
+          >
+            <option value="ALL">All Modules</option>
+            <option value="HOSTEL">Hostel Fees</option>
+            <option value="COLLEGE">College Fees</option>
+          </select>
+
+          <select
+            className="fee-select-filter"
+            value={paymentStatusFilter}
+            onChange={(e) => setPaymentStatusFilter(e.target.value)}
+          >
+            <option value="ALL">All Payment Status</option>
+            <option value="UNPAID">Unpaid</option>
+            <option value="PARTIAL">Partial</option>
+            <option value="PAID">Paid</option>
+            <option value="OVERPAID">Overpaid</option>
+          </select>
+
+          <select
+            className="fee-select-filter"
+            value={dueStatusFilter}
+            onChange={(e) => setDueStatusFilter(e.target.value)}
+          >
+            <option value="ALL">All Dues Status</option>
+            <option value="DUES_ONLY">Students with Dues</option>
+            <option value="PAID_ONLY">Fully Paid Only</option>
+          </select>
         </div>
 
-        <select
-          className="fee-select-filter"
-          value={moduleFilter}
-          onChange={(e) => setModuleFilter(e.target.value)}
-        >
-          <option value="ALL">All Modules</option>
-          <option value="HOSTEL">Hostel Fees</option>
-          <option value="COLLEGE">College Fees</option>
-        </select>
+        <div className="fee-toolbar-actions-row">
+          <div className="fee-toolbar-action-group">
+            <button
+              type="button"
+              className="fee-btn-secondary"
+              onClick={handleChargeMonthlyFees}
+              title="Charge ₹6,000 monthly hostel fee to all residents for current month"
+            >
+              <Calendar size={14} />
+              Charge Monthly Dues (₹6,000)
+            </button>
 
-        <select
-          className="fee-select-filter"
-          value={paymentStatusFilter}
-          onChange={(e) => setPaymentStatusFilter(e.target.value)}
-        >
-          <option value="ALL">All Payment Status</option>
-          <option value="UNPAID">Unpaid</option>
-          <option value="PARTIAL">Partial</option>
-          <option value="PAID">Paid</option>
-          <option value="OVERPAID">Overpaid</option>
-        </select>
+            <button
+              type="button"
+              className="fee-btn-secondary"
+              onClick={handleSyncFees}
+              title="Synchronize student fee items with academic year structures"
+            >
+              <RefreshCw size={14} />
+              Sync Fees
+            </button>
 
-        <select
-          className="fee-select-filter"
-          value={dueStatusFilter}
-          onChange={(e) => setDueStatusFilter(e.target.value)}
-        >
-          <option value="ALL">All Dues Status</option>
-          <option value="DUES_ONLY">Students with Dues</option>
-          <option value="PAID_ONLY">Fully Paid Only</option>
-        </select>
+            <button
+              type="button"
+              className="fee-btn-secondary"
+              onClick={() => setShowPromoteModal(true)}
+              title="Promote students semester or academic year"
+            >
+              <ArrowUpRight size={14} />
+              Promote
+            </button>
 
-        <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-          <button
-            type="button"
-            className="fee-btn-secondary"
-            onClick={handleSyncFees}
-            title="Synchronize fee assessments from active fee structures"
-          >
-            <RefreshCw size={14} />
-            Sync Fee Items
-          </button>
+            <button
+              type="button"
+              className="fee-btn-secondary"
+              onClick={() => setShowNotificationModal(true)}
+              title="Send notifications to students with dues"
+            >
+              <Bell size={14} />
+              Send Notification
+            </button>
 
-          <button
-            type="button"
-            className="fee-btn-secondary"
-            onClick={() => setShowPromoteModal(true)}
-            title="Promote students semester or academic year"
-          >
-            <ArrowUpRight size={14} />
-            Promote
-          </button>
+            <button
+              type="button"
+              className="fee-btn-secondary"
+              onClick={() => setShowBulkAdjustModal(true)}
+              title="Apply bulk fine or discount"
+            >
+              <Sliders size={14} />
+              Bulk Adjust
+            </button>
+          </div>
 
-          <button
-            type="button"
-            className="fee-btn-secondary"
-            onClick={() => setShowNotificationModal(true)}
-            title="Send notifications to students with dues"
-          >
-            <Bell size={14} />
-            Send Notification
-          </button>
+          <div className="fee-toolbar-action-group">
+            <button
+              type="button"
+              className="fee-btn-secondary"
+              onClick={handleExportExcel}
+              disabled={isExportingExcel}
+              title="Download Excel spreadsheet"
+            >
+              <Download size={14} className={isExportingExcel ? 'animate-spin' : ''} />
+              {isExportingExcel ? 'Exporting...' : 'Export Excel'}
+            </button>
 
-          <button
-            type="button"
-            className="fee-btn-secondary"
-            onClick={() => setShowBulkAdjustModal(true)}
-            title="Apply bulk fine or discount"
-          >
-            <Sliders size={14} />
-            Bulk Adjust
-          </button>
-
-          <button
-            type="button"
-            className="fee-btn-secondary"
-            onClick={handleExportExcel}
-            disabled={isExportingExcel}
-            title="Download Excel spreadsheet"
-          >
-            <Download size={14} className={isExportingExcel ? 'animate-spin' : ''} />
-            {isExportingExcel ? 'Exporting...' : 'Export Excel'}
-          </button>
-
-          <button
-            type="button"
-            className="fee-btn-secondary"
-            onClick={() => {
-              setExcelFile(null);
-              setImportErrors([]);
-              setImportSummary(null);
-              setShowBulkImportModal(true);
-            }}
-            title="Upload Excel dues file"
-          >
-            <Upload size={14} />
-            Import Excel
-          </button>
+            <button
+              type="button"
+              className="fee-btn-secondary"
+              onClick={() => {
+                setExcelFile(null);
+                setImportErrors([]);
+                setImportSummary(null);
+                setShowBulkImportModal(true);
+              }}
+              title="Upload Excel dues file"
+            >
+              <Upload size={14} />
+              Import Excel
+            </button>
+          </div>
         </div>
       </div>
 
+      {/* Bulk Selection Notification & Action Bar */}
+      {selectedStudentIds.length > 0 && (
+        <div
+          style={{
+            backgroundColor: '#ECFDF5',
+            border: '1.5px solid #A7F3D0',
+            borderRadius: '10px',
+            padding: '0.75rem 1.25rem',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            marginBottom: '1rem',
+            flexWrap: 'wrap',
+            gap: '0.75rem',
+            boxShadow: '0 2px 4px rgba(16, 185, 129, 0.08)',
+          }}
+        >
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+            <span
+              style={{
+                backgroundColor: '#10B981',
+                color: '#FFFFFF',
+                fontWeight: 800,
+                fontSize: '0.8rem',
+                padding: '0.2rem 0.6rem',
+                borderRadius: '9999px',
+              }}
+            >
+              {selectedStudentIds.length}
+            </span>
+            <span style={{ fontWeight: 700, color: '#065F46', fontSize: '0.9rem' }}>
+              student(s) selected across current view
+            </span>
+          </div>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="fee-btn-primary"
+              style={{ backgroundColor: '#059669', borderColor: '#059669', padding: '0.45rem 1rem', fontSize: '0.85rem' }}
+              onClick={handleOpenBulkExtraFee}
+              title="Add extra fee to all selected students"
+            >
+              <Plus size={15} />
+              Add Extra Fee ({selectedStudentIds.length})
+            </button>
+
+            {selectedStudentIds.length < students.length && (
+              <button
+                type="button"
+                className="fee-btn-secondary"
+                style={{ padding: '0.45rem 0.85rem', fontSize: '0.825rem' }}
+                onClick={() => setSelectedStudentIds(students.map((s) => s.student.id))}
+                title="Select all students on current page with a single click"
+              >
+                Select All ({students.length})
+              </button>
+            )}
+
+            <button
+              type="button"
+              className="fee-btn-secondary"
+              style={{ padding: '0.45rem 0.85rem', fontSize: '0.825rem', color: '#64748B' }}
+              onClick={() => setSelectedStudentIds([])}
+              title="Clear current selection"
+            >
+              Clear Selection
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* Main Student Fee Table */}
       <div className="fee-table-card">
-        <div className="fee-table-responsive">
+        <div className="fee-table-card-header">
+          <div className="fee-table-card-title">
+            <span className="fee-table-dot"></span>
+            <strong>Student Fee Ledger</strong>
+            <span className="fee-table-count">({pagination.total || students.length} students)</span>
+          </div>
+
+          <div className="fee-table-scroll-controls">
+            <span className="fee-scroll-hint">
+              <ArrowLeftRight size={13} />
+              Scroll Table
+            </span>
+            <button
+              type="button"
+              className="fee-scroll-nav-btn"
+              onClick={() => scrollTable('left')}
+              title="Scroll table left"
+            >
+              <ChevronLeft size={16} />
+              Left
+            </button>
+            <button
+              type="button"
+              className="fee-scroll-nav-btn"
+              onClick={() => scrollTable('right')}
+              title="Scroll table right"
+            >
+              Right
+              <ChevronRight size={16} />
+            </button>
+          </div>
+        </div>
+
+        <div className="fee-table-responsive" ref={tableResponsiveRef}>
           <table className="fee-data-table">
             <thead>
               <tr>
-                <th style={{ width: '36px', textAlign: 'center' }}>
+                <th style={{ width: '44px', textAlign: 'center' }} className="th-center col-sticky-1">
                   <input
                     type="checkbox"
                     checked={students.length > 0 && selectedStudentIds.length === students.length}
@@ -694,26 +906,34 @@ export const FeeCollectionPage: React.FC<FeeCollectionPageProps> = () => {
                       }
                     }}
                     title="Select all students on page"
+                    style={{ cursor: 'pointer', width: '16px', height: '16px' }}
                   />
                 </th>
-                <th style={{ width: '40px' }}></th>
-                <th>Student</th>
-                <th>Academic Year</th>
-                <th>Total Fee</th>
-                <th>Paid</th>
-                <th>Due</th>
-                <th>Excess Paid</th>
-                <th>Refund</th>
-                <th>Paid %</th>
-                <th>Status</th>
-                <th>Actions</th>
+                <th style={{ width: '38px', textAlign: 'center' }} className="th-center col-sticky-2"></th>
+                <th className="th-student col-sticky-3" style={{ width: '230px' }}>Student</th>
+                <th className="th-center" style={{ width: '110px' }}>Academic Year</th>
+                <th className="th-amount" style={{ width: '105px' }}>Total Fee</th>
+                <th className="th-amount" style={{ width: '95px' }}>Paid</th>
+                <th className="th-amount" style={{ width: '100px' }}>Due</th>
+                <th className="th-amount" style={{ width: '95px' }}>Excess Paid</th>
+                <th className="th-amount" style={{ width: '85px' }}>Refund</th>
+                <th className="th-center" style={{ width: '115px' }}>Paid %</th>
+                <th className="th-center" style={{ width: '105px' }}>Status</th>
+                <th className="th-actions" style={{ width: '205px' }}>Actions</th>
               </tr>
             </thead>
             <tbody>
               {students.length === 0 ? (
                 <tr>
-                  <td colSpan={12} style={{ textAlign: 'center', padding: '3rem', color: '#64748b' }}>
-                    {isLoading ? 'Loading authoritative student fees from database...' : 'No student records found.'}
+                  <td colSpan={12} style={{ textAlign: 'center', padding: '3.5rem 1rem', color: '#64748b' }}>
+                    {isLoading ? (
+                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.75rem' }}>
+                        <RefreshCw size={24} className="animate-spin" style={{ color: '#2563eb' }} />
+                        <span>Loading authoritative student fees from database...</span>
+                      </div>
+                    ) : (
+                      'No student records found.'
+                    )}
                   </td>
                 </tr>
               ) : (
@@ -723,8 +943,8 @@ export const FeeCollectionPage: React.FC<FeeCollectionPageProps> = () => {
 
                   return (
                     <React.Fragment key={st.student.id}>
-                      <tr style={{ backgroundColor: isSelected ? '#f0fdf4' : isExpanded ? '#f8fafc' : undefined }}>
-                        <td style={{ textAlign: 'center' }}>
+                      <tr className={`${isSelected ? 'row-selected' : ''} ${isExpanded ? 'row-expanded' : ''}`}>
+                        <td className="cell-center col-sticky-1">
                           <input
                             type="checkbox"
                             checked={isSelected}
@@ -735,81 +955,69 @@ export const FeeCollectionPage: React.FC<FeeCollectionPageProps> = () => {
                                   : [...prev, st.student.id]
                               );
                             }}
+                            style={{ cursor: 'pointer', width: '16px', height: '16px' }}
                           />
                         </td>
-                        <td>
+                        <td className="cell-center col-sticky-2">
                           <button
                             type="button"
+                            className="fee-expand-btn"
                             onClick={() => toggleExpand(st.student.id)}
-                            style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#475569' }}
                             title="Expand fee items"
                           >
                             {isExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
                           </button>
                         </td>
-                        <td>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                            <div>
-                              <strong>{st.student.name}</strong>
-                              <div style={{ fontSize: '0.75rem', color: '#64748b' }}>
-                                {st.student.jntuNo} • {st.student.blockName || 'Main'} / {st.student.roomNumber || '—'}
-                              </div>
-                              {st.hasActiveDetention && (
-                                <span
-                                  style={{
-                                    display: 'inline-block',
-                                    fontSize: '0.7rem',
-                                    color: '#e11d48',
-                                    fontWeight: 700,
-                                    backgroundColor: '#fff1f2',
-                                    padding: '0.1rem 0.35rem',
-                                    borderRadius: '4px',
-                                    marginTop: '0.2rem',
-                                  }}
-                                >
-                                  DETENTION: {st.detentionDetails?.detainedYearOfStudy}
-                                </span>
-                              )}
+                        <td className="cell-student col-sticky-3">
+                          <div className="fee-student-info">
+                            <strong className="fee-student-name">{st.student.name}</strong>
+                            <div className="fee-student-meta">
+                              <span>{st.student.jntuNo}</span>
+                              <span className="fee-meta-sep">•</span>
+                              <span>{st.student.blockName || 'Main'} / {st.student.roomNumber || '—'}</span>
                             </div>
+                            {st.hasActiveDetention && (
+                              <span className="fee-detention-badge">
+                                DETENTION: {st.detentionDetails?.detainedYearOfStudy}
+                              </span>
+                            )}
                           </div>
                         </td>
-                        <td>{st.academicYear.code}</td>
-                        <td>
+                        <td className="cell-center">
+                          <span className="fee-year-badge">{st.academicYear.code}</span>
+                        </td>
+                        <td className="cell-amount">
                           <strong>₹{st.totalFee.toLocaleString('en-IN')}</strong>
                         </td>
-                        <td style={{ color: '#059669', fontWeight: 600 }}>
+                        <td className="cell-amount text-due-zero" style={{ fontWeight: 600 }}>
                           ₹{st.paidAmount.toLocaleString('en-IN')}
                         </td>
-                        <td>
-                          <strong style={{ color: st.dueAmount > 0 ? '#e11d48' : '#059669' }}>
+                        <td className="cell-amount">
+                          <strong className={st.dueAmount > 0 ? 'text-due-positive' : 'text-due-zero'}>
                             ₹{st.dueAmount.toLocaleString('en-IN')}
                           </strong>
                         </td>
-                        <td>{st.excessPaid > 0 ? `₹${st.excessPaid.toLocaleString('en-IN')}` : '—'}</td>
-                        <td>{st.refundedAmount > 0 ? `₹${st.refundedAmount.toLocaleString('en-IN')}` : '—'}</td>
-                        <td>
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                            <div
-                              style={{
-                                width: '50px',
-                                height: '6px',
-                                backgroundColor: '#e2e8f0',
-                                borderRadius: '3px',
-                                overflow: 'hidden',
-                              }}
-                            >
+                        <td className="cell-amount">
+                          {st.excessPaid > 0 ? `₹${st.excessPaid.toLocaleString('en-IN')}` : '—'}
+                        </td>
+                        <td className="cell-amount">
+                          {st.refundedAmount > 0 ? `₹${st.refundedAmount.toLocaleString('en-IN')}` : '—'}
+                        </td>
+                        <td className="cell-center">
+                          <div className="fee-progress-wrapper">
+                            <div className="fee-progress-track">
                               <div
+                                className="fee-progress-fill"
                                 style={{
-                                  width: `${st.paidPercent}%`,
-                                  height: '100%',
+                                  width: `${Math.min(100, Math.max(0, st.paidPercent))}%`,
                                   backgroundColor: st.paidPercent === 100 ? '#059669' : '#3b82f6',
                                 }}
                               />
                             </div>
-                            <span style={{ fontSize: '0.75rem', fontWeight: 600 }}>{st.paidPercent}%</span>
+                            <span className="fee-progress-text">{st.paidPercent}%</span>
                           </div>
                         </td>
-                        <td>
+                        <td className="cell-center">
                           <span
                             className={`fee-badge ${
                               st.overallStatus === 'PAID'
@@ -824,13 +1032,12 @@ export const FeeCollectionPage: React.FC<FeeCollectionPageProps> = () => {
                             {st.overallStatus}
                           </span>
                         </td>
-                        <td>
-                          <div style={{ display: 'flex', gap: '0.375rem' }}>
+                        <td className="cell-actions">
+                          <div className="fee-actions-group">
                             {st.dueAmount > 0 && (
                               <button
                                 type="button"
-                                className="fee-btn-primary"
-                                style={{ padding: '0.3rem 0.6rem', fontSize: '0.75rem' }}
+                                className="fee-btn-pay"
                                 onClick={() => handleOpenPayment(st)}
                               >
                                 Pay
@@ -838,22 +1045,21 @@ export const FeeCollectionPage: React.FC<FeeCollectionPageProps> = () => {
                             )}
                             <button
                               type="button"
-                              className="fee-btn-secondary"
-                              style={{ padding: '0.3rem 0.6rem', fontSize: '0.75rem' }}
+                              className="fee-btn-action-secondary"
                               onClick={() => handleOpenHistory(st)}
                               title="View Payment Details & History"
                             >
-                              <History size={12} />
+                              <History size={13} />
                               History
                             </button>
                             <button
                               type="button"
-                              className="fee-btn-outline-blue"
-                              style={{ padding: '0.3rem 0.6rem', fontSize: '0.75rem' }}
+                              className="fee-btn-action-outline"
                               onClick={() => {
                                 setExtraFeeStudent(st);
                                 setExtraFeeForm({
                                   feeType: 'Annual Hostel Mess & Dining Charges',
+                                  customFeeType: '',
                                   module: 'HOSTEL',
                                   amount: '',
                                   isBiometricAttendance: false,
@@ -861,12 +1067,20 @@ export const FeeCollectionPage: React.FC<FeeCollectionPageProps> = () => {
                                   endDate: '',
                                   workingDays: '30',
                                   dailyRate: '150',
+                                  markAsPaid: false,
+                                  paymentMethod: 'UPI',
+                                  bankAccountId: bankAccounts[0]?.id || '',
+                                  upiApp: 'PhonePe',
+                                  upiReference: '',
+                                  chequeNumber: '',
+                                  chequeBankName: '',
+                                  sbiCollectReference: '',
                                 });
                                 setShowExtraFeeModal(true);
                               }}
                               title="Add Extra Fee"
                             >
-                              <Plus size={12} />
+                              <Plus size={13} />
                               Extra
                             </button>
                           </div>
@@ -876,80 +1090,88 @@ export const FeeCollectionPage: React.FC<FeeCollectionPageProps> = () => {
                       {/* Expanded Breakdown Rows */}
                       {isExpanded && (
                         <tr>
-                          <td colSpan={11} style={{ backgroundColor: '#f1f5f9', padding: '1rem 1.5rem' }}>
-                            <div style={{ fontWeight: 700, fontSize: '0.8125rem', marginBottom: '0.5rem', color: '#1e293b' }}>
-                              Itemized Fee Breakdown for {st.student.name}
+                          <td colSpan={12} className="cell-breakdown">
+                            <div className="fee-breakdown-card">
+                              <div className="fee-breakdown-header">
+                                <div className="fee-breakdown-title">
+                                  <span className="fee-breakdown-dot"></span>
+                                  <strong>Itemized Fee Breakdown for {st.student.name}</strong>
+                                  <span className="fee-breakdown-count">({st.items.length} item{st.items.length === 1 ? '' : 's'})</span>
+                                </div>
+                              </div>
+                              <div className="fee-subtable-responsive">
+                                <table className="fee-subtable">
+                                  <thead>
+                                    <tr>
+                                      <th className="sub-th-type">Fee Type</th>
+                                      <th className="sub-th-module">Module</th>
+                                      <th className="sub-th-num">Total Fee</th>
+                                      <th className="sub-th-num">Paid</th>
+                                      <th className="sub-th-num">Concession</th>
+                                      <th className="sub-th-num">Due</th>
+                                      <th className="sub-th-num">Excess</th>
+                                      <th className="sub-th-num">Refund</th>
+                                      <th className="sub-th-status">Status</th>
+                                      <th className="sub-th-actions">Actions</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody>
+                                    {st.items.map((item) => (
+                                      <tr key={item.id}>
+                                        <td className="sub-td-type">
+                                          <strong>{item.feeType}</strong>
+                                          {item.isExtraFee && (
+                                            <span className="fee-extra-tag">
+                                              EXTRA
+                                            </span>
+                                          )}
+                                        </td>
+                                        <td className="sub-td-module">
+                                          <span className="fee-module-pill">{item.module}</span>
+                                        </td>
+                                        <td className="sub-td-num">₹{item.totalFee.toLocaleString('en-IN')}</td>
+                                        <td className="sub-td-num" style={{ color: '#059669', fontWeight: 600 }}>
+                                          ₹{item.paidAmount.toLocaleString('en-IN')}
+                                        </td>
+                                        <td className="sub-td-num">₹{item.concessionAmount.toLocaleString('en-IN')}</td>
+                                        <td className="sub-td-num" style={{ fontWeight: 600, color: item.dueAmount > 0 ? '#e11d48' : '#059669' }}>
+                                          ₹{item.dueAmount.toLocaleString('en-IN')}
+                                        </td>
+                                        <td className="sub-td-num">{item.excessPaid > 0 ? `₹${item.excessPaid.toLocaleString('en-IN')}` : '0'}</td>
+                                        <td className="sub-td-num">{item.refundedAmount > 0 ? `₹${item.refundedAmount.toLocaleString('en-IN')}` : '0'}</td>
+                                        <td className="sub-td-status">
+                                          <span className={`fee-badge ${item.status === 'PAID' ? 'badge-paid' : item.status === 'PARTIAL' ? 'badge-partial' : 'badge-unpaid'}`}>
+                                            {item.status}
+                                          </span>
+                                        </td>
+                                        <td className="sub-td-actions">
+                                          <div className="sub-actions-group">
+                                            {item.dueAmount > 0 && (
+                                              <button
+                                                type="button"
+                                                className="fee-btn-collect"
+                                                onClick={() => handleOpenPayment(st, item)}
+                                              >
+                                                Collect
+                                              </button>
+                                            )}
+                                            {item.paidAmount > item.refundedAmount && (
+                                              <button
+                                                type="button"
+                                                className="fee-btn-refund"
+                                                onClick={() => handleProcessRefund(item.id)}
+                                              >
+                                                Refund
+                                              </button>
+                                            )}
+                                          </div>
+                                        </td>
+                                      </tr>
+                                    ))}
+                                  </tbody>
+                                </table>
+                              </div>
                             </div>
-                            <table style={{ width: '100%', backgroundColor: '#ffffff', borderRadius: '6px', overflow: 'hidden', fontSize: '0.8125rem' }}>
-                              <thead style={{ backgroundColor: '#e2e8f0', color: '#334155' }}>
-                                <tr>
-                                  <th style={{ padding: '0.5rem 0.75rem' }}>Fee Type</th>
-                                  <th style={{ padding: '0.5rem 0.75rem' }}>Module</th>
-                                  <th style={{ padding: '0.5rem 0.75rem' }}>Total Fee</th>
-                                  <th style={{ padding: '0.5rem 0.75rem' }}>Paid</th>
-                                  <th style={{ padding: '0.5rem 0.75rem' }}>Concession</th>
-                                  <th style={{ padding: '0.5rem 0.75rem' }}>Due</th>
-                                  <th style={{ padding: '0.5rem 0.75rem' }}>Excess</th>
-                                  <th style={{ padding: '0.5rem 0.75rem' }}>Refund</th>
-                                  <th style={{ padding: '0.5rem 0.75rem' }}>Status</th>
-                                  <th style={{ padding: '0.5rem 0.75rem' }}>Actions</th>
-                                </tr>
-                              </thead>
-                              <tbody>
-                                {st.items.map((item) => (
-                                  <tr key={item.id} style={{ borderBottom: '1px solid #f1f5f9' }}>
-                                    <td style={{ padding: '0.5rem 0.75rem' }}>
-                                      <strong>{item.feeType}</strong>
-                                      {item.isExtraFee && (
-                                        <span style={{ marginLeft: '0.5rem', fontSize: '0.7rem', color: '#9333ea', backgroundColor: '#faf5ff', padding: '0.1rem 0.3rem', borderRadius: '3px' }}>
-                                          EXTRA
-                                        </span>
-                                      )}
-                                    </td>
-                                    <td style={{ padding: '0.5rem 0.75rem' }}>{item.module}</td>
-                                    <td style={{ padding: '0.5rem 0.75rem' }}>₹{item.totalFee.toLocaleString('en-IN')}</td>
-                                    <td style={{ padding: '0.5rem 0.75rem', color: '#059669' }}>
-                                      ₹{item.paidAmount.toLocaleString('en-IN')}
-                                    </td>
-                                    <td style={{ padding: '0.5rem 0.75rem' }}>₹{item.concessionAmount.toLocaleString('en-IN')}</td>
-                                    <td style={{ padding: '0.5rem 0.75rem', fontWeight: 600, color: item.dueAmount > 0 ? '#e11d48' : '#059669' }}>
-                                      ₹{item.dueAmount.toLocaleString('en-IN')}
-                                    </td>
-                                    <td style={{ padding: '0.5rem 0.75rem' }}>₹{item.excessPaid.toLocaleString('en-IN')}</td>
-                                    <td style={{ padding: '0.5rem 0.75rem' }}>₹{item.refundedAmount.toLocaleString('en-IN')}</td>
-                                    <td style={{ padding: '0.5rem 0.75rem' }}>
-                                      <span className={`fee-badge ${item.status === 'PAID' ? 'badge-paid' : item.status === 'PARTIAL' ? 'badge-partial' : 'badge-unpaid'}`}>
-                                        {item.status}
-                                      </span>
-                                    </td>
-                                    <td style={{ padding: '0.5rem 0.75rem' }}>
-                                      <div style={{ display: 'flex', gap: '0.375rem' }}>
-                                        {item.dueAmount > 0 && (
-                                          <button
-                                            type="button"
-                                            className="fee-btn-primary"
-                                            style={{ padding: '0.2rem 0.5rem', fontSize: '0.75rem' }}
-                                            onClick={() => handleOpenPayment(st, item)}
-                                          >
-                                            Collect
-                                          </button>
-                                        )}
-                                        {item.paidAmount > item.refundedAmount && (
-                                          <button
-                                            type="button"
-                                            className="fee-btn-secondary"
-                                            style={{ padding: '0.2rem 0.5rem', fontSize: '0.75rem' }}
-                                            onClick={() => handleProcessRefund(item.id)}
-                                          >
-                                            Refund
-                                          </button>
-                                        )}
-                                      </div>
-                                    </td>
-                                  </tr>
-                                ))}
-                              </tbody>
-                            </table>
                           </td>
                         </tr>
                       )}
@@ -960,6 +1182,39 @@ export const FeeCollectionPage: React.FC<FeeCollectionPageProps> = () => {
             </tbody>
           </table>
         </div>
+
+        {/* Table Pagination Footer */}
+        {students.length > 0 && (
+          <div className="fee-table-footer">
+            <div className="fee-pagination-info">
+              Showing <strong>{((pagination.page - 1) * pagination.limit) + 1}</strong> to{' '}
+              <strong>{Math.min(pagination.page * pagination.limit, pagination.total || students.length)}</strong> of{' '}
+              <strong>{pagination.total || students.length}</strong> students
+            </div>
+
+            <div className="fee-pagination-controls">
+              <button
+                type="button"
+                className="fee-pagination-btn"
+                disabled={pagination.page <= 1}
+                onClick={() => setPagination((prev) => ({ ...prev, page: prev.page - 1 }))}
+              >
+                Previous
+              </button>
+              <span className="fee-page-indicator">
+                Page {pagination.page} of {Math.max(1, pagination.totalPages)}
+              </span>
+              <button
+                type="button"
+                className="fee-pagination-btn"
+                disabled={pagination.page >= pagination.totalPages}
+                onClick={() => setPagination((prev) => ({ ...prev, page: prev.page + 1 }))}
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* =================================================================== */}
@@ -1413,141 +1668,339 @@ export const FeeCollectionPage: React.FC<FeeCollectionPageProps> = () => {
       )}
 
       {/* =================================================================== */}
-      {/* MODAL: ADD EXTRA FEE (BIOMETRIC ATTENDANCE OPTION)                   */}
+      {/* MODAL: ADD / PAY EXTRA FEE (SINGLE OR MULTIPLE STUDENTS)            */}
       {/* =================================================================== */}
-      {showExtraFeeModal && extraFeeStudent && (
-        <div className="fee-modal-backdrop" onClick={() => setShowExtraFeeModal(false)}>
-          <div className="fee-modal-dialog" onClick={(e) => e.stopPropagation()}>
-            <div className="fee-modal-header">
-              <h3>
-                Add Extra Fee • {extraFeeStudent.student.name} ({extraFeeStudent.student.jntuNo})
-              </h3>
-              <button
-                type="button"
-                className="fee-modal-close-btn"
-                onClick={() => setShowExtraFeeModal(false)}
-              >
-                ✕
-              </button>
-            </div>
+      {showExtraFeeModal && (extraFeeStudent || selectedStudentIds.length > 0 || students.length > 0) && (() => {
+        const targetStudents = extraFeeStudent
+          ? [extraFeeStudent]
+          : selectedStudentIds.length > 0
+          ? students.filter((s) => selectedStudentIds.includes(s.student.id))
+          : students;
 
-            <form onSubmit={handleAddExtraFee}>
-              <div className="fee-modal-body">
-                <div className="fee-form-group">
-                  <label>Fee Type</label>
-                  <input
-                    type="text"
-                    className="fee-form-input"
-                    value={extraFeeForm.feeType}
-                    onChange={(e) => setExtraFeeForm({ ...extraFeeForm, feeType: e.target.value })}
-                    required
-                  />
-                </div>
-
-                <div className="fee-form-group">
-                  <label>Module Scope</label>
-                  <select
-                    className="fee-form-select"
-                    value={extraFeeForm.module}
-                    onChange={(e) => setExtraFeeForm({ ...extraFeeForm, module: e.target.value })}
-                  >
-                    <option value="HOSTEL">Hostel</option>
-                    <option value="COLLEGE">College</option>
-                  </select>
-                </div>
-
-                <div className="fee-form-group">
-                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}>
-                    <input
-                      type="checkbox"
-                      checked={extraFeeForm.isBiometricAttendance}
-                      onChange={(e) => setExtraFeeForm({ ...extraFeeForm, isBiometricAttendance: e.target.checked })}
-                    />
-                    <strong>Calculate Mess Charges from Biometric Attendance punches</strong>
-                  </label>
-                </div>
-
-                {extraFeeForm.isBiometricAttendance ? (
-                  <div style={{ backgroundColor: '#eff6ff', padding: '1rem', borderRadius: '8px', border: '1px solid #bfdbfe', marginBottom: '1rem' }}>
-                    <div className="fee-form-row">
-                      <div className="fee-form-group" style={{ flex: 1 }}>
-                        <label>Start Date</label>
-                        <input
-                          type="date"
-                          className="fee-form-input"
-                          value={extraFeeForm.startDate}
-                          onChange={(e) => setExtraFeeForm({ ...extraFeeForm, startDate: e.target.value })}
-                          required
-                        />
-                      </div>
-                      <div className="fee-form-group" style={{ flex: 1 }}>
-                        <label>End Date</label>
-                        <input
-                          type="date"
-                          className="fee-form-input"
-                          value={extraFeeForm.endDate}
-                          onChange={(e) => setExtraFeeForm({ ...extraFeeForm, endDate: e.target.value })}
-                          required
-                        />
-                      </div>
-                    </div>
-
-                    <div className="fee-form-row">
-                      <div className="fee-form-group" style={{ flex: 1 }}>
-                        <label>Working Days in Month</label>
-                        <input
-                          type="number"
-                          className="fee-form-input"
-                          value={extraFeeForm.workingDays}
-                          onChange={(e) => setExtraFeeForm({ ...extraFeeForm, workingDays: e.target.value })}
-                          required
-                        />
-                      </div>
-                      <div className="fee-form-group" style={{ flex: 1 }}>
-                        <label>Daily Mess Rate (INR)</label>
-                        <input
-                          type="number"
-                          className="fee-form-input"
-                          value={extraFeeForm.dailyRate}
-                          onChange={(e) => setExtraFeeForm({ ...extraFeeForm, dailyRate: e.target.value })}
-                          required
-                        />
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  <div className="fee-form-group">
-                    <label>Amount (INR)</label>
-                    <input
-                      type="number"
-                      step="0.01"
-                      min="1"
-                      className="fee-form-input"
-                      placeholder="e.g. 2500"
-                      value={extraFeeForm.amount}
-                      onChange={(e) => setExtraFeeForm({ ...extraFeeForm, amount: e.target.value })}
-                      required
-                    />
-                  </div>
-                )}
-              </div>
-
-              <div className="fee-modal-footer">
+        return (
+          <div className="fee-modal-backdrop" onClick={() => setShowExtraFeeModal(false)}>
+            <div className="fee-modal-dialog" style={{ maxWidth: '580px', width: '100%' }} onClick={(e) => e.stopPropagation()}>
+              <div className="fee-modal-header" style={{ backgroundColor: '#151B54', color: '#ffffff' }}>
+                <h3 style={{ color: '#ffffff', margin: 0, fontSize: '1.05rem', fontWeight: 700 }}>
+                  {extraFeeStudent
+                    ? `Add Extra Fee • ${extraFeeStudent.student.name} (${extraFeeStudent.student.jntuNo})`
+                    : `Add Extra Fee • ${targetStudents.length} Students Selected`}
+                </h3>
                 <button
                   type="button"
-                  className="fee-btn-secondary"
+                  className="fee-modal-close-btn"
+                  style={{ color: '#94A3B8' }}
                   onClick={() => setShowExtraFeeModal(false)}
                 >
-                  Cancel
-                </button>
-                <button type="submit" className="fee-btn-primary">
-                  Assess & Persist Fee Item
+                  ✕
                 </button>
               </div>
-            </form>
+
+              <form onSubmit={handleAddExtraFee}>
+                <div className="fee-modal-body" style={{ maxHeight: '72vh', overflowY: 'auto' }}>
+                  {/* Selected Students Preview */}
+                  {!extraFeeStudent && (
+                    <div style={{ backgroundColor: '#F8FAFC', padding: '0.75rem 1rem', borderRadius: '8px', border: '1px solid #E2E8F0', marginBottom: '1rem' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.4rem' }}>
+                        <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                          Target Recipients ({targetStudents.length} Students)
+                        </span>
+                        <div style={{ display: 'flex', gap: '0.35rem' }}>
+                          <button
+                            type="button"
+                            style={{ border: 'none', background: 'transparent', color: '#2563EB', fontSize: '0.75rem', fontWeight: 600, cursor: 'pointer' }}
+                            onClick={() => setSelectedStudentIds(students.map((s) => s.student.id))}
+                          >
+                            Select All ({students.length})
+                          </button>
+                        </div>
+                      </div>
+
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', maxHeight: '110px', overflowY: 'auto' }}>
+                        {targetStudents.map((st) => (
+                          <span
+                            key={st.student.id}
+                            style={{
+                              backgroundColor: '#EEF2FF',
+                              color: '#151B54',
+                              fontSize: '0.75rem',
+                              fontWeight: 600,
+                              padding: '0.2rem 0.5rem',
+                              borderRadius: '6px',
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '0.25rem',
+                            }}
+                          >
+                            {st.student.name} ({st.student.jntuNo})
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Fee Type Selection */}
+                  <div className="fee-form-group">
+                    <label>Fee Type Category</label>
+                    <select
+                      className="fee-form-select"
+                      value={extraFeeForm.feeType}
+                      onChange={(e) => setExtraFeeForm({ ...extraFeeForm, feeType: e.target.value })}
+                    >
+                      <option value="Hostel Maintenance & Amenity Fee">Hostel Maintenance & Amenity Fee</option>
+                      <option value="Annual Hostel Mess & Dining Charges">Annual Hostel Mess & Dining Charges</option>
+                      <option value="Disciplinary Fine / Late Fee">Disciplinary Fine / Late Fee</option>
+                      <option value="Room Damage Penalty">Room Damage Penalty</option>
+                      <option value="Electricity & AC Surcharge">Electricity & AC Surcharge</option>
+                      <option value="Laundry & Linen Services">Laundry & Linen Services</option>
+                      <option value="Gym & Recreation Membership">Gym & Recreation Membership</option>
+                      <option value="Special Fest / Event Contribution">Special Fest / Event Contribution</option>
+                      <option value="CUSTOM">Custom / Other Fee Name...</option>
+                    </select>
+                  </div>
+
+                  {extraFeeForm.feeType === 'CUSTOM' && (
+                    <div className="fee-form-group">
+                      <label>Enter Custom Fee Name</label>
+                      <input
+                        type="text"
+                        className="fee-form-input"
+                        placeholder="e.g. Study Tour Transportation Fee"
+                        value={extraFeeForm.customFeeType}
+                        onChange={(e) => setExtraFeeForm({ ...extraFeeForm, customFeeType: e.target.value })}
+                        required
+                      />
+                    </div>
+                  )}
+
+                  <div className="fee-form-group">
+                    <label>Module Scope</label>
+                    <select
+                      className="fee-form-select"
+                      value={extraFeeForm.module}
+                      onChange={(e) => setExtraFeeForm({ ...extraFeeForm, module: e.target.value })}
+                    >
+                      <option value="HOSTEL">Hostel</option>
+                      <option value="COLLEGE">College</option>
+                    </select>
+                  </div>
+
+                  {/* Biometric punch option */}
+                  <div className="fee-form-group">
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}>
+                      <input
+                        type="checkbox"
+                        checked={extraFeeForm.isBiometricAttendance}
+                        onChange={(e) => setExtraFeeForm({ ...extraFeeForm, isBiometricAttendance: e.target.checked })}
+                      />
+                      <strong>Calculate dynamically from Biometric Attendance punches</strong>
+                    </label>
+                  </div>
+
+                  {extraFeeForm.isBiometricAttendance ? (
+                    <div style={{ backgroundColor: '#eff6ff', padding: '1rem', borderRadius: '8px', border: '1px solid #bfdbfe', marginBottom: '1rem' }}>
+                      <div className="fee-form-row">
+                        <div className="fee-form-group" style={{ flex: 1 }}>
+                          <label>Start Date</label>
+                          <input
+                            type="date"
+                            className="fee-form-input"
+                            value={extraFeeForm.startDate}
+                            onChange={(e) => setExtraFeeForm({ ...extraFeeForm, startDate: e.target.value })}
+                            required
+                          />
+                        </div>
+                        <div className="fee-form-group" style={{ flex: 1 }}>
+                          <label>End Date</label>
+                          <input
+                            type="date"
+                            className="fee-form-input"
+                            value={extraFeeForm.endDate}
+                            onChange={(e) => setExtraFeeForm({ ...extraFeeForm, endDate: e.target.value })}
+                            required
+                          />
+                        </div>
+                      </div>
+
+                      <div className="fee-form-row">
+                        <div className="fee-form-group" style={{ flex: 1 }}>
+                          <label>Working Days in Month</label>
+                          <input
+                            type="number"
+                            className="fee-form-input"
+                            value={extraFeeForm.workingDays}
+                            onChange={(e) => setExtraFeeForm({ ...extraFeeForm, workingDays: e.target.value })}
+                            required
+                          />
+                        </div>
+                        <div className="fee-form-group" style={{ flex: 1 }}>
+                          <label>Daily Mess Rate (INR)</label>
+                          <input
+                            type="number"
+                            className="fee-form-input"
+                            value={extraFeeForm.dailyRate}
+                            onChange={(e) => setExtraFeeForm({ ...extraFeeForm, dailyRate: e.target.value })}
+                            required
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="fee-form-group">
+                      <label>Amount per Student (INR)</label>
+                      <input
+                        type="number"
+                        step="0.01"
+                        min="1"
+                        className="fee-form-input"
+                        placeholder="e.g. 1500"
+                        value={extraFeeForm.amount}
+                        onChange={(e) => setExtraFeeForm({ ...extraFeeForm, amount: e.target.value })}
+                        required
+                      />
+                    </div>
+                  )}
+
+                  {/* Immediate Payment Option (Pay Extra Fee) */}
+                  <div style={{ backgroundColor: '#F0FDF4', border: '1px solid #BBF7D0', padding: '0.85rem 1rem', borderRadius: '8px', marginTop: '0.75rem' }}>
+                    <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', margin: 0 }}>
+                      <input
+                        type="checkbox"
+                        checked={extraFeeForm.markAsPaid}
+                        onChange={(e) => setExtraFeeForm({ ...extraFeeForm, markAsPaid: e.target.checked })}
+                      />
+                      <strong style={{ color: '#065F46', fontSize: '0.875rem' }}>
+                        Mark as Paid Immediately (Collect Payment Now)
+                      </strong>
+                    </label>
+
+                    {extraFeeForm.markAsPaid && (
+                      <div style={{ marginTop: '0.85rem', display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                        <div className="fee-form-row">
+                          <div className="fee-form-group" style={{ flex: 1 }}>
+                            <label>Payment Method</label>
+                            <select
+                              className="fee-form-select"
+                              value={extraFeeForm.paymentMethod}
+                              onChange={(e) => setExtraFeeForm({ ...extraFeeForm, paymentMethod: e.target.value as any })}
+                            >
+                              <option value="UPI">UPI Payment</option>
+                              <option value="SBI_COLLECT">SBI Collect</option>
+                              <option value="CHEQUE">Cheque / DD</option>
+                            </select>
+                          </div>
+
+                          <div className="fee-form-group" style={{ flex: 1 }}>
+                            <label>Receiving Bank Account</label>
+                            <select
+                              className="fee-form-select"
+                              value={extraFeeForm.bankAccountId}
+                              onChange={(e) => setExtraFeeForm({ ...extraFeeForm, bankAccountId: e.target.value })}
+                              required={extraFeeForm.markAsPaid}
+                            >
+                              {bankAccounts.map((acc) => (
+                                <option key={acc.id} value={acc.id}>
+                                  {acc.bankName} - {acc.accountNumber.slice(-4)} ({acc.accountIdentifier || acc.kind})
+                                </option>
+                              ))}
+                            </select>
+                          </div>
+                        </div>
+
+                        {extraFeeForm.paymentMethod === 'UPI' && (
+                          <div className="fee-form-row">
+                            <div className="fee-form-group" style={{ flex: 1 }}>
+                              <label>UPI App</label>
+                              <select
+                                className="fee-form-select"
+                                value={extraFeeForm.upiApp}
+                                onChange={(e) => setExtraFeeForm({ ...extraFeeForm, upiApp: e.target.value })}
+                              >
+                                <option value="PhonePe">PhonePe</option>
+                                <option value="GooglePay">Google Pay</option>
+                                <option value="Paytm">Paytm</option>
+                                <option value="BHIM">BHIM UPI</option>
+                                <option value="Other">Other UPI</option>
+                              </select>
+                            </div>
+                            <div className="fee-form-group" style={{ flex: 1 }}>
+                              <label>UPI Transaction Ref (Optional)</label>
+                              <input
+                                type="text"
+                                className="fee-form-input"
+                                placeholder="e.g. UPI39482938"
+                                value={extraFeeForm.upiReference}
+                                onChange={(e) => setExtraFeeForm({ ...extraFeeForm, upiReference: e.target.value })}
+                              />
+                            </div>
+                          </div>
+                        )}
+
+                        {extraFeeForm.paymentMethod === 'SBI_COLLECT' && (
+                          <div className="fee-form-group">
+                            <label>SBI Collect Reference (DU Number)</label>
+                            <input
+                              type="text"
+                              className="fee-form-input"
+                              placeholder="e.g. DUG1234567"
+                              value={extraFeeForm.sbiCollectReference}
+                              onChange={(e) => setExtraFeeForm({ ...extraFeeForm, sbiCollectReference: e.target.value })}
+                            />
+                          </div>
+                        )}
+
+                        {extraFeeForm.paymentMethod === 'CHEQUE' && (
+                          <div className="fee-form-row">
+                            <div className="fee-form-group" style={{ flex: 1 }}>
+                              <label>Cheque Number</label>
+                              <input
+                                type="text"
+                                className="fee-form-input"
+                                placeholder="e.g. 104928"
+                                value={extraFeeForm.chequeNumber}
+                                onChange={(e) => setExtraFeeForm({ ...extraFeeForm, chequeNumber: e.target.value })}
+                              />
+                            </div>
+                            <div className="fee-form-group" style={{ flex: 1 }}>
+                              <label>Drawee Bank Name</label>
+                              <input
+                                type="text"
+                                className="fee-form-input"
+                                placeholder="e.g. State Bank of India"
+                                value={extraFeeForm.chequeBankName}
+                                onChange={(e) => setExtraFeeForm({ ...extraFeeForm, chequeBankName: e.target.value })}
+                              />
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                <div className="fee-modal-footer">
+                  <button
+                    type="button"
+                    className="fee-btn-secondary"
+                    onClick={() => setShowExtraFeeModal(false)}
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="fee-btn-primary"
+                    style={{ backgroundColor: '#10B981', borderColor: '#10B981' }}
+                  >
+                    {extraFeeForm.markAsPaid
+                      ? `Charge & Collect for ${targetStudents.length} Student(s)`
+                      : `Apply Extra Fee to ${targetStudents.length} Student(s)`}
+                  </button>
+                </div>
+              </form>
+            </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {/* =================================================================== */}
       {/* MODAL: PROMOTE STUDENTS                                             */}

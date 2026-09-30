@@ -259,10 +259,26 @@ router.get('/mess-tokens', authenticateStudent, async (req: AuthenticatedRequest
         } else {
           slotStatus = 'BOOKED';
         }
+      } else if (existingIndent && (existingIndent.status === 'MARKED' || existingIndent.status === 'SKIPPED')) {
+        isLocked = true;
+        const isAttending = existingIndent.status === 'MARKED';
+        slotStatus = isAttending ? 'BOOKED' : 'SKIPPED';
+        attendanceIntent = isAttending ? 'ATTENDING' : 'SKIPPED';
       } else {
         slotStatus = deadlineInfo.isBookingOpen ? 'AVAILABLE' : 'CLOSED';
         isLocked = !deadlineInfo.isBookingOpen;
       }
+
+      const isMarked =
+        (isLocked && (slotStatus === 'BOOKED' || slotStatus === 'SKIPPED' || slotStatus === 'USED')) ||
+        Boolean(existingIndent && (existingIndent.status === 'MARKED' || existingIndent.status === 'SKIPPED'));
+
+      const optionChosen =
+        attendanceIntent === 'SKIPPED' || slotStatus === 'SKIPPED'
+          ? 'Skipped'
+          : isMarked
+          ? 'Attending'
+          : null;
 
       return {
         mealType: config.type,
@@ -271,6 +287,8 @@ router.get('/mess-tokens', authenticateStudent, async (req: AuthenticatedRequest
         description: config.description,
         status: slotStatus,
         isLocked,
+        alreadyMarked: isMarked,
+        chosenOption: optionChosen,
         attendanceIntent,
         isBookingOpen: deadlineInfo.isBookingOpen,
         deadlineTime: deadlineInfo.deadlineIso,
@@ -307,10 +325,10 @@ router.get('/mess-tokens', authenticateStudent, async (req: AuthenticatedRequest
             markedAt: (existingIndent as any).markedAt ? (existingIndent as any).markedAt.toISOString() : existingIndent.createdAt.toISOString(),
             createdAt: existingIndent.createdAt.toISOString(),
           }
-          : existingRecord && (existingRecord.status === 'BOOKED' || existingRecord.status === 'CONSUMED')
+          : existingRecord && ['BOOKED', 'CONSUMED', 'SKIPPED'].includes(existingRecord.status)
             ? {
               id: `token-${existingRecord.id}`,
-              status: 'MARKED',
+              status: existingRecord.status === 'SKIPPED' ? 'SKIPPED' : 'MARKED',
               markedAt: existingRecord.createdAt.toISOString(),
               createdAt: existingRecord.createdAt.toISOString(),
             }
@@ -693,21 +711,44 @@ router.post('/mess-tokens/lock', authenticateStudent, async (req: AuthenticatedR
       return;
     }
 
-    // 3. Existing record check
-    const existing = await prisma.messToken.findUnique({
-      where: {
-        studentId_date_mealType: {
-          studentId,
-          date: targetDate,
-          mealType: normalizedMeal,
+    // 3. Existing record check - Once marked, do not allow marking again
+    const [existing, existingIndent] = await Promise.all([
+      prisma.messToken.findUnique({
+        where: {
+          studentId_date_mealType: {
+            studentId,
+            date: targetDate,
+            mealType: normalizedMeal,
+          },
         },
-      },
-    });
+      }),
+      prisma.messIndent.findUnique({
+        where: {
+          studentId_date_mealType: {
+            studentId,
+            date: targetDate,
+            mealType: normalizedMeal,
+          },
+        },
+      }),
+    ]);
 
-    if (existing && (existing.isLocked || ['BOOKED', 'CONSUMED', 'SKIPPED'].includes(existing.status))) {
+    const isAlreadyMarked =
+      (existing && (existing.isLocked || ['BOOKED', 'CONSUMED', 'SKIPPED'].includes(existing.status))) ||
+      Boolean(existingIndent && (existingIndent.status === 'MARKED' || existingIndent.status === 'SKIPPED'));
+
+    if (isAlreadyMarked) {
+      const chosenOption =
+        (existing && (existing.status === 'SKIPPED' || existing.attendanceIntent === 'SKIPPED')) ||
+        (existingIndent && existingIndent.status === 'SKIPPED')
+          ? 'Skipped'
+          : 'Attending';
+
       res.status(409).json({
         success: false,
-        message: `You have already submitted and locked your indent for ${mealConfig.name} on ${targetDate}.`,
+        alreadyMarked: true,
+        chosenOption,
+        message: `Indent is already marked for ${mealConfig.name} on ${targetDate} (${chosenOption}). Indents cannot be modified once marked.`,
       });
       return;
     }
@@ -1101,6 +1142,48 @@ router.post(['/mess/indent', '/mess-indent'], authenticateStudent, async (req: A
     }
 
     const targetDate = typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date.trim()) ? date.trim() : todayStr;
+
+    // Check if indent is already marked for this slot - do not allow marking again
+    const [existingIndent, existingToken] = await Promise.all([
+      prisma.messIndent.findUnique({
+        where: {
+          studentId_date_mealType: {
+            studentId,
+            date: targetDate,
+            mealType: normalizedMeal,
+          },
+        },
+      }),
+      prisma.messToken.findUnique({
+        where: {
+          studentId_date_mealType: {
+            studentId,
+            date: targetDate,
+            mealType: normalizedMeal,
+          },
+        },
+      }),
+    ]);
+
+    const isAlreadyMarked =
+      Boolean(existingIndent && (existingIndent.status === 'MARKED' || existingIndent.status === 'SKIPPED')) ||
+      Boolean(existingToken && (existingToken.isLocked || ['BOOKED', 'CONSUMED', 'SKIPPED'].includes(existingToken.status)));
+
+    if (isAlreadyMarked) {
+      const chosenOption =
+        (existingIndent && existingIndent.status === 'SKIPPED') ||
+        (existingToken && (existingToken.status === 'SKIPPED' || existingToken.attendanceIntent === 'SKIPPED'))
+          ? 'Skipped'
+          : 'Attending';
+
+      res.status(409).json({
+        success: false,
+        alreadyMarked: true,
+        chosenOption,
+        message: `Indent is already marked for ${mealConfig.name} on ${targetDate} (${chosenOption}). Indents cannot be modified once marked.`,
+      });
+      return;
+    }
 
     // Determine if meal is intended/attending
     const isAttending = !(

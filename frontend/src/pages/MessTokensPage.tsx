@@ -18,6 +18,7 @@ import {
   Check,
   Slash,
   Info,
+  FileText,
 } from 'lucide-react';
 import {
   apiService,
@@ -61,6 +62,7 @@ export const MessTokensPage: React.FC = () => {
 
   // Modal / Booking intent state
   const [activeModalSlot, setActiveModalSlot] = useState<MessMealSlot | null>(null);
+  const [activeDetailsSlot, setActiveDetailsSlot] = useState<MessMealSlot | null>(null);
   const [selectedIntent, setSelectedIntent] = useState<'ATTENDING' | 'SKIPPED'>('ATTENDING');
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
@@ -105,8 +107,21 @@ export const MessTokensPage: React.FC = () => {
     };
   }, [fetchMessTokens, selectedDate]);
 
-  // Open booking modal for a meal slot
+  // Open booking modal for a meal slot (Guards against already marked indents)
   const handleOpenBookingModal = (slot: MessMealSlot) => {
+    const isAlreadyMarked =
+      slot.status === 'BOOKED' ||
+      slot.status === 'SKIPPED' ||
+      slot.status === 'USED' ||
+      (slot as any).alreadyMarked ||
+      slot.indent?.status === 'MARKED' ||
+      slot.indent?.status === 'SKIPPED';
+
+    if (isAlreadyMarked) {
+      setActiveDetailsSlot(slot);
+      return;
+    }
+
     setModalError(null);
     setActiveModalSlot(slot);
 
@@ -320,7 +335,7 @@ export const MessTokensPage: React.FC = () => {
           style={{ backgroundColor: 'rgba(255,255,255,0.12)', color: 'white', border: '1px solid rgba(255,255,255,0.2)', padding: '0.55rem 1rem', borderRadius: '8px', fontWeight: 700, display: 'flex', alignItems: 'center', gap: '0.45rem', cursor: 'pointer' }}
         >
           <RefreshCw size={15} />
-          <span>{isRefreshing ? 'Syncing...' : 'Refresh Tokens'}</span>
+          <span>{isRefreshing ? 'Refreshing...' : 'Refresh Tokens'}</span>
         </button>
       </div>
 
@@ -446,6 +461,12 @@ export const MessTokensPage: React.FC = () => {
             const isSkipped = slot.status === 'SKIPPED';
             const isDraft = slot.status === 'DRAFT';
             const isClosed = slot.status === 'CLOSED';
+            const isAlreadyMarked =
+              isBooked ||
+              isSkipped ||
+              Boolean((slot as any).alreadyMarked) ||
+              slot.indent?.status === 'MARKED' ||
+              slot.indent?.status === 'SKIPPED';
 
             return (
               <div
@@ -570,28 +591,107 @@ export const MessTokensPage: React.FC = () => {
 
                 <div className="meal-card-footer">
                   {isBooked ? (
-                    <div className="booked-token-indicator">
+                    <div className="booked-token-indicator" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.4rem', width: '100%', flexWrap: 'wrap' }}>
                       <div className="booked-token-meta">
                         <Ticket size={15} />
                         <span className="token-ref">
                           Ref: {slot.token?.tokenNumber || 'VERIFIED-PASS'}
                         </span>
                       </div>
-                      <button
-                        type="button"
-                        className="btn-token-qr"
-                        onClick={() => setQrModalOpen(true)}
-                        title="View Mess Verification QR for this token"
-                        aria-label={`View Mess Verification QR for ${slot.name}`}
-                      >
-                        <QrCode size={13} />
-                        <span>Token QR</span>
-                      </button>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                        <button
+                          type="button"
+                          className="btn-token-details"
+                          onClick={() => setActiveDetailsSlot(slot)}
+                          title="View your recorded indent details"
+                          aria-label={`View Indent Details for ${slot.name}`}
+                          style={{
+                            padding: '0.35rem 0.65rem',
+                            borderRadius: '6px',
+                            border: '1px solid #CBD5E1',
+                            background: '#FFFFFF',
+                            color: '#1E293B',
+                            fontSize: '0.75rem',
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '0.25rem',
+                          }}
+                        >
+                          <FileText size={13} />
+                          <span>Details</span>
+                        </button>
+                        <button
+                          type="button"
+                          className="btn-token-qr"
+                          onClick={() => setQrModalOpen(true)}
+                          title="View Mess Verification QR for this token"
+                          aria-label={`View Mess Verification QR for ${slot.name}`}
+                        >
+                          <QrCode size={13} />
+                          <span>Token QR</span>
+                        </button>
+                      </div>
                     </div>
                   ) : isSkipped ? (
-                    <div className="skipped-token-indicator">
-                      <Slash size={15} />
-                      <span>Indent Finalized: Skipped</span>
+                    <div className="skipped-token-indicator" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
+                        <Slash size={15} />
+                        <span>Indent Finalized: Skipped</span>
+                      </div>
+                      <button
+                        type="button"
+                        className="btn-token-details"
+                        onClick={() => setActiveDetailsSlot(slot)}
+                        title="View your recorded indent details"
+                        aria-label={`View Indent Details for ${slot.name}`}
+                        style={{
+                          padding: '0.35rem 0.65rem',
+                          borderRadius: '6px',
+                          border: '1px solid #CBD5E1',
+                          background: '#FFFFFF',
+                          color: '#1E293B',
+                          fontSize: '0.75rem',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '0.25rem',
+                        }}
+                      >
+                        <FileText size={13} />
+                        <span>Details</span>
+                      </button>
+                    </div>
+                  ) : isAlreadyMarked ? (
+                    <div className="booked-token-indicator" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
+                      <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#059669', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
+                        <CheckCircle2 size={14} /> Indent Marked
+                      </span>
+                      <button
+                        type="button"
+                        className="btn-token-details"
+                        onClick={() => setActiveDetailsSlot(slot)}
+                        title="View your recorded indent details"
+                        aria-label={`View Indent Details for ${slot.name}`}
+                        style={{
+                          padding: '0.35rem 0.65rem',
+                          borderRadius: '6px',
+                          border: '1px solid #CBD5E1',
+                          background: '#FFFFFF',
+                          color: '#1E293B',
+                          fontSize: '0.75rem',
+                          fontWeight: 700,
+                          cursor: 'pointer',
+                          display: 'flex',
+                          alignItems: 'center',
+                          gap: '0.25rem',
+                        }}
+                      >
+                        <FileText size={13} />
+                        <span>Details</span>
+                      </button>
                     </div>
                   ) : isClosed ? (
                     <div className="closed-token-indicator">
@@ -826,6 +926,185 @@ export const MessTokensPage: React.FC = () => {
                   <span>{isSubmitting ? 'Locking...' : 'Submit & Lock Indent'}</span>
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Indent Details Read-Only Modal (Shows already marked & chosen option, prevents re-marking) */}
+      {activeDetailsSlot && (
+        <div className="meal-modal-overlay" role="dialog" aria-modal="true" aria-labelledby="details-modal-title">
+          <div className="meal-modal-container" style={{ maxWidth: '480px' }}>
+            {/* Modal Header */}
+            <div className="modal-meal-header">
+              <div className="flex items-center gap-3">
+                <div className="modal-meal-icon">{getMealIcon(activeDetailsSlot.mealType)}</div>
+                <div>
+                  <h3 id="details-modal-title" className="modal-meal-name">
+                    {activeDetailsSlot.name} Indent Details
+                  </h3>
+                  <p className="modal-meal-timing">
+                    {selectedDayData?.formattedDate} · {activeDetailsSlot.timing}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                className="modal-close-btn"
+                onClick={() => setActiveDetailsSlot(null)}
+                aria-label="Close details modal"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className="modal-body-section" style={{ display: 'flex', flexDirection: 'column', gap: '1rem', padding: '1.25rem' }}>
+              {/* Already Marked Banner */}
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: '0.65rem',
+                  padding: '0.75rem 1rem',
+                  borderRadius: '10px',
+                  backgroundColor: '#ECFDF5',
+                  border: '1px solid #A7F3D0',
+                }}
+              >
+                <CheckCircle2 size={20} style={{ color: '#059669', flexShrink: 0 }} />
+                <div>
+                  <h4 style={{ margin: 0, fontSize: '0.9rem', fontWeight: 700, color: '#065F46' }}>
+                    Already Marked
+                  </h4>
+                  <p style={{ margin: '0.15rem 0 0', fontSize: '0.8rem', color: '#047857' }}>
+                    Your meal indent for this slot has been submitted and locked.
+                  </p>
+                </div>
+              </div>
+
+              {/* Chosen Option Card */}
+              {(() => {
+                const isSkippedChoice =
+                  activeDetailsSlot.status === 'SKIPPED' ||
+                  activeDetailsSlot.attendanceIntent === 'SKIPPED' ||
+                  activeDetailsSlot.indent?.status === 'SKIPPED';
+
+                return (
+                  <div
+                    style={{
+                      border: `1.5px solid ${isSkippedChoice ? '#DDD6FE' : '#A7F3D0'}`,
+                      backgroundColor: isSkippedChoice ? '#FAF5FF' : '#F0FDF4',
+                      borderRadius: '10px',
+                      padding: '1rem',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '0.5rem',
+                    }}
+                  >
+                    <span style={{ fontSize: '0.725rem', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                      Option Chosen by You:
+                    </span>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                        {isSkippedChoice ? (
+                          <Slash size={18} style={{ color: '#7C3AED' }} />
+                        ) : (
+                          <CheckCircle2 size={18} style={{ color: '#059669' }} />
+                        )}
+                        <span style={{ fontSize: '1rem', fontWeight: 800, color: isSkippedChoice ? '#5B21B6' : '#065F46' }}>
+                          {isSkippedChoice ? "No, Skip meal" : "Yes, I'll attend"}
+                        </span>
+                      </div>
+                      <span
+                        style={{
+                          fontSize: '0.725rem',
+                          fontWeight: 700,
+                          padding: '0.2rem 0.55rem',
+                          borderRadius: '6px',
+                          backgroundColor: isSkippedChoice ? '#EDE9FE' : '#D1FAE5',
+                          color: isSkippedChoice ? '#6D28D9' : '#047857',
+                        }}
+                      >
+                        {isSkippedChoice ? 'Food Waste Saved' : 'Pass Issued'}
+                      </span>
+                    </div>
+
+                    <p style={{ margin: 0, fontSize: '0.8rem', color: '#475569', lineHeight: 1.4 }}>
+                      {isSkippedChoice
+                        ? 'You notified the kitchen staff that you will not be attending. No meal token was generated.'
+                        : 'A digital dining pass was allocated. You can present your token pass at the counter during meal hours.'}
+                    </p>
+
+                    {activeDetailsSlot.token?.tokenNumber && (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginTop: '0.35rem', paddingTop: '0.45rem', borderTop: '1px solid rgba(0,0,0,0.06)', fontSize: '0.8rem' }}>
+                        <Ticket size={14} style={{ color: '#059669' }} />
+                        <span style={{ color: '#64748B' }}>Token Reference:</span>
+                        <strong style={{ color: '#0F172A', fontFamily: 'monospace' }}>{activeDetailsSlot.token.tokenNumber}</strong>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()}
+
+              {/* Timestamp & Immutability Notice */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
+                {(activeDetailsSlot.indent?.markedAt || activeDetailsSlot.token?.createdAt) && (
+                  <span style={{ fontSize: '0.8rem', color: '#64748B' }}>
+                    Marked on:{' '}
+                    <strong style={{ color: '#0F172A' }}>
+                      {formatDateTime(activeDetailsSlot.indent?.markedAt || activeDetailsSlot.token?.createdAt)}
+                    </strong>
+                  </span>
+                )}
+
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: '0.45rem',
+                    padding: '0.65rem 0.85rem',
+                    borderRadius: '8px',
+                    backgroundColor: '#F8FAFC',
+                    border: '1px solid #E2E8F0',
+                    fontSize: '0.775rem',
+                    color: '#64748B',
+                  }}
+                >
+                  <Lock size={14} style={{ color: '#64748B', flexShrink: 0 }} />
+                  <span>
+                    <strong>Locked:</strong> Once an indent is marked, hostel policy does not allow re-marking or changing the choice.
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Modal Footer (Read-Only: No save or lock buttons) */}
+            <div className="modal-footer-actions" style={{ justifyContent: 'space-between' }}>
+              {activeDetailsSlot.status === 'BOOKED' || activeDetailsSlot.status === 'USED' || activeDetailsSlot.token ? (
+                <button
+                  type="button"
+                  className="btn-token-qr"
+                  onClick={() => {
+                    setActiveDetailsSlot(null);
+                    setQrModalOpen(true);
+                  }}
+                  style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', padding: '0.5rem 0.85rem' }}
+                >
+                  <QrCode size={14} />
+                  <span>View Token QR</span>
+                </button>
+              ) : (
+                <div />
+              )}
+
+              <button
+                type="button"
+                className="btn-modal-cancel"
+                onClick={() => setActiveDetailsSlot(null)}
+                style={{ padding: '0.5rem 1.25rem', fontWeight: 600 }}
+              >
+                Close
+              </button>
             </div>
           </div>
         </div>

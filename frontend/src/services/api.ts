@@ -3766,7 +3766,8 @@ export const managementApiService = {
   },
 
   async addExtraFee(dto: {
-    studentId: string;
+    studentId?: string;
+    studentIds?: string[];
     academicYearId: string;
     feeType: string;
     module?: 'HOSTEL' | 'COLLEGE';
@@ -3776,7 +3777,15 @@ export const managementApiService = {
     endDate?: string;
     workingDays?: number;
     dailyRate?: number;
-  }): Promise<{ success: boolean; feeItem: any; message: string }> {
+    markAsPaid?: boolean;
+    paymentMethod?: 'UPI' | 'CHEQUE' | 'SBI_COLLECT';
+    bankAccountId?: string;
+    upiApp?: string;
+    upiReference?: string;
+    chequeNumber?: string;
+    bankName?: string;
+    sbiCollectReference?: string;
+  }): Promise<{ success: boolean; feeItem?: any; feeItems?: any[]; count?: number; message: string }> {
     const token = managementAuthStorage.getToken();
     if (!token) throw new Error('Management session missing.');
     const res = await fetch('/api/management/fee-collection/extra-fee', {
@@ -3826,6 +3835,28 @@ export const managementApiService = {
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.message || 'Failed to sync fee items.');
+    return data;
+  },
+
+  async chargeMonthlyFees(): Promise<{
+    success: boolean;
+    billingMonth: string;
+    billedCount: number;
+    alreadyBilledCount: number;
+    totalBilledAmount: number;
+    message: string;
+  }> {
+    const token = managementAuthStorage.getToken();
+    if (!token) throw new Error('Management session missing.');
+    const res = await fetch('/api/management/fee-collection/charge-monthly-fees', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.message || 'Failed to charge monthly fees.');
     return data;
   },
 
@@ -4435,6 +4466,10 @@ export interface EligibleStudent {
   jntuNo: string;
   email: string;
   allocationStatus: string;
+  gender?: string | null;
+  preferredBlock?: string | null;
+  preferredRoomType?: string | null;
+  preferredFloor?: number | null;
 }
 
 export interface CreateRoomDto {

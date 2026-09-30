@@ -275,11 +275,13 @@ async function runTests() {
     await prisma.roomAllocation.deleteMany({ where: { studentId: student.id } });
     await prisma.student.update({ where: { id: student.id }, data: { allocationStatus: 'PENDING' } });
 
-    const room101 = await prisma.room.findFirst({
-      where: { roomNumber: '101' },
-      include: { block: true },
-    }) || await prisma.room.findFirst({ include: { block: true } });
-    assert.ok(room101, 'An active room must exist');
+    const candidateRooms = await prisma.room.findMany({
+      where: { status: 'ACTIVE' },
+      include: { block: true, allocations: { where: { status: 'ACTIVE' } } },
+    });
+    const room101 = candidateRooms.find((r) => r.roomNumber === '101' && r.allocations.length < r.capacity) ||
+      candidateRooms.find((r) => r.allocations.length < r.capacity);
+    assert.ok(room101, 'An active room with available capacity must exist');
 
     const res = await fetch(`${API_BASE}/management/room-allocations`, {
       method: 'POST',

@@ -43,7 +43,14 @@
   padding: 1.5rem;
   background-color: var(--fee-slate-50);
   min-height: 100%;
-  overflow-x: hidden;
+  overflow-x: auto;
+}
+
+/* Ensure parent portal containers allow horizontal scrolling */
+.management-main-area,
+.portal-main-area,
+.portal-content {
+  overflow-x: auto !important;
 }
 
 @media (max-width: 768px) {
@@ -236,70 +243,110 @@
 /* Filter & Action Toolbars */
 .fee-toolbar-container {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 0.75rem;
+  flex-direction: column;
+  gap: 0.875rem;
   margin-bottom: 1.25rem;
   background: #ffffff;
-  padding: 0.875rem 1rem;
+  padding: 1rem 1.125rem;
   border-radius: var(--fee-radius-md);
   border: 1px solid var(--fee-slate-200);
   box-shadow: var(--fee-shadow-sm);
 }
 
+.fee-toolbar-filters-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  width: 100%;
+}
+
+.fee-toolbar-actions-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  width: 100%;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--fee-slate-100);
+}
+
+.fee-toolbar-action-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
 .fee-search-input-wrapper {
   position: relative;
   flex: 1;
-  min-width: 220px;
+  min-width: 260px;
 }
 
 .fee-search-icon {
   position: absolute;
-  left: 0.75rem;
+  left: 0.85rem;
   top: 50%;
   transform: translateY(-50%);
   color: var(--fee-navy-600);
   pointer-events: none;
+  z-index: 2;
 }
 
-.fee-search-input {
-  width: 100%;
-  box-sizing: border-box;
-  padding: 0.5rem 0.75rem 0.5rem 2.25rem;
-  font-size: 0.875rem;
-  border: 1px solid var(--fee-slate-300);
-  border-radius: var(--fee-radius-sm);
-  background: #ffffff;
-  color: var(--fee-navy-900);
-  outline: none;
-  transition: border-color 0.15s ease;
+/* Specificity override to ensure text never overlaps the search icon */
+.fee-search-input-wrapper input[type="text"].fee-search-input,
+.fee-search-input-wrapper .fee-search-input,
+input.fee-search-input {
+  width: 100% !important;
+  box-sizing: border-box !important;
+  height: 40px !important;
+  padding: 0.5rem 0.85rem 0.5rem 2.6rem !important;
+  font-size: 0.875rem !important;
+  line-height: normal !important;
+  border: 1px solid var(--fee-slate-300) !important;
+  border-radius: var(--fee-radius-sm) !important;
+  background-color: #ffffff !important;
+  color: var(--fee-navy-900) !important;
+  outline: none !important;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease !important;
 }
 
-.fee-search-input:focus {
-  border-color: var(--fee-blue-600);
+.fee-search-input-wrapper input[type="text"].fee-search-input:focus,
+.fee-search-input-wrapper .fee-search-input:focus,
+input.fee-search-input:focus {
+  border-color: var(--fee-blue-600) !important;
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12) !important;
 }
 
 .fee-select-filter {
-  padding: 0.5rem 0.75rem;
+  height: 40px;
+  box-sizing: border-box;
+  padding: 0 0.85rem;
   font-size: 0.875rem;
+  font-weight: 500;
   border: 1px solid var(--fee-slate-300);
   border-radius: var(--fee-radius-sm);
-  background: #ffffff;
+  background-color: #ffffff;
   color: var(--fee-navy-900);
   outline: none;
   cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .fee-select-filter:focus {
   border-color: var(--fee-blue-600);
+  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
 }
 
 .fee-btn-primary {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.5rem 1rem;
+  height: 38px;
+  box-sizing: border-box;
+  padding: 0 1rem;
   background-color: var(--fee-navy-800);
   color: #ffffff;
   border: none;
@@ -313,13 +360,16 @@
 
 .fee-btn-primary:hover {
   background-color: var(--fee-navy-900);
+  transform: translateY(-1px);
 }
 
 .fee-btn-secondary {
   display: inline-flex;
   align-items: center;
   gap: 0.5rem;
-  padding: 0.5rem 0.875rem;
+  height: 38px;
+  box-sizing: border-box;
+  padding: 0 0.875rem;
   background-color: #ffffff;
   color: var(--fee-navy-800);
   border: 1px solid var(--fee-slate-300);
@@ -333,13 +383,16 @@
 
 .fee-btn-secondary:hover {
   background-color: var(--fee-slate-100);
+  border-color: #94a3b8;
 }
 
 .fee-btn-outline-blue {
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
-  padding: 0.375rem 0.75rem;
+  height: 32px;
+  box-sizing: border-box;
+  padding: 0 0.75rem;
   background-color: transparent;
   color: var(--fee-blue-600);
   border: 1px solid var(--fee-blue-600);
@@ -358,7 +411,9 @@
   display: inline-flex;
   align-items: center;
   gap: 0.375rem;
-  padding: 0.375rem 0.75rem;
+  height: 32px;
+  box-sizing: border-box;
+  padding: 0 0.75rem;
   background-color: transparent;
   color: var(--fee-emerald-600);
   border: 1px solid var(--fee-emerald-600);
@@ -366,10 +421,51 @@
   font-size: 0.8125rem;
   font-weight: 600;
   cursor: pointer;
+  transition: all 0.15s ease;
 }
 
 .fee-btn-outline-emerald:hover {
   background-color: var(--fee-emerald-50);
+}
+
+/* Academic Year Bar */
+.fee-academic-year-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin-bottom: 1.125rem;
+  overflow-x: auto;
+  padding-bottom: 0.25rem;
+  scrollbar-width: thin;
+}
+
+.fee-year-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.45rem 1rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  border-radius: 9999px;
+  border: 1px solid var(--fee-slate-300);
+  background-color: #ffffff;
+  color: var(--fee-navy-700);
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.fee-year-pill-btn:hover {
+  border-color: var(--fee-navy-800);
+  color: var(--fee-navy-900);
+  background-color: var(--fee-slate-100);
+}
+
+.fee-year-pill-btn.active {
+  background-color: var(--fee-navy-900);
+  color: #ffffff;
+  border-color: var(--fee-navy-900);
+  box-shadow: 0 2px 4px rgba(15, 23, 42, 0.15);
 }
 
 /* Tables */
@@ -382,43 +478,644 @@
   margin-bottom: 1.5rem;
 }
 
+/* Table Card Header with Horizontal Scroll Controls */
+.fee-table-card-header {
+  padding: 0.75rem 1.125rem;
+  background-color: #ffffff;
+  border-bottom: 1px solid var(--fee-slate-200);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.fee-table-card-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.875rem;
+  color: var(--fee-navy-900);
+}
+
+.fee-table-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: #2563eb;
+  display: inline-block;
+}
+
+.fee-table-count {
+  font-size: 0.8125rem;
+  color: #64748b;
+  font-weight: 500;
+}
+
+.fee-table-scroll-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.fee-scroll-hint {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #64748b;
+  margin-right: 0.25rem;
+}
+
+.fee-scroll-nav-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.35rem 0.65rem;
+  background-color: #f8fafc;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+  border-radius: var(--fee-radius-sm);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.fee-scroll-nav-btn:hover {
+  background-color: #e2e8f0;
+  color: #0f172a;
+  border-color: #94a3b8;
+}
+
+/* Horizontal Scroll Container & Prominent Scrollbar */
 .fee-table-responsive {
   width: 100%;
-  overflow-x: auto;
+  max-width: 100%;
+  overflow-x: auto !important;
+  overflow-y: hidden;
   -webkit-overflow-scrolling: touch;
+  scrollbar-width: auto !important;
+  scrollbar-color: #94a3b8 #f1f5f9;
+}
+
+.fee-table-responsive::-webkit-scrollbar {
+  height: 12px !important;
+  width: 12px !important;
+  display: block !important;
+}
+
+.fee-table-responsive::-webkit-scrollbar-track {
+  background: #f1f5f9 !important;
+  border-radius: 6px;
+  border-top: 1px solid #e2e8f0;
+}
+
+.fee-table-responsive::-webkit-scrollbar-thumb {
+  background-color: #94a3b8 !important;
+  border-radius: 6px;
+  border: 2px solid #f1f5f9;
+}
+
+.fee-table-responsive::-webkit-scrollbar-thumb:hover {
+  background-color: #475569 !important;
+}
+
+/* Sticky Columns for Checkbox, Expand Caret, and Student */
+@media (min-width: 769px) {
+  .fee-data-table th.col-sticky-1,
+  .fee-data-table td.col-sticky-1 {
+    position: sticky !important;
+    left: 0 !important;
+    z-index: 5 !important;
+    background-color: #ffffff;
+  }
+
+  .fee-data-table th.col-sticky-2,
+  .fee-data-table td.col-sticky-2 {
+    position: sticky !important;
+    left: 44px !important;
+    z-index: 5 !important;
+    background-color: #ffffff;
+  }
+
+  .fee-data-table th.col-sticky-3,
+  .fee-data-table td.col-sticky-3 {
+    position: sticky !important;
+    left: 82px !important;
+    z-index: 5 !important;
+    background-color: #ffffff;
+    box-shadow: 4px 0 8px -2px rgba(15, 23, 42, 0.08);
+  }
+
+  .fee-data-table thead th.col-sticky-1,
+  .fee-data-table thead th.col-sticky-2,
+  .fee-data-table thead th.col-sticky-3 {
+    z-index: 6 !important;
+    background-color: #f8fafc !important;
+  }
+
+  .fee-data-table tbody tr:hover td.col-sticky-1,
+  .fee-data-table tbody tr:hover td.col-sticky-2,
+  .fee-data-table tbody tr:hover td.col-sticky-3 {
+    background-color: #f8fafc !important;
+  }
+
+  .fee-data-table tbody tr.row-selected td.col-sticky-1,
+  .fee-data-table tbody tr.row-selected td.col-sticky-2,
+  .fee-data-table tbody tr.row-selected td.col-sticky-3 {
+    background-color: #f0fdf4 !important;
+  }
+
+  .fee-data-table tbody tr.row-expanded td.col-sticky-1,
+  .fee-data-table tbody tr.row-expanded td.col-sticky-2,
+  .fee-data-table tbody tr.row-expanded td.col-sticky-3 {
+    background-color: #f8fafc !important;
+  }
 }
 
 .fee-data-table {
   width: 100%;
-  border-collapse: collapse;
+  min-width: 1220px;
+  border-collapse: separate;
+  border-spacing: 0;
   text-align: left;
   font-size: 0.875rem;
 }
 
 .fee-data-table thead {
-  background-color: var(--fee-slate-100);
+  background-color: #f8fafc;
   border-bottom: 1px solid var(--fee-slate-200);
 }
 
 .fee-data-table th {
-  padding: 0.75rem 1rem;
+  padding: 0.875rem 0.85rem;
   font-size: 0.75rem;
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
   color: var(--fee-navy-700);
   white-space: nowrap;
+  vertical-align: middle;
+  border-bottom: 1px solid var(--fee-slate-200);
 }
 
 .fee-data-table td {
-  padding: 0.875rem 1rem;
+  padding: 0.85rem 0.85rem;
   border-bottom: 1px solid var(--fee-slate-200);
   color: var(--fee-navy-800);
   vertical-align: middle;
 }
 
+.fee-data-table tbody tr {
+  transition: background-color 0.15s ease;
+}
+
 .fee-data-table tbody tr:hover {
-  background-color: var(--fee-slate-50);
+  background-color: #f8fafc;
+}
+
+.fee-data-table tr.row-selected {
+  background-color: #f0fdf4 !important;
+}
+
+.fee-data-table tr.row-expanded {
+  background-color: #f8fafc;
+}
+
+/* Explicit Table Column Alignments */
+th.th-center,
+td.cell-center {
+  text-align: center !important;
+}
+
+th.th-amount,
+td.cell-amount {
+  text-align: right !important;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+/* Student Info Cell */
+th.th-student,
+td.cell-student {
+  min-width: 220px;
+  text-align: left;
+}
+
+.fee-student-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+}
+
+.fee-student-name {
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: #0f172a;
+  white-space: nowrap;
+}
+
+.fee-student-meta {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.75rem;
+  color: #64748b;
+  white-space: nowrap;
+}
+
+.fee-meta-sep {
+  color: #cbd5e1;
+}
+
+.fee-detention-badge {
+  display: inline-block;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  color: #e11d48;
+  background-color: #fff1f2;
+  border: 1px solid #fecdd3;
+  padding: 0.1rem 0.4rem;
+  border-radius: 4px;
+  margin-top: 0.2rem;
+  width: fit-content;
+}
+
+.fee-year-badge {
+  display: inline-block;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #334155;
+  background-color: #f1f5f9;
+  border: 1px solid #e2e8f0;
+  padding: 0.2rem 0.55rem;
+  border-radius: 6px;
+  white-space: nowrap;
+}
+
+.fee-expand-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: #64748b;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s ease;
+}
+
+.fee-expand-btn:hover {
+  background-color: #e2e8f0;
+  color: #0f172a;
+}
+
+/* Actions Column & Buttons */
+th.th-actions,
+td.cell-actions {
+  text-align: right !important;
+  min-width: 200px;
+  padding-right: 1.25rem !important;
+  white-space: nowrap;
+}
+
+.fee-actions-group {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.4rem;
+  white-space: nowrap;
+}
+
+.fee-btn-pay {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.35rem 0.75rem;
+  background-color: #2563eb;
+  color: #ffffff;
+  border: none;
+  border-radius: var(--fee-radius-sm);
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.fee-btn-pay:hover {
+  background-color: #1d4ed8;
+  transform: translateY(-1px);
+}
+
+.fee-btn-action-secondary {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.35rem 0.65rem;
+  background-color: #ffffff;
+  color: #334155;
+  border: 1px solid #cbd5e1;
+  border-radius: var(--fee-radius-sm);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.fee-btn-action-secondary:hover {
+  background-color: #f1f5f9;
+  border-color: #94a3b8;
+}
+
+.fee-btn-action-outline {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.35rem 0.65rem;
+  background-color: #f8fafc;
+  color: #4f46e5;
+  border: 1px solid #c7d2fe;
+  border-radius: var(--fee-radius-sm);
+  font-size: 0.75rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  white-space: nowrap;
+}
+
+.fee-btn-action-outline:hover {
+  background-color: #eef2ff;
+  border-color: #818cf8;
+}
+
+/* Progress bar */
+.fee-progress-wrapper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  white-space: nowrap;
+}
+
+.fee-progress-track {
+  width: 55px;
+  height: 6px;
+  background-color: #e2e8f0;
+  border-radius: 9999px;
+  overflow: hidden;
+}
+
+.fee-progress-fill {
+  height: 100%;
+  border-radius: 9999px;
+  transition: width 0.3s ease;
+}
+
+.fee-progress-text {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #475569;
+  min-width: 32px;
+  text-align: left;
+}
+
+.text-due-positive {
+  color: #e11d48;
+}
+
+.text-due-zero {
+  color: #059669;
+}
+
+/* Sub-table Breakdown */
+.cell-breakdown {
+  background-color: #f8fafc !important;
+  padding: 1.125rem 1.5rem !important;
+  border-bottom: 1px solid #e2e8f0 !important;
+}
+
+.fee-breakdown-card {
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
+  overflow: hidden;
+}
+
+.fee-breakdown-header {
+  padding: 0.75rem 1.125rem;
+  background-color: #f1f5f9;
+  border-bottom: 1px solid #e2e8f0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.fee-breakdown-title {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.8125rem;
+  color: #1e293b;
+}
+
+.fee-breakdown-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background-color: #3b82f6;
+  display: inline-block;
+}
+
+.fee-breakdown-count {
+  font-size: 0.75rem;
+  color: #64748b;
+  font-weight: 500;
+}
+
+.fee-subtable-responsive {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.fee-subtable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+}
+
+.fee-subtable thead {
+  background-color: #ffffff;
+  border-bottom: 1px solid #e2e8f0;
+}
+
+.fee-subtable th {
+  padding: 0.65rem 0.85rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #64748b;
+  white-space: nowrap;
+}
+
+.fee-subtable td {
+  padding: 0.65rem 0.85rem;
+  border-bottom: 1px solid #f1f5f9;
+  color: #334155;
+  vertical-align: middle;
+}
+
+.fee-subtable tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.fee-subtable tbody tr:hover {
+  background-color: #fafafa;
+}
+
+.sub-th-type, .sub-td-type {
+  text-align: left;
+  min-width: 240px;
+}
+
+.sub-th-module, .sub-td-module {
+  text-align: center;
+  width: 90px;
+}
+
+.sub-th-num, .sub-td-num {
+  text-align: right;
+  min-width: 80px;
+  font-variant-numeric: tabular-nums;
+}
+
+.sub-th-status, .sub-td-status {
+  text-align: center;
+  width: 95px;
+}
+
+.sub-th-actions, .sub-td-actions {
+  text-align: right;
+  min-width: 130px;
+  padding-right: 1rem;
+}
+
+.fee-extra-tag {
+  margin-left: 0.5rem;
+  font-size: 0.65rem;
+  font-weight: 800;
+  color: #7c3aed;
+  background-color: #f5f3ff;
+  border: 1px solid #ddd6fe;
+  padding: 0.1rem 0.35rem;
+  border-radius: 4px;
+}
+
+.fee-module-pill {
+  font-size: 0.7rem;
+  font-weight: 700;
+  color: #475569;
+  background-color: #f1f5f9;
+  padding: 0.15rem 0.45rem;
+  border-radius: 4px;
+}
+
+.sub-actions-group {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.35rem;
+}
+
+.fee-btn-collect {
+  padding: 0.25rem 0.6rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #ffffff;
+  background-color: #0f172a;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.fee-btn-collect:hover {
+  background-color: #1e293b;
+}
+
+.fee-btn-refund {
+  padding: 0.25rem 0.55rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: #be123c;
+  background-color: #fff1f2;
+  border: 1px solid #fecdd3;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.fee-btn-refund:hover {
+  background-color: #ffe4e6;
+}
+
+/* Pagination Footer */
+.fee-table-footer {
+  padding: 0.75rem 1.25rem;
+  background-color: #ffffff;
+  border-top: 1px solid var(--fee-slate-200);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.fee-pagination-info {
+  font-size: 0.8125rem;
+  color: #64748b;
+}
+
+.fee-pagination-controls {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.fee-pagination-btn {
+  padding: 0.35rem 0.75rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #334155;
+  background-color: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: var(--fee-radius-sm);
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.fee-pagination-btn:hover:not(:disabled) {
+  background-color: #f1f5f9;
+  border-color: #94a3b8;
+}
+
+.fee-pagination-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.fee-page-indicator {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #1e293b;
+  padding: 0 0.5rem;
 }
 
 /* Status Badges */

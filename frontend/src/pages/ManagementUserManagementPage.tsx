@@ -476,20 +476,9 @@ export const ManagementUserManagementPage: React.FC<ManagementUserManagementPage
           <div className={`user-sync-indicator ${isLiveConnected ? 'connected' : 'disconnected'}`}>
             <span className="user-pulse-dot" />
             <span className="user-sync-text">
-              {isLiveConnected ? 'Live Authoritative Sync' : 'Reconnecting...'}
+              {isLiveConnected ? 'Live Authoritative' : 'Reconnecting...'}
             </span>
           </div>
-
-          {/* Refresh Button */}
-          <button
-            className="user-btn-secondary"
-            onClick={handleManualRefresh}
-            disabled={isManualRefreshing || isLoading}
-            title="Refresh user data"
-          >
-            <RefreshCw size={16} className={isManualRefreshing ? 'animate-spin' : ''} />
-            <span>Sync</span>
-          </button>
 
           {/* Add User Button */}
           <button
