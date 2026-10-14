@@ -33,9 +33,13 @@ import { ManagementNotificationsPage } from './pages/ManagementNotificationsPage
 import { ManagementHostelApplicationsPage } from './pages/ManagementHostelApplicationsPage';
 import { HostelApplicationPage } from './pages/HostelApplicationPage';
 import { StudentRegistrationPage } from './pages/StudentRegistrationPage';
+import { getRoleDashboardTitle, getRoleDashboardSubtitle } from './utils/roleUtils';
+import { MyFeesPage } from './pages/MyFeesPage';
 import { Lock, X } from 'lucide-react';
 
-const ROUTE_MODULE_NAMES: Record<string, string> = {};
+const ROUTE_MODULE_NAMES: Record<string, string> = {
+  '/complaints': 'Complaints & Grievances',
+};
 
 const AuthenticatedApp: React.FC<{
   currentPath: string;
@@ -85,6 +89,7 @@ const AuthenticatedApp: React.FC<{
     if (path === '/leaves') return 'Leaves & Suspension';
     if (path === '/notifications') return 'Notifications';
     if (path === '/hostel-application') return 'Hostel Application & Status';
+    if (path === '/my-fees') return 'My Fees & Payments';
     return ROUTE_MODULE_NAMES[path] || 'Hostel Portal';
   };
 
@@ -143,6 +148,10 @@ const AuthenticatedApp: React.FC<{
             <HostelApplicationPage />
           )}
 
+          {currentPath === '/my-fees' && (
+            <MyFeesPage />
+          )}
+
           {isKnownPlaceholderRoute && (
             <PlaceholderModule
               moduleName={ROUTE_MODULE_NAMES[currentPath]}
@@ -158,7 +167,8 @@ const AuthenticatedApp: React.FC<{
             currentPath !== '/complaints' &&
             currentPath !== '/leaves' &&
             currentPath !== '/notifications' &&
-            currentPath !== '/hostel-application' && (
+            currentPath !== '/hostel-application' &&
+            currentPath !== '/my-fees' && (
               <DashboardPage onNavigate={onNavigate} />
             )}
         </main>
@@ -225,67 +235,12 @@ const AuthenticatedManagementApp: React.FC<{
           user={user}
           onToggleMobileMenu={() => setMobileMenuOpen((prev) => !prev)}
           onLogout={onLogout}
+          onNavigate={onNavigate}
           onRefresh={refreshHandler || undefined}
           isRefreshing={isRefreshing}
           isRealtimeConnected={isRealtimeConnected}
-          pageTitle={
-            isHostelApplicationsPage
-              ? 'Student Registrations & Hostel Applications'
-              : isNotificationsPage
-                ? 'Notifications'
-                : isOutingLogHistoryPage
-                  ? 'Outing Log History & Gate Transit'
-                  : isFeeCollectionPage
-                    ? 'Fee Management / Fee Collection'
-                    : isFeeManagementPage
-                      ? 'Fee Management'
-                      : isUserManagementPage
-                        ? 'User Management & Role Administration'
-                        : isLogHistoryPage
-                          ? 'System Log History & Audit'
-                          : isGuestBillingPage
-                            ? 'Guest Visits & Billing Management'
-                            : isLeavesPage
-                              ? 'Leaves & Suspension Management'
-                              : isOutingsPage
-                                ? 'Outing Approvals & Gate Transit'
-                                : isMessPage
-                                  ? 'Mess Management'
-                                  : isRoomPage
-                                    ? 'Room Management & Allocation'
-                                    : isBlockPage
-                                      ? 'Block Management'
-                                      : 'Admin Dashboard'
-          }
-          pageSubtitle={
-            isHostelApplicationsPage
-              ? 'Review pending student admissions, verify criteria, approve, and allocate rooms.'
-              : isNotificationsPage
-                ? 'Create, manage, and monitor HMS notifications.'
-                : isOutingLogHistoryPage
-                  ? 'Authoritative historical record of student outing requests, approvals, and physical gate movement events.'
-                  : isFeeCollectionPage
-                    ? 'Manage student fees, apply filters, add fines, and promote students efficiently.'
-                    : isFeeManagementPage
-                      ? 'Configure fee structures, institutional bank accounts, academic years, scholarships, detentions, and configuration settings.'
-                      : isUserManagementPage
-                        ? 'Authoritative account administration, role assignment hierarchy, credential resets, and security status control.'
-                        : isLogHistoryPage
-                          ? 'Comprehensive administrative activity logging, operational state change inspection, and multi-factor traceability.'
-                          : isGuestBillingPage
-                            ? 'Manage guest visit records, track student host check-ins, record itemized bills, and process authoritative payments.'
-                            : isLeavesPage
-                              ? 'Review student leave applications, authorize leaves, track campus absence, and manage disciplinary suspensions.'
-                              : isOutingsPage
-                                ? 'Review and authorize resident movement passes with automated biometric gate correlation.'
-                                : isMessPage
-                                  ? 'Monitor hostel meal services, verify resident tokens, and review meal statistics.'
-                                  : isRoomPage
-                                    ? 'Configure rooms, track bed occupancy, and assign residential accommodations.'
-                                    : isBlockPage
-                                      ? 'Configure, organize, and monitor hostel residential blocks and zones.'
-                                      : 'A concise operational overview of hostel administration and residential oversight.'
-          }
+          pageTitle={getRoleDashboardTitle(user?.role)}
+          pageSubtitle={getRoleDashboardSubtitle(user?.role)}
         />
 
         {/* Management Content View */}
@@ -464,7 +419,7 @@ const AppContent: React.FC = () => {
           }}
         />
         <p style={{ color: '#64748B', fontSize: '0.9rem', fontWeight: 500 }}>
-          {isManagementRoute ? 'Loading Admin Portal...' : 'Loading student portal...'}
+          {isManagementRoute ? 'Loading Management Portal...' : 'Loading student portal...'}
         </p>
       </div>
     );
@@ -489,11 +444,10 @@ const AppContent: React.FC = () => {
       <UnifiedLoginPage
         onLoginSuccess={(role) => {
           if (role === 'STUDENT') {
-            navigateTo('/dashboard');
+            window.location.href = '/dashboard';
           } else {
-            navigateTo('/management/dashboard');
+            window.location.href = '/management/dashboard';
           }
-          window.location.reload();
         }}
         onNavigateToRegister={() => navigateTo('/student/register')}
       />
@@ -526,11 +480,10 @@ const AppContent: React.FC = () => {
     <UnifiedLoginPage
       onLoginSuccess={(role) => {
         if (role === 'STUDENT') {
-          navigateTo('/dashboard');
+          window.location.href = '/dashboard';
         } else {
-          navigateTo('/management/dashboard');
+          window.location.href = '/management/dashboard';
         }
-        window.location.reload();
       }}
       onNavigateToRegister={() => navigateTo('/student/register')}
     />

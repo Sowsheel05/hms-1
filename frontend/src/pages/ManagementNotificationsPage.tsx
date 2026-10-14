@@ -32,7 +32,6 @@ const CATEGORIES = [
   'LEAVE',
   'COMPLAINT',
   'MESS',
-  'BIOMETRIC',
   'SUSPENSION',
   'FEE',
   'DEVICE',

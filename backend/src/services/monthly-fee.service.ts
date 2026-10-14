@@ -263,7 +263,121 @@ export class MonthlyFeeService {
   }
 
   /**
+   * Send 25th-of-month fee due reminders to active hostel residents with outstanding balances.
+   * Target billing month is current month + 1 (e.g. 25 Dec 2026 -> January 2027).
+   * Prevents duplicate reminders for the same Student + Billing Month.
+   */
+  public async send25thReminders(targetDate?: Date): Promise<{
+    success: boolean;
+    billingPeriod: string;
+    sentCount: number;
+    skippedAlreadySent: number;
+    skippedAlreadyPaid: number;
+  }> {
+    const currentDate = targetDate ? new Date(targetDate) : new Date();
+    const nextBillingDate = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 1);
+    const billingMonthName = nextBillingDate.toLocaleString('en-US', { month: 'long' });
+    const billingYear = nextBillingDate.getFullYear();
+    const billingPeriod = `${billingMonthName} ${billingYear}`;
+
+    console.log(`[MonthlyFeeScheduler] Evaluating 25th-of-month reminders for upcoming billing period: ${billingPeriod}...`);
+
+    try {
+      const year = await prisma.academicYear.findFirst({ where: { isCurrent: true } })
+        || await prisma.academicYear.findFirst({ orderBy: { startDate: 'desc' } });
+      if (!year) {
+        return { success: false, billingPeriod, sentCount: 0, skippedAlreadySent: 0, skippedAlreadyPaid: 0 };
+      }
+
+      // Find active hostel students
+      const hostelStudents = await prisma.student.findMany({
+        where: {
+          role: 'STUDENT',
+          isActive: true,
+          OR: [
+            { allocationStatus: 'ALLOCATED' },
+            { roomAllocations: { some: { status: 'ACTIVE' } } },
+          ],
+        },
+        include: {
+          feeItems: {
+            where: { academicYearId: year.id },
+          },
+        },
+      });
+
+      let sentCount = 0;
+      let skippedAlreadySent = 0;
+      let skippedAlreadyPaid = 0;
+
+      for (const student of hostelStudents) {
+        // Check if upcoming month's fee is already completely paid (or student has 0 due)
+        const upcomingMonthFeeItem = student.feeItems.find(
+          (i) => i.feeType.includes(billingPeriod) || (i.extraFeeDetails && i.extraFeeDetails.includes(billingPeriod))
+        );
+
+        if (upcomingMonthFeeItem && Number(upcomingMonthFeeItem.dueAmount) <= 0) {
+          skippedAlreadyPaid++;
+          continue;
+        }
+
+        // Check if total outstanding dues are 0
+        const totalDue = student.feeItems.reduce((acc, it) => acc + Number(it.dueAmount), 0);
+        if (student.feeItems.length > 0 && totalDue <= 0 && !upcomingMonthFeeItem) {
+          skippedAlreadyPaid++;
+          continue;
+        }
+
+        // Deduplication: Do NOT show a duplicate reminder for the same Student + Billing Month
+        const alreadySent = await prisma.notification.findFirst({
+          where: {
+            studentId: student.id,
+            title: 'Upcoming Hostel Fee Reminder',
+            message: { contains: billingPeriod },
+          },
+        });
+
+        if (alreadySent) {
+          skippedAlreadySent++;
+          continue;
+        }
+
+        // Create standard upcoming fee reminder notification
+        await prisma.notification.create({
+          data: {
+            studentId: student.id,
+            title: 'Upcoming Hostel Fee Reminder',
+            message: `Your hostel fee for ${billingPeriod} is due. Please contact the Fee Administrator to complete your payment.`,
+            type: 'WARNING',
+            category: 'FEE',
+            priority: 'HIGH',
+            source: 'AUTOMATED',
+            entityId: billingPeriod,
+          },
+        });
+        sentCount++;
+      }
+
+      console.log(
+        `[MonthlyFeeScheduler] Reminders for ${billingPeriod}: ${sentCount} sent, ${skippedAlreadySent} skipped (already notified), ${skippedAlreadyPaid} skipped (already paid).`
+      );
+
+      return {
+        success: true,
+        billingPeriod,
+        sentCount,
+        skippedAlreadySent,
+        skippedAlreadyPaid,
+      };
+    } catch (err: any) {
+      console.warn('[MonthlyFeeScheduler] 25th reminder error:', err?.message || err);
+      return { success: false, billingPeriod, sentCount: 0, skippedAlreadySent: 0, skippedAlreadyPaid: 0 };
+    }
+  }
+
+  /**
    * Background scheduler to run checks and bill on the 1st of every month
+   * AND send fee due reminders on the 25th of every month.
    */
   public startMonthlyFeeScheduler(): NodeJS.Timeout {
     console.log('[MonthlyFeeScheduler] Initializing monthly hostel billing engine (₹6,000 default at the 1st of every month)...');
@@ -273,7 +387,9 @@ export class MonthlyFeeService {
       console.warn('[MonthlyFeeScheduler] Initial monthly fee check error:', err?.message || err);
     });
 
-    // Run hourly check: if 1st of month, charges hostel fees
+    // Run hourly check:
+    //  - If 1st of month → charge monthly hostel fees
+    //  - If 25th of month → send fee due reminders for next month's fee
     const interval = setInterval(() => {
       const now = new Date();
       if (now.getDate() === 1) {
@@ -281,10 +397,16 @@ export class MonthlyFeeService {
           console.warn('[MonthlyFeeScheduler] Automated 1st-of-month billing check error:', err?.message || err);
         });
       }
+      if (now.getDate() === 25) {
+        this.send25thReminders().catch((err) => {
+          console.warn('[MonthlyFeeScheduler] 25th reminder error:', err?.message || err);
+        });
+      }
     }, 60 * 60 * 1000); // every 1 hour
 
     return interval;
   }
+
 }
 
 export const monthlyFeeService = new MonthlyFeeService();

@@ -9,6 +9,7 @@ import {
   LogOut,
   X,
   Building2,
+  IndianRupee,
 } from 'lucide-react';
 import { APP_BRANDING } from '../config/branding';
 import { useAuth } from '../context/AuthContext';
@@ -27,6 +28,7 @@ export const NAV_ITEMS: NavItem[] = [
   { id: 'mess', label: 'Mess Tokens', path: '/mess-tokens', icon: UtensilsCrossed },
   { id: 'outings', label: 'Outing Requests', path: '/outing-requests', icon: Footprints },
   { id: 'leaves', label: 'Leaves & Suspension', path: '/leaves', icon: FileText },
+  { id: 'my-fees', label: 'My Fees', path: '/my-fees', icon: IndianRupee },
   { id: 'notifications', label: 'Notifications', path: '/notifications', icon: Bell },
 ];
 

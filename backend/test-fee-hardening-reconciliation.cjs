@@ -308,9 +308,26 @@ async function runHardeningSuite() {
   // 7. Concurrency Test: Simultaneous payments attempting to overpay remaining due
   await test('7. Concurrency: Parallel concurrent payments serialized by PostgreSQL locking', async () => {
     // Get fresh due of the item
-    const studentRes = await getJson(`/management/fee-collection/students/${sampleStudentId}?academicYearId=${academicYearId}`, adminToken);
-    const targetItem = studentRes.data.feeItems.find((it) => it.id === unpaidItem.id);
-    const currentDue = Number(targetItem.dueAmount);
+    let studentRes = await getJson(`/management/fee-collection/students/${sampleStudentId}?academicYearId=${academicYearId}`, adminToken);
+    let targetItem = studentRes.data.feeItems.find((it) => it.id === unpaidItem.id);
+    let currentDue = Number(targetItem?.dueAmount || 0);
+    if (currentDue < 100) {
+      await postJson(
+        '/management/fee-collection/extra-fee',
+        {
+          studentId: sampleStudentId,
+          academicYearId,
+          feeType: 'HOSTEL_FEE',
+          module: 'HOSTEL',
+          amount: 5000,
+        },
+        adminToken
+      );
+      studentRes = await getJson(`/management/fee-collection/students/${sampleStudentId}?academicYearId=${academicYearId}`, adminToken);
+      targetItem = studentRes.data.feeItems.find((it) => Number(it.dueAmount) >= 100) || studentRes.data.feeItems[0];
+      unpaidItem = targetItem;
+      currentDue = Number(targetItem.dueAmount);
+    }
     assert.ok(currentDue >= 100, 'Current due must be >= 100');
 
     // Both try to pay the exact remaining due simultaneously

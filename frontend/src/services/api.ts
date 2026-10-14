@@ -250,6 +250,7 @@ export interface OutingRequestItem {
   destination?: string | null;
   purpose: string;
   emergencyContact?: string | null;
+  studentPhone?: string | null;
   remarks?: string | null;
   outDate: string;
   returnDate: string;
@@ -263,6 +264,7 @@ export interface OutingRequestItem {
     id: string;
     name: string;
     jntuNo: string;
+    phone?: string | null;
     blockName?: string | null;
     roomNumber?: string | null;
     bedNumber?: string | null;
@@ -284,6 +286,7 @@ export interface OutingRequestsData {
     id: string;
     name: string;
     jntuNo: string;
+    phone?: string | null;
     allocationStatus: string;
     blockName?: string | null;
     roomNumber?: string | null;
@@ -333,6 +336,7 @@ export interface LeaveRequestItem {
   endDate: string;
   reason: string;
   emergencyContact: string | null;
+  studentPhone?: string | null;
   remarks: string | null;
   rejectionReason: string | null;
   approvedAt: string | null;
@@ -348,6 +352,7 @@ export interface LeaveRequestItem {
     id: string;
     name: string;
     jntuNo: string;
+    phone?: string | null;
     roomNumber?: string | null;
     blockName?: string | null;
     bedNumber?: string | null;
@@ -370,6 +375,7 @@ export interface LeavesData {
     id: string;
     name: string;
     jntuNo: string;
+    phone?: string | null;
     roomNumber?: string | null;
     blockName?: string | null;
   };
@@ -1219,6 +1225,65 @@ export const apiService = {
     if (!res.ok) throw new Error(data.message || 'Failed to fetch application overview.');
     return data;
   },
+
+  /**
+   * Student: fetch own fee summary, items, payment history, and reminders
+   */
+  async getMyFees(): Promise<{
+    success: boolean;
+    academicYear: { id: string; code: string; name: string } | null;
+    summary: {
+      totalFee: number;
+      paidAmount: number;
+      concessionAmount: number;
+      dueAmount: number;
+      fineAmount: number;
+      totalDue: number;
+      refundedAmount: number;
+      status: string;
+    };
+    feeItems: Array<{
+      id: string;
+      feeType: string;
+      module: string;
+      totalFee: number;
+      paidAmount: number;
+      concessionAmount: number;
+      dueAmount: number;
+      excessPaid: number;
+      refundedAmount: number;
+      status: string;
+      isExtraFee: boolean;
+      createdAt: string;
+    }>;
+    payments: Array<{
+      id: string;
+      amount: number;
+      paymentMethod: string;
+      receiptNumber: string;
+      status: string;
+      createdAt: string;
+      bankAccountLabel: string | null;
+      methodDetails: any;
+      allocations: Array<{ feeType: string; amount: number }>;
+    }>;
+    reminders: Array<{
+      id: string;
+      title: string;
+      message: string;
+      type: string;
+      createdAt: string;
+    }>;
+  }> {
+    const token = authStorage.getToken();
+    if (!token) throw new Error('Authentication required.');
+    const res = await fetch('/api/student/my-fees', {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.message || 'Failed to fetch your fee details.');
+    return data;
+  },
 };
 
 
@@ -1610,13 +1675,14 @@ export const managementApiService = {
     };
   },
 
-  async getBlocks(params?: { search?: string; status?: string }): Promise<BlocksResponse> {
+  async getBlocks(params?: { search?: string; status?: string; gender?: string }): Promise<BlocksResponse> {
     const token = managementAuthStorage.getToken();
     if (!token) throw new Error('Management session missing. Please log in.');
 
     const query = new URLSearchParams();
     if (params?.search && params.search.trim()) query.append('search', params.search.trim());
     if (params?.status && params.status !== 'ALL') query.append('status', params.status);
+    if (params?.gender && params.gender !== 'ALL') query.append('gender', params.gender);
 
     const url = `/api/management/blocks${query.toString() ? `?${query.toString()}` : ''}`;
     const res = await fetch(url, {
@@ -1704,6 +1770,7 @@ export const managementApiService = {
     status?: string;
     occupancy?: string;
     search?: string;
+    gender?: string;
   }): Promise<RoomsResponse> {
     const token = managementAuthStorage.getToken();
     if (!token) throw new Error('Management session missing. Please log in.');
@@ -1714,6 +1781,7 @@ export const managementApiService = {
     if (params?.status && params.status !== 'ALL') query.append('status', params.status);
     if (params?.occupancy && params.occupancy !== 'ALL') query.append('occupancy', params.occupancy);
     if (params?.search && params.search.trim()) query.append('search', params.search.trim());
+    if (params?.gender && params.gender !== 'ALL') query.append('gender', params.gender);
 
     const url = `/api/management/rooms${query.toString() ? `?${query.toString()}` : ''}`;
     const res = await fetch(url, {
@@ -1818,6 +1886,7 @@ export const managementApiService = {
     studentId?: string;
     status?: string;
     search?: string;
+    gender?: string;
   }): Promise<{ success: boolean; count: number; allocations: RoomAllocationItem[] }> {
     const token = managementAuthStorage.getToken();
     if (!token) throw new Error('Management session missing.');
@@ -1827,6 +1896,7 @@ export const managementApiService = {
     if (params?.studentId) query.append('studentId', params.studentId);
     if (params?.status && params.status !== 'ALL') query.append('status', params.status);
     if (params?.search && params.search.trim()) query.append('search', params.search.trim());
+    if (params?.gender && params.gender !== 'ALL') query.append('gender', params.gender);
 
     const url = `/api/management/room-allocations${query.toString() ? `?${query.toString()}` : ''}`;
     const res = await fetch(url, {
@@ -1913,6 +1983,7 @@ export const managementApiService = {
     biometricStatus?: string;
     page?: number;
     limit?: number;
+    gender?: string;
   }): Promise<PendingAllocationsResponse> {
     const token = managementAuthStorage.getToken();
     if (!token) throw new Error('Management session missing.');
@@ -1924,6 +1995,7 @@ export const managementApiService = {
     if (params?.biometricStatus && params.biometricStatus !== 'ALL') query.append('biometricStatus', params.biometricStatus);
     if (params?.page) query.append('page', params.page.toString());
     if (params?.limit) query.append('limit', params.limit.toString());
+    if (params?.gender && params.gender !== 'ALL') query.append('gender', params.gender);
 
     const url = `/api/management/room-allocations/pending${query.toString() ? `?${query.toString()}` : ''}`;
     const res = await fetch(url, {
@@ -2488,11 +2560,15 @@ export const managementApiService = {
     return await res.blob();
   },
 
-  async getOutingStats(): Promise<{ success: boolean; data: OutingStats }> {
+  async getOutingStats(params?: { gender?: string }): Promise<{ success: boolean; data: OutingStats }> {
     const token = managementAuthStorage.getToken();
     if (!token) throw new Error('Management session missing.');
 
-    const res = await fetch('/api/management/outings/stats', {
+    const query = new URLSearchParams();
+    if (params?.gender && params.gender !== 'ALL') query.append('gender', params.gender);
+    const qs = query.toString();
+
+    const res = await fetch(`/api/management/outings/stats${qs ? `?${qs}` : ''}`, {
       headers: { Authorization: `Bearer ${token}` },
     });
     const data = await res.json();
@@ -2509,6 +2585,7 @@ export const managementApiService = {
     if (params?.search) query.append('search', params.search);
     if (params?.passType) query.append('passType', params.passType);
     if (params?.blockId) query.append('blockId', params.blockId);
+    if (params?.gender && params.gender !== 'ALL') query.append('gender', params.gender);
     if (params?.date) query.append('date', params.date);
     if (params?.page) query.append('page', params.page.toString());
     if (params?.limit) query.append('limit', params.limit.toString());
@@ -2572,11 +2649,15 @@ export const managementApiService = {
   },
 
   // --- Leaves Management ---
-  async getLeaveStats(): Promise<{ success: boolean; data: LeaveStats }> {
+  async getLeaveStats(params?: { gender?: string }): Promise<{ success: boolean; data: LeaveStats }> {
     const token = managementAuthStorage.getToken();
     if (!token) throw new Error('Management session missing.');
 
-    const res = await fetch('/api/management/leaves/stats', {
+    const query = new URLSearchParams();
+    if (params?.gender && params.gender !== 'ALL') query.append('gender', params.gender);
+    const qs = query.toString();
+
+    const res = await fetch(`/api/management/leaves/stats${qs ? `?${qs}` : ''}`, {
       headers: { Authorization: `Bearer ${token}` },
     });
     const data = await res.json();
@@ -3696,8 +3777,8 @@ export const managementApiService = {
     feeItemId?: string;
     allocations?: Array<{ feeItemId: string; amount: number }>;
     amount: number;
-    paymentMethod: 'UPI' | 'CHEQUE' | 'SBI_COLLECT';
-    bankAccountId: string;
+    paymentMethod: 'UPI' | 'CHEQUE' | 'SBI_COLLECT' | 'CASH';
+    bankAccountId?: string;
     upiApp?: string;
     upiReference?: string;
     chequeNumber?: string;
@@ -3705,6 +3786,7 @@ export const managementApiService = {
     receivedBy?: string;
     sbiCollectReference?: string;
     verifiedBy?: string;
+    cashReceivedBy?: string;
   }): Promise<RecordPaymentResponse> {
     const token = managementAuthStorage.getToken();
     if (!token) throw new Error('Management session missing.');
@@ -3798,6 +3880,51 @@ export const managementApiService = {
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.message || 'Failed to add extra fee.');
+    return data;
+  },
+
+  async addFine(dto: {
+    studentId: string;
+    academicYearId: string;
+    amount: number;
+    reason: string;
+    module?: string;
+  }): Promise<{ success: boolean; feeItem: any; message: string }> {
+    const token = managementAuthStorage.getToken();
+    if (!token) throw new Error('Management session missing.');
+    const res = await fetch('/api/management/fee-collection/fine', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(dto),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.message || 'Failed to add fine.');
+    return data;
+  },
+
+  async sendMonthlyReminders(targetDate?: string): Promise<{
+    success: boolean;
+    billingPeriod: string;
+    sentCount: number;
+    skippedAlreadySent: number;
+    skippedAlreadyPaid: number;
+    message: string;
+  }> {
+    const token = managementAuthStorage.getToken();
+    if (!token) throw new Error('Management session missing.');
+    const res = await fetch('/api/management/fee-collection/send-monthly-reminders', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ targetDate }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.message || 'Failed to send monthly fee reminders.');
     return data;
   },
 
@@ -4138,6 +4265,7 @@ export const managementApiService = {
     academicYear?: string;
     preferredBlock?: string;
     search?: string;
+    gender?: string;
   }): Promise<ManagementHostelApplicationsResponse> {
     const token = managementAuthStorage.getToken();
     if (!token) throw new Error('Management session missing.');
@@ -4146,6 +4274,7 @@ export const managementApiService = {
     if (params?.academicYear && params.academicYear !== 'ALL') query.append('academicYear', params.academicYear);
     if (params?.preferredBlock && params.preferredBlock !== 'ALL') query.append('preferredBlock', params.preferredBlock);
     if (params?.search) query.append('search', params.search);
+    if (params?.gender && params.gender !== 'ALL') query.append('gender', params.gender);
 
     const res = await fetch(`/api/management/hostel-applications?${query.toString()}`, {
       headers: { Authorization: `Bearer ${token}` },
@@ -4735,6 +4864,7 @@ export interface OutingsQueryParams {
   search?: string;
   passType?: string;
   blockId?: string;
+  gender?: string;
   date?: string;
   page?: number;
   limit?: number;
@@ -4768,6 +4898,7 @@ export interface ManagementLeaveStudent {
   name: string;
   jntuNo: string;
   email: string;
+  phone?: string | null;
   gender?: string | null;
   avatar?: string | null;
   academic?: {
@@ -4791,6 +4922,8 @@ export interface ManagementLeaveItem {
   durationDays: number;
   reason: string;
   emergencyContact: string;
+  phone?: string | null;
+  studentPhone?: string | null;
   remarks?: string | null;
   rejectionReason?: string | null;
   approvedAt?: string | null;
@@ -5405,10 +5538,13 @@ export interface OutingLogItem {
     name: string;
     jntuNo: string;
     email: string;
+    phone?: string | null;
     blockName: string | null;
     roomNumber: string | null;
     bedNumber: string | null;
   };
+  emergencyContact?: string | null;
+  studentPhone?: string | null;
   passType: string;
   destination: string | null;
   purpose: string;
@@ -5479,6 +5615,7 @@ export interface OutingLogDetail {
     destination: string | null;
     purpose: string;
     emergencyContact: string | null;
+    studentPhone?: string | null;
     remarks: string | null;
     outDate: string;
     returnDate: string;
@@ -5499,6 +5636,7 @@ export interface OutingLogDetail {
     name: string;
     jntuNo: string;
     email: string;
+    phone?: string | null;
     blockName: string | null;
     roomNumber: string | null;
     bedNumber: string | null;

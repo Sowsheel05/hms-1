@@ -22,6 +22,7 @@ import {
   CreateRoomDto,
   Block,
 } from '../services/api';
+import { useManagementAuth } from '../context/ManagementAuthContext';
 
 interface BlockManagementPageProps {
   onNavigate?: (path: string) => void;
@@ -41,11 +42,20 @@ export const formatRoomType = (roomType?: string | null): string => {
 };
 
 export const BlockManagementPage: React.FC<BlockManagementPageProps> = () => {
+  const { user } = useManagementAuth();
+  const [adminHostelScope, setAdminHostelScope] = useState<'ALL' | 'BOYS' | 'GIRLS'>('ALL');
+
+  const effectiveHostelScope = useMemo<'ALL' | 'BOYS' | 'GIRLS'>(() => {
+    if (user?.hostelScope === 'GIRLS' || user?.role === 'CHIEF_WARDEN_GIRLS' || user?.role === 'WARDEN_GIRLS') return 'GIRLS';
+    if (user?.hostelScope === 'BOYS' || user?.role === 'CHIEF_WARDEN_BOYS' || user?.role === 'WARDEN_BOYS') return 'BOYS';
+    return adminHostelScope;
+  }, [user?.hostelScope, user?.role, adminHostelScope]);
+
   const [blocks, setBlocks] = useState<Block[]>([]);
   const [selectedBlockId, setSelectedBlockId] = useState<string>('');
   const [rooms, setRooms] = useState<RoomItem[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
+  const [_isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [activeFloorFilter, setActiveFloorFilter] = useState<number | 'ALL'>('ALL');
   const [inspectingRoom, setInspectingRoom] = useState<RoomItem | null>(null);
@@ -106,7 +116,9 @@ export const BlockManagementPage: React.FC<BlockManagementPageProps> = () => {
   // Fetch authoritative blocks from PostgreSQL
   const fetchBlocks = useCallback(async () => {
     try {
-      const res = await managementApiService.getBlocks();
+      const res = await managementApiService.getBlocks({
+        gender: effectiveHostelScope !== 'ALL' ? effectiveHostelScope : undefined,
+      });
       if (res && res.blocks) {
         setBlocks(res.blocks);
         setSelectedBlockId((prev) => {
@@ -117,7 +129,7 @@ export const BlockManagementPage: React.FC<BlockManagementPageProps> = () => {
     } catch (err: any) {
       console.error('Failed to load blocks:', err);
     }
-  }, []);
+  }, [effectiveHostelScope]);
 
   useEffect(() => {
     fetchBlocks();
@@ -134,6 +146,7 @@ export const BlockManagementPage: React.FC<BlockManagementPageProps> = () => {
     try {
       const response = await managementApiService.getRooms({
         search: searchTerm,
+        gender: effectiveHostelScope !== 'ALL' ? effectiveHostelScope : undefined,
       });
       setRooms(response.rooms || []);
     } catch (err: any) {
@@ -143,11 +156,40 @@ export const BlockManagementPage: React.FC<BlockManagementPageProps> = () => {
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, [searchTerm]);
+  }, [searchTerm, effectiveHostelScope]);
 
   useEffect(() => {
     fetchRooms(false);
   }, [fetchRooms]);
+
+  // Real-time synchronization for room inventory across all tabs and pages
+  useEffect(() => {
+    const handleSync = () => {
+      fetchRooms(true);
+      fetchBlocks();
+    };
+
+    window.addEventListener('hms_room_inventory_changed', handleSync);
+    const unsubscribe = managementApiService.subscribeToEvents((event) => {
+      if (
+        event?.type === 'ROOM_CREATED' ||
+        event?.type === 'ROOM_UPDATED' ||
+        event?.type === 'ROOM_DELETED' ||
+        event?.type === 'STUDENT_ALLOCATED' ||
+        event?.type === 'STUDENT_VACATED' ||
+        event?.type === 'STUDENT_REALLOCATED' ||
+        event?.type === 'ALLOCATION_REJECTED' ||
+        event?.type === 'ROOM_ALLOCATION_CHANGED'
+      ) {
+        handleSync();
+      }
+    });
+
+    return () => {
+      window.removeEventListener('hms_room_inventory_changed', handleSync);
+      unsubscribe();
+    };
+  }, [fetchRooms, fetchBlocks]);
 
   // Active Block
   const currentBlock = useMemo(() => {
@@ -295,6 +337,7 @@ export const BlockManagementPage: React.FC<BlockManagementPageProps> = () => {
       setIsRoomModalOpen(false);
       fetchRooms(false);
       fetchBlocks();
+      window.dispatchEvent(new CustomEvent('hms_room_inventory_changed'));
     } catch (err: any) {
       setRoomFormError(err.message || 'Failed to save room record.');
     } finally {
@@ -313,6 +356,7 @@ export const BlockManagementPage: React.FC<BlockManagementPageProps> = () => {
       setDeleteRoomTarget(null);
       fetchRooms(false);
       fetchBlocks();
+      window.dispatchEvent(new CustomEvent('hms_room_inventory_changed'));
     } catch (err: any) {
       setDeleteError(err.message || 'Failed to delete room.');
     } finally {
@@ -356,9 +400,44 @@ export const BlockManagementPage: React.FC<BlockManagementPageProps> = () => {
               <LayoutGrid size={24} />
             </div>
             <div>
-              <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0F172A', margin: 0, letterSpacing: '-0.02em' }}>
-                Block Management
-              </h1>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+                <h1 style={{ fontSize: '1.75rem', fontWeight: 800, color: '#0F172A', margin: 0, letterSpacing: '-0.02em' }}>
+                  Block Management
+                </h1>
+                {/* Authoritative Hostel Scope Badge / Selector */}
+                {user?.hostelScope === 'GIRLS' || user?.role === 'CHIEF_WARDEN_GIRLS' || user?.role === 'WARDEN_GIRLS' ? (
+                  <span style={{ fontSize: '0.75rem', fontWeight: 700, padding: '3px 10px', borderRadius: '12px', background: '#FCE7F3', color: '#BE185D', border: '1px solid #FBCFE8' }}>
+                    🚺 Girls Hostel Only
+                  </span>
+                ) : user?.hostelScope === 'BOYS' || user?.role === 'CHIEF_WARDEN_BOYS' || user?.role === 'WARDEN_BOYS' ? (
+                  <span style={{ fontSize: '0.75rem', fontWeight: 700, padding: '3px 10px', borderRadius: '12px', background: '#DBEAFE', color: '#1D4ED8', border: '1px solid #BFDBFE' }}>
+                    🚹 Boys Hostel Only
+                  </span>
+                ) : (
+                  <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', marginLeft: '0.25rem' }}>
+                    <span style={{ fontSize: '0.78rem', fontWeight: 600, color: '#475569' }}>Hostel:</span>
+                    <select
+                      value={adminHostelScope}
+                      onChange={(e) => setAdminHostelScope(e.target.value as any)}
+                      style={{
+                        fontSize: '0.8rem',
+                        fontWeight: 600,
+                        padding: '3px 8px',
+                        borderRadius: '6px',
+                        border: '1px solid #CBD5E1',
+                        background: '#FFFFFF',
+                        color: '#1E293B',
+                        cursor: 'pointer',
+                      }}
+                      title="Filter blocks by Girls Hostel or Boys Hostel"
+                    >
+                      <option value="ALL">🌐 All Hostels (Boys & Girls)</option>
+                      <option value="BOYS">🚹 Boys Hostel Only</option>
+                      <option value="GIRLS">🚺 Girls Hostel Only</option>
+                    </select>
+                  </div>
+                )}
+              </div>
               <p style={{ fontSize: '0.875rem', color: '#64748B', margin: '0.2rem 0 0 0' }}>
                 Block-wise room distribution, floor plans, and student allocations from authoritative hostel records.
               </p>

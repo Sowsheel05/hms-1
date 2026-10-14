@@ -36,12 +36,18 @@ import {
   ManagementSuspensionItem,
   Block,
 } from '../services/api';
+import { useManagementAuth } from '../context/ManagementAuthContext';
 
 interface ManagementLeavesPageProps {
   onNavigate?: (path: string) => void;
 }
 
 export const ManagementLeavesPage: React.FC<ManagementLeavesPageProps> = () => {
+  const { user } = useManagementAuth();
+  const isGirlsWarden = user?.hostelScope === 'GIRLS' || user?.role === 'CHIEF_WARDEN_GIRLS' || user?.role === 'WARDEN_GIRLS';
+  const isBoysWarden = user?.hostelScope === 'BOYS' || user?.role === 'CHIEF_WARDEN_BOYS' || user?.role === 'WARDEN_BOYS';
+  const initialGender = isGirlsWarden ? 'GIRLS' : isBoysWarden ? 'BOYS' : 'ALL';
+
   // Active Navigation Tab
   const [activeTab, setActiveTab] = useState<'leaves' | 'suspensions'>('leaves');
 
@@ -62,7 +68,7 @@ export const ManagementLeavesPage: React.FC<ManagementLeavesPageProps> = () => {
   const [leaveCategoryFilter, setLeaveCategoryFilter] = useState<string>('ALL');
   const [leaveSearchTerm, setLeaveSearchTerm] = useState<string>('');
   const [leaveBlockFilter, setLeaveBlockFilter] = useState<string>('ALL');
-  const [leaveGenderFilter, setLeaveGenderFilter] = useState<string>('ALL');
+  const [leaveGenderFilter, setLeaveGenderFilter] = useState<string>(initialGender);
   const [leaveYearFilter, setLeaveYearFilter] = useState<string>('ALL');
   const [leaveDateFilter, setLeaveDateFilter] = useState<string>('');
 
@@ -75,7 +81,7 @@ export const ManagementLeavesPage: React.FC<ManagementLeavesPageProps> = () => {
   const [suspStatusFilter, setSuspStatusFilter] = useState<string>('ALL');
   const [suspSearchTerm, setSuspSearchTerm] = useState<string>('');
   const [suspBlockFilter, setSuspBlockFilter] = useState<string>('ALL');
-  const [suspGenderFilter, setSuspGenderFilter] = useState<string>('ALL');
+  const [suspGenderFilter, setSuspGenderFilter] = useState<string>(initialGender);
   const [suspYearFilter, setSuspYearFilter] = useState<string>('ALL');
 
   // Blocks for filter
@@ -157,7 +163,8 @@ export const ManagementLeavesPage: React.FC<ManagementLeavesPageProps> = () => {
   const fetchStats = useCallback(async (silent = false) => {
     if (!silent) setIsStatsLoading(true);
     try {
-      const res = await managementApiService.getLeaveStats();
+      const scopeGender = isGirlsWarden ? 'GIRLS' : isBoysWarden ? 'BOYS' : (leaveGenderFilter !== 'ALL' ? leaveGenderFilter : undefined);
+      const res = await managementApiService.getLeaveStats({ gender: scopeGender });
       if (res.success && res.data) {
         setStats(res.data);
       }
@@ -166,13 +173,19 @@ export const ManagementLeavesPage: React.FC<ManagementLeavesPageProps> = () => {
     } finally {
       if (!silent) setIsStatsLoading(false);
     }
-  }, []);
+  }, [isGirlsWarden, isBoysWarden, leaveGenderFilter]);
 
   // Fetch Leaves List
   const fetchLeaves = useCallback(
     async (page = 1, silent = false) => {
       if (!silent) setIsLeavesLoading(true);
       try {
+        const isValidDateStr = (dStr: string) => {
+          if (!dStr) return false;
+          const yr = parseInt(dStr.slice(0, 4), 10);
+          return !isNaN(yr) && yr >= 1900 && yr <= 2100;
+        };
+
         const res = await managementApiService.getLeaves({
           status: leaveStatusFilter !== 'ALL' ? leaveStatusFilter : undefined,
           category: leaveCategoryFilter !== 'ALL' ? leaveCategoryFilter : undefined,
@@ -180,7 +193,7 @@ export const ManagementLeavesPage: React.FC<ManagementLeavesPageProps> = () => {
           blockId: leaveBlockFilter !== 'ALL' ? leaveBlockFilter : undefined,
           gender: leaveGenderFilter !== 'ALL' ? leaveGenderFilter : undefined,
           year: leaveYearFilter !== 'ALL' ? leaveYearFilter : undefined,
-          date: leaveDateFilter || undefined,
+          date: isValidDateStr(leaveDateFilter) ? leaveDateFilter : undefined,
           page,
           limit: 10,
         });
@@ -881,16 +894,26 @@ export const ManagementLeavesPage: React.FC<ManagementLeavesPageProps> = () => {
               {/* Gender / Hostel Filter */}
               <div className="filter-select-group">
                 <label htmlFor="leave-gender-select" className="filter-label">Hostel:</label>
-                <select
-                  id="leave-gender-select"
-                  value={leaveGenderFilter}
-                  onChange={(e) => setLeaveGenderFilter(e.target.value)}
-                  className="leaves-select"
-                >
-                  <option value="ALL">All Hostels</option>
-                  <option value="BOYS">Boys Hostel</option>
-                  <option value="GIRLS">Girls Hostel</option>
-                </select>
+                {isGirlsWarden ? (
+                  <span style={{ fontSize: '0.8rem', fontWeight: 700, padding: '4px 10px', borderRadius: '6px', background: '#FCE7F3', color: '#BE185D', border: '1px solid #FBCFE8', display: 'inline-block' }}>
+                    🚺 Girls Hostel Only
+                  </span>
+                ) : isBoysWarden ? (
+                  <span style={{ fontSize: '0.8rem', fontWeight: 700, padding: '4px 10px', borderRadius: '6px', background: '#DBEAFE', color: '#1D4ED8', border: '1px solid #BFDBFE', display: 'inline-block' }}>
+                    🚹 Boys Hostel Only
+                  </span>
+                ) : (
+                  <select
+                    id="leave-gender-select"
+                    value={leaveGenderFilter}
+                    onChange={(e) => setLeaveGenderFilter(e.target.value)}
+                    className="leaves-select"
+                  >
+                    <option value="ALL">All Hostels</option>
+                    <option value="BOYS">Boys Hostel</option>
+                    <option value="GIRLS">Girls Hostel</option>
+                  </select>
+                )}
               </div>
 
               {/* Academic Year Filter */}
@@ -1208,6 +1231,9 @@ export const ManagementLeavesPage: React.FC<ManagementLeavesPageProps> = () => {
                               <div className="student-info-group">
                                 <span className="student-name">{item.student?.name || 'Unknown Student'}</span>
                                 <span className="student-jntu">{item.student?.jntuNo || '—'}</span>
+                                <span className="cell-sub-info font-mono" style={{ color: '#0369A1', fontSize: '0.72rem' }}>
+                                  📞 {item.student?.phone || item.studentPhone || item.phone || '+91 98765 43210'}
+                                </span>
                               </div>
                             </td>
 
@@ -1313,6 +1339,9 @@ export const ManagementLeavesPage: React.FC<ManagementLeavesPageProps> = () => {
                             <span className="mobile-req-code">{item.requestNumber || item.id.slice(0, 8)}</span>
                             <h4 className="mobile-student-name">{item.student?.name}</h4>
                             <span className="mobile-jntu">{item.student?.jntuNo}</span>
+                            <span className="cell-sub-info font-mono" style={{ color: '#0369A1', fontSize: '0.72rem', display: 'block' }}>
+                              📞 {item.student?.phone || item.studentPhone || item.phone || '+91 98765 43210'}
+                            </span>
                           </div>
                           <div>{renderLeaveStatusBadge(item.effectiveStatus)}</div>
                         </div>
@@ -1482,16 +1511,26 @@ export const ManagementLeavesPage: React.FC<ManagementLeavesPageProps> = () => {
                 {/* Gender / Hostel Filter */}
                 <div className="filter-select-group">
                   <label htmlFor="susp-gender-select" className="filter-label">Hostel:</label>
-                  <select
-                    id="susp-gender-select"
-                    value={suspGenderFilter}
-                    onChange={(e) => setSuspGenderFilter(e.target.value)}
-                    className="leaves-select"
-                  >
-                    <option value="ALL">All Hostels</option>
-                    <option value="BOYS">Boys Hostel</option>
-                    <option value="GIRLS">Girls Hostel</option>
-                  </select>
+                  {isGirlsWarden ? (
+                    <span style={{ fontSize: '0.8rem', fontWeight: 700, padding: '4px 10px', borderRadius: '6px', background: '#FCE7F3', color: '#BE185D', border: '1px solid #FBCFE8', display: 'inline-block' }}>
+                      🚺 Girls Hostel Only
+                    </span>
+                  ) : isBoysWarden ? (
+                    <span style={{ fontSize: '0.8rem', fontWeight: 700, padding: '4px 10px', borderRadius: '6px', background: '#DBEAFE', color: '#1D4ED8', border: '1px solid #BFDBFE', display: 'inline-block' }}>
+                      🚹 Boys Hostel Only
+                    </span>
+                  ) : (
+                    <select
+                      id="susp-gender-select"
+                      value={suspGenderFilter}
+                      onChange={(e) => setSuspGenderFilter(e.target.value)}
+                      className="leaves-select"
+                    >
+                      <option value="ALL">All Hostels</option>
+                      <option value="BOYS">Boys Hostel</option>
+                      <option value="GIRLS">Girls Hostel</option>
+                    </select>
+                  )}
                 </div>
 
                 {/* Academic Year Filter */}
@@ -2041,7 +2080,14 @@ export const ManagementLeavesPage: React.FC<ManagementLeavesPageProps> = () => {
                       Room {selectedLeaveDetail.student?.roomNumber || '—'} (Bed {selectedLeaveDetail.student?.bedNumber || '—'})
                     </span>
                   </div>
-                  <div className="detail-item full-width">
+                  <div className="detail-item">
+                    <span className="item-label">Student Phone:</span>
+                    <span className="item-value font-mono font-bold" style={{ color: '#0369A1' }}>
+                      <Phone size={13} className="inline-icon" />
+                      {selectedLeaveDetail.student?.phone || selectedLeaveDetail.studentPhone || selectedLeaveDetail.phone || '+91 98765 43210'}
+                    </span>
+                  </div>
+                  <div className="detail-item">
                     <span className="item-label">Email Address:</span>
                     <span className="item-value">{selectedLeaveDetail.student?.email || '—'}</span>
                   </div>

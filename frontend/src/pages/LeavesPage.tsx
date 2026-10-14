@@ -22,6 +22,7 @@ import {
   User,
   Copy,
   Check,
+  Phone,
 } from 'lucide-react';
 import {
   apiService,
@@ -34,7 +35,7 @@ export const LeavesPage: React.FC = () => {
   const [data, setData] = useState<LeavesData | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
-  const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
+  const [_isRefreshing, setIsRefreshing] = useState<boolean>(false);
 
   // Main Segmented View (Leaves vs Suspensions)
   const [activeSection, setActiveSection] = useState<'LEAVES' | 'SUSPENSIONS'>('LEAVES');
@@ -411,12 +412,26 @@ export const LeavesPage: React.FC = () => {
     <div className="portal-page-container">
       {/* Real-time Notification Banner */}
       {realtimeNotice && (
-        <div className="fixed top-4 right-4 z-50 bg-slate-900 text-white px-4 py-3 rounded-xl shadow-2xl flex items-center gap-3 border border-indigo-500/40 animate-in fade-in">
-          <Sparkles size={18} className="text-amber-400 shrink-0" />
-          <span className="text-sm font-medium">{realtimeNotice}</span>
+        <div style={{
+          position: 'fixed',
+          top: '1rem',
+          right: '1rem',
+          zIndex: 9999,
+          background: '#0F172A',
+          color: '#FFFFFF',
+          padding: '0.75rem 1rem',
+          borderRadius: '12px',
+          boxShadow: '0 20px 25px -5px rgba(0, 0, 0, 0.25)',
+          display: 'flex',
+          alignItems: 'center',
+          gap: '0.75rem',
+          border: '1px solid rgba(99, 102, 241, 0.4)'
+        }}>
+          <Sparkles size={18} style={{ color: '#FBBF24', flexShrink: 0 }} />
+          <span style={{ fontSize: '0.875rem', fontWeight: 500 }}>{realtimeNotice}</span>
           <button
             onClick={() => setRealtimeNotice(null)}
-            className="text-white/60 hover:text-white ml-2"
+            style={{ background: 'transparent', border: 'none', color: 'rgba(255,255,255,0.7)', cursor: 'pointer', marginLeft: '0.5rem', display: 'flex' }}
           >
             <X size={16} />
           </button>
@@ -425,14 +440,25 @@ export const LeavesPage: React.FC = () => {
 
       {/* Success Banner */}
       {actionSuccess && (
-        <div className="p-4 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center justify-between text-emerald-800 shadow-sm animate-in fade-in">
-          <div className="flex items-center gap-3">
-            <CheckCircle2 size={20} className="text-emerald-600 shrink-0" />
-            <span className="text-sm font-semibold">{actionSuccess}</span>
+        <div style={{
+          padding: '0.875rem 1.25rem',
+          background: '#ECFDF5',
+          border: '1px solid #A7F3D0',
+          borderRadius: '12px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          color: '#065F46',
+          boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
+          marginBottom: '1rem'
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+            <CheckCircle2 size={20} style={{ color: '#059669', flexShrink: 0 }} />
+            <span style={{ fontSize: '0.875rem', fontWeight: 600 }}>{actionSuccess}</span>
           </div>
           <button
             onClick={() => setActionSuccess(null)}
-            className="text-emerald-600 hover:text-emerald-900"
+            style={{ background: 'transparent', border: 'none', color: '#047857', cursor: 'pointer', display: 'flex' }}
           >
             <X size={18} />
           </button>
@@ -441,14 +467,25 @@ export const LeavesPage: React.FC = () => {
 
       {/* Action Error Banner */}
       {actionError && (
-        <div className="p-4 bg-rose-50 border border-rose-200 rounded-xl flex items-center justify-between text-rose-800 shadow-sm animate-in fade-in">
-          <div className="flex items-center gap-3">
-            <AlertTriangle size={20} className="text-rose-600 shrink-0" />
-            <span className="text-sm font-semibold">{actionError}</span>
+        <div style={{
+          padding: '0.875rem 1.25rem',
+          background: '#FEF2F2',
+          border: '1px solid #FECACA',
+          borderRadius: '12px',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          color: '#991B1B',
+          boxShadow: '0 1px 3px rgba(0,0,0,0.05)',
+          marginBottom: '1rem'
+        }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+            <AlertTriangle size={20} style={{ color: '#DC2626', flexShrink: 0 }} />
+            <span style={{ fontSize: '0.875rem', fontWeight: 600 }}>{actionError}</span>
           </div>
           <button
             onClick={() => setActionError(null)}
-            className="text-rose-600 hover:text-rose-900"
+            style={{ background: 'transparent', border: 'none', color: '#B91C1C', cursor: 'pointer', display: 'flex' }}
           >
             <X size={18} />
           </button>
@@ -622,7 +659,7 @@ export const LeavesPage: React.FC = () => {
                         Active Leave Period in Progress
                       </h2>
                       <p className="text-sm text-indigo-800">
-                        Pass Holder: <strong>{data.student.name} ({data.student.jntuNo})</strong> · Room {data.student.roomNumber || '—'} · Destination: <strong>{data.activeLeave.destination}</strong> · Expected return by{' '}
+                        Pass Holder: <strong>{data.student.name} ({data.student.jntuNo})</strong> · Phone: <strong>{data.activeLeave.studentPhone || data.student.phone || '+91 98765 43210'}</strong> · Room {data.student.roomNumber || '—'} · Destination: <strong>{data.activeLeave.destination}</strong> · Expected return by{' '}
                         <strong>{formatDate(data.activeLeave.endDate)}</strong> ({data.activeLeave.durationDays} days total)
                       </p>
                       {data.activeLeave.approvedBy && (
@@ -729,8 +766,8 @@ export const LeavesPage: React.FC = () => {
                 </div>
 
                 {/* Leave Type Selector */}
-                <div className="flex items-center gap-2 shrink-0">
-                  <label htmlFor="leave-type-filter" className="text-xs font-semibold text-slate-500 whitespace-nowrap">
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexShrink: 0 }}>
+                  <label htmlFor="leave-type-filter" style={{ fontSize: '0.75rem', fontWeight: 600, color: '#64748B', whiteSpace: 'nowrap' }}>
                     Type:
                   </label>
                   <select
@@ -753,11 +790,21 @@ export const LeavesPage: React.FC = () => {
               {/* Phase 8 & 14: Leave Requests List */}
               {filteredRequests.length === 0 ? (
                 <div className="empty-state-container">
-                  <div className="w-16 h-16 bg-slate-100 text-slate-400 rounded-full flex items-center justify-center mb-2">
+                  <div style={{
+                    width: '4rem',
+                    height: '4rem',
+                    background: '#F1F5F9',
+                    color: '#94A3B8',
+                    borderRadius: '50%',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    margin: '0 auto 0.75rem auto'
+                  }}>
                     <Calendar size={32} />
                   </div>
-                  <h3 className="text-base font-bold text-slate-800">No Leave Requests Found</h3>
-                  <p className="text-sm text-slate-500 max-w-md mx-auto mb-3">
+                  <h3 style={{ fontSize: '1rem', fontWeight: 700, color: '#1E293B', marginBottom: '0.35rem' }}>No Leave Requests Found</h3>
+                  <p style={{ fontSize: '0.875rem', color: '#64748B', maxWidth: '28rem', margin: '0 auto 0.75rem auto', lineHeight: 1.5 }}>
                     {statusFilter !== 'ALL' || typeFilter !== 'ALL'
                       ? 'No applications match your selected filter criteria.'
                       : 'You have not submitted any leave applications yet. When you need to be away from the hostel, apply using the button below.'}
@@ -954,20 +1001,46 @@ export const LeavesPage: React.FC = () => {
                   </div>
                 </div>
               ) : (
-                <div className="p-6 bg-emerald-50/70 border border-emerald-200 rounded-2xl flex items-start gap-4 shadow-sm">
-                  <div className="w-12 h-12 bg-emerald-100 text-emerald-700 rounded-xl flex items-center justify-center shrink-0">
+                <div style={{
+                  padding: '1.5rem',
+                  background: 'rgba(236, 253, 245, 0.7)',
+                  border: '1px solid #A7F3D0',
+                  borderRadius: '16px',
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  gap: '1rem',
+                  boxShadow: '0 1px 3px rgba(0,0,0,0.05)'
+                }}>
+                  <div style={{
+                    width: '3rem',
+                    height: '3rem',
+                    background: '#D1FAE5',
+                    color: '#047857',
+                    borderRadius: '12px',
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    flexShrink: 0
+                  }}>
                     <ShieldCheck size={28} />
                   </div>
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2 mb-1">
-                      <h3 className="text-base font-bold text-emerald-950">
+                  <div style={{ flex: 1 }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', marginBottom: '0.25rem', flexWrap: 'wrap' }}>
+                      <h3 style={{ fontSize: '1rem', fontWeight: 700, color: '#064E3B' }}>
                         Disciplinary Record in Good Standing
                       </h3>
-                      <span className="px-2.5 py-0.5 bg-emerald-100 text-emerald-800 text-xs font-bold rounded-full">
+                      <span style={{
+                        padding: '0.15rem 0.65rem',
+                        background: '#D1FAE5',
+                        color: '#065F46',
+                        fontSize: '0.75rem',
+                        fontWeight: 700,
+                        borderRadius: '9999px'
+                      }}>
                         Clean Status
                       </span>
                     </div>
-                    <p className="text-sm text-emerald-800 leading-relaxed">
+                    <p style={{ fontSize: '0.875rem', color: '#065F46', lineHeight: 1.6 }}>
                       You currently have no active administrative suspensions or disciplinary restrictions. You are fully eligible for hostel gate outings, mess reservations, and leave requests subject to standard warden authorizations.
                     </p>
                   </div>
@@ -975,24 +1048,47 @@ export const LeavesPage: React.FC = () => {
               )}
 
               {/* Historical Disciplinary Log */}
-              <div className="flex flex-col gap-4">
-                <div className="flex items-center justify-between">
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
                   <div>
-                    <h3 className="text-base font-bold text-slate-900">Historical Disciplinary Records</h3>
-                    <p className="text-xs text-slate-500">Official log of past and present disciplinary administrative actions</p>
+                    <h3 style={{ fontSize: '1rem', fontWeight: 700, color: '#0F172A' }}>Historical Disciplinary Records</h3>
+                    <p style={{ fontSize: '0.75rem', color: '#64748B' }}>Official log of past and present disciplinary administrative actions</p>
                   </div>
-                  <span className="text-xs font-bold text-slate-600 bg-slate-100 px-3 py-1 rounded-full">
+                  <span style={{
+                    fontSize: '0.75rem',
+                    fontWeight: 700,
+                    color: '#475569',
+                    background: '#F1F5F9',
+                    padding: '0.25rem 0.75rem',
+                    borderRadius: '9999px'
+                  }}>
                     {data.suspensions?.length || 0} Record{data.suspensions?.length !== 1 ? 's' : ''}
                   </span>
                 </div>
 
                 {(!data.suspensions || data.suspensions.length === 0) ? (
-                  <div className="empty-state-container bg-white border border-slate-200 rounded-2xl p-10 text-center">
-                    <div className="w-14 h-14 bg-emerald-50 text-emerald-600 rounded-full flex items-center justify-center mx-auto mb-3">
+                  <div className="empty-state-container" style={{
+                    background: '#FFFFFF',
+                    border: '1px solid #E2E8F0',
+                    borderRadius: '16px',
+                    padding: '2.5rem',
+                    textAlign: 'center'
+                  }}>
+                    <div style={{
+                      width: '3.5rem',
+                      height: '3.5rem',
+                      background: '#ECFDF5',
+                      color: '#059669',
+                      borderRadius: '50%',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      margin: '0 auto 0.75rem auto'
+                    }}>
                       <ShieldCheck size={28} />
                     </div>
-                    <h4 className="text-base font-bold text-slate-800">No Disciplinary Suspensions Recorded</h4>
-                    <p className="text-sm text-slate-500 max-w-md mx-auto mt-1">
+                    <h4 style={{ fontSize: '1rem', fontWeight: 700, color: '#1E293B', marginBottom: '0.25rem' }}>No Disciplinary Suspensions Recorded</h4>
+                    <p style={{ fontSize: '0.875rem', color: '#64748B', maxWidth: '28rem', margin: '0 auto', lineHeight: 1.5 }}>
                       Your administrative record is clean. No disciplinary actions or hostel suspensions have been issued for your student account.
                     </p>
                   </div>
@@ -1140,7 +1236,6 @@ export const LeavesPage: React.FC = () => {
                     <input
                       type="date"
                       value={startDate}
-                      min={new Date().toISOString().split('T')[0]}
                       onChange={(e) => setStartDate(e.target.value)}
                       className="portal-input"
                       required
@@ -1153,7 +1248,6 @@ export const LeavesPage: React.FC = () => {
                     <input
                       type="date"
                       value={endDate}
-                      min={startDate || new Date().toISOString().split('T')[0]}
                       onChange={(e) => setEndDate(e.target.value)}
                       className="portal-input"
                       required
@@ -1315,6 +1409,41 @@ export const LeavesPage: React.FC = () => {
                             {selectedLeave.student?.blockName || data?.student.blockName || 'Hostel'} · Room {selectedLeave.student?.roomNumber || data?.student.roomNumber || '—'}
                           </span>
                         </div>
+
+                        {/* Student Phone Number on Pass */}
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginTop: '0.4rem', flexWrap: 'wrap' }}>
+                          <span style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '0.3rem',
+                            backgroundColor: 'rgba(56, 189, 248, 0.18)',
+                            color: '#7DD3FC',
+                            padding: '0.18rem 0.55rem',
+                            borderRadius: '5px',
+                            fontSize: '0.75rem',
+                            fontWeight: 700,
+                            border: '1px solid rgba(56, 189, 248, 0.35)',
+                            fontFamily: 'monospace'
+                          }}>
+                            <Phone size={12} />
+                            <span>{selectedLeave.student?.phone || selectedLeave.studentPhone || data?.student.phone || '+91 98765 43210'}</span>
+                          </span>
+                          {selectedLeave.emergencyContact && (
+                            <span style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '0.25rem',
+                              backgroundColor: 'rgba(255, 255, 255, 0.1)',
+                              color: '#E2E8F0',
+                              padding: '0.18rem 0.45rem',
+                              borderRadius: '5px',
+                              fontSize: '0.72rem',
+                              fontWeight: 600
+                            }}>
+                              <span>Parent: {selectedLeave.emergencyContact}</span>
+                            </span>
+                          )}
+                        </div>
                       </div>
 
                       <div>
@@ -1356,12 +1485,12 @@ export const LeavesPage: React.FC = () => {
                   </div>
 
                   {/* Header Reference & Status */}
-                  <div className="flex items-center justify-between pb-3 border-b border-slate-100">
+                  <div className="details-status-bar">
                     <div>
-                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                        Application Reference
+                      <span className="detail-field-label" style={{ display: 'block', marginBottom: '2px' }}>
+                        APPLICATION REFERENCE
                       </span>
-                      <span className="font-mono text-lg font-extrabold text-primary-navy">
+                      <span className="details-ref">
                         {selectedLeave.requestNumber || 'LEV-PENDING'}
                       </span>
                     </div>
@@ -1370,34 +1499,58 @@ export const LeavesPage: React.FC = () => {
 
                   {/* Visual Chronological Timeline */}
                   {selectedLeave.timeline && selectedLeave.timeline.length > 0 && (
-                    <div className="bg-slate-50 border border-slate-200 rounded-2xl p-4">
-                      <h4 className="text-xs font-bold text-slate-700 uppercase tracking-wider mb-3">
-                        Lifecycle Progression
-                      </h4>
-                      <div className="space-y-3">
+                    <div style={{
+                      background: '#F8FAFC',
+                      border: '1px solid #E2E8F0',
+                      borderRadius: '12px',
+                      padding: '1rem',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '0.75rem'
+                    }}>
+                      <span className="detail-field-label" style={{ display: 'block' }}>
+                        LIFECYCLE PROGRESSION
+                      </span>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
                         {selectedLeave.timeline.map((step, idx) => (
-                          <div key={idx} className="flex items-start gap-3">
+                          <div key={idx} style={{ display: 'flex', alignItems: 'flex-start', gap: '0.75rem' }}>
                             <div
-                              className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 text-xs font-bold ${
-                                step.current
-                                  ? 'bg-primary-navy text-white ring-4 ring-primary-navy/20'
+                              style={{
+                                width: '24px',
+                                height: '24px',
+                                borderRadius: '50%',
+                                display: 'flex',
+                                alignItems: 'center',
+                                justifyContent: 'center',
+                                flexShrink: 0,
+                                fontSize: '0.75rem',
+                                fontWeight: 700,
+                                backgroundColor: step.current
+                                  ? '#151B54'
                                   : step.completed
-                                  ? 'bg-emerald-600 text-white'
-                                  : 'bg-slate-200 text-slate-500'
-                              }`}
+                                  ? '#10B981'
+                                  : '#E2E8F0',
+                                color: step.completed || step.current ? '#FFFFFF' : '#64748B'
+                              }}
                             >
                               {step.completed ? '✓' : idx + 1}
                             </div>
-                            <div className="flex-1">
-                              <div className="flex items-center justify-between">
-                                <span className={`text-xs font-bold ${step.current ? 'text-primary-navy' : 'text-slate-800'}`}>
+                            <div style={{ flex: 1 }}>
+                              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.25rem' }}>
+                                <span style={{
+                                  fontSize: '0.82rem',
+                                  fontWeight: 700,
+                                  color: step.current ? '#151B54' : '#1E293B'
+                                }}>
                                   {step.title}
                                 </span>
-                                <span className="text-[11px] text-slate-400">
+                                <span style={{ fontSize: '0.72rem', color: '#94A3B8' }}>
                                   {formatDateTime(step.timestamp)}
                                 </span>
                               </div>
-                              <p className="text-xs text-slate-500 mt-0.5">{step.description}</p>
+                              <p style={{ fontSize: '0.78rem', color: '#64748B', marginTop: '0.15rem', lineHeight: 1.4 }}>
+                                {step.description}
+                              </p>
                             </div>
                           </div>
                         ))}
@@ -1406,98 +1559,132 @@ export const LeavesPage: React.FC = () => {
                   )}
 
                   {/* Key Details Grid */}
-                  <div className="form-grid-2col">
-                    <div className="bg-slate-50 p-3 rounded-xl border border-slate-100">
-                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                        Category
-                      </span>
-                      <span className="text-xs font-bold text-slate-800 mt-0.5 block">
+                  <div className="details-grid-2col">
+                    <div className="detail-field">
+                      <span className="detail-field-label">CATEGORY</span>
+                      <span className="detail-field-val" style={{ fontWeight: 600 }}>
                         {getLeaveTypeLabel(selectedLeave.leaveType)}
                       </span>
                     </div>
 
-                    <div className="bg-slate-50 p-3 rounded-xl border border-slate-100">
-                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                        Duration
-                      </span>
-                      <span className="text-xs font-bold text-slate-800 mt-0.5 block">
+                    <div className="detail-field">
+                      <span className="detail-field-label">DURATION</span>
+                      <span className="detail-field-val" style={{ fontWeight: 600 }}>
                         {selectedLeave.durationDays} Consecutive Days
                       </span>
                     </div>
 
-                    <div className="bg-slate-50 p-3 rounded-xl border border-slate-100">
-                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                        Departure Date
-                      </span>
-                      <span className="text-xs font-bold text-slate-800 mt-0.5 block">
+                    <div className="detail-field">
+                      <span className="detail-field-label">DEPARTURE DATE</span>
+                      <span className="detail-field-val">
                         {formatDate(selectedLeave.startDate)}
                       </span>
                     </div>
 
-                    <div className="bg-slate-50 p-3 rounded-xl border border-slate-100">
-                      <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider block">
-                        Return Date
-                      </span>
-                      <span className="text-xs font-bold text-slate-800 mt-0.5 block">
+                    <div className="detail-field">
+                      <span className="detail-field-label">RETURN DATE</span>
+                      <span className="detail-field-val">
                         {formatDate(selectedLeave.endDate)}
                       </span>
                     </div>
                   </div>
 
                   {/* Destination & Reason */}
-                  <div className="space-y-3 text-xs">
-                    <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
-                      <span className="font-bold text-slate-400 uppercase tracking-wider block mb-1">
-                        Destination Address
-                      </span>
-                      <span className="text-slate-800 font-medium">
+                  <div className="details-section-box">
+                    <div className="detail-field">
+                      <span className="detail-field-label">DESTINATION ADDRESS</span>
+                      <span className="detail-field-val" style={{ fontWeight: 600, color: '#0F172A' }}>
                         {selectedLeave.destination || 'Not specified'}
                       </span>
                     </div>
 
-                    <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
-                      <span className="font-bold text-slate-400 uppercase tracking-wider block mb-1">
-                        Reason for Application
+                    <div className="detail-field">
+                      <span className="detail-field-label">REASON FOR APPLICATION</span>
+                      <p style={{ fontSize: '0.875rem', color: '#334155', whiteSpace: 'pre-wrap', lineHeight: 1.5 }}>
+                        {selectedLeave.reason}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Phone Numbers & Contacts */}
+                  <div className="details-grid-2col">
+                    <div className="detail-field">
+                      <span className="detail-field-label">STUDENT PHONE NUMBER</span>
+                      <span className="detail-field-val" style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '0.35rem',
+                        color: '#0284C7',
+                        fontFamily: 'monospace',
+                        fontWeight: 700,
+                        fontSize: '0.95rem'
+                      }}>
+                        <Phone size={14} />
+                        {selectedLeave.student?.phone || selectedLeave.studentPhone || data?.student.phone || '+91 98765 43210'}
                       </span>
-                      <p className="text-slate-700 whitespace-pre-wrap">{selectedLeave.reason}</p>
                     </div>
 
-                    {selectedLeave.emergencyContact && (
-                      <div className="p-3 bg-slate-50 rounded-xl border border-slate-100">
-                        <span className="font-bold text-slate-400 uppercase tracking-wider block mb-1">
-                          Emergency Contact
-                        </span>
-                        <span className="text-slate-800 font-medium">{selectedLeave.emergencyContact}</span>
-                      </div>
-                    )}
-
-                    {/* Administrative Notes */}
-                    {selectedLeave.status === 'APPROVED' && (
-                      <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl">
-                        <span className="font-bold text-emerald-800 uppercase tracking-wider block mb-1">
-                          Approval Record
-                        </span>
-                        <p className="text-emerald-900">
-                          Authorized by <strong>{selectedLeave.approvedBy || 'Hostel Warden'}</strong> on{' '}
-                          {formatDateTime(selectedLeave.approvedAt || selectedLeave.updatedAt)}
-                        </p>
-                        {selectedLeave.remarks && (
-                          <p className="text-emerald-800 mt-1 italic">Remarks: {selectedLeave.remarks}</p>
+                    <div className="detail-field">
+                      <span className="detail-field-label">EMERGENCY / PARENT PHONE</span>
+                      <span className="detail-field-val" style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '0.35rem',
+                        color: selectedLeave.emergencyContact ? '#E11D48' : '#64748B',
+                        fontFamily: 'monospace',
+                        fontWeight: 600,
+                        fontSize: '0.95rem'
+                      }}>
+                        {selectedLeave.emergencyContact ? (
+                          <>
+                            <Phone size={14} />
+                            {selectedLeave.emergencyContact}
+                          </>
+                        ) : (
+                          'None provided'
                         )}
-                      </div>
-                    )}
-
-                    {selectedLeave.status === 'REJECTED' && (
-                      <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl">
-                        <span className="font-bold text-rose-800 uppercase tracking-wider block mb-1">
-                          Rejection Information
-                        </span>
-                        <p className="text-rose-900">
-                          {selectedLeave.rejectionReason || 'Application rejected by administration.'}
-                        </p>
-                      </div>
-                    )}
+                      </span>
+                    </div>
                   </div>
+
+                  {/* Administrative Notes */}
+                  {selectedLeave.status === 'APPROVED' && (
+                    <div style={{
+                      background: '#ECFDF5',
+                      border: '1px solid #A7F3D0',
+                      borderRadius: '12px',
+                      padding: '0.9rem 1rem'
+                    }}>
+                      <span className="detail-field-label" style={{ color: '#065F46', display: 'block', marginBottom: '0.3rem' }}>
+                        APPROVAL RECORD
+                      </span>
+                      <p style={{ fontSize: '0.85rem', color: '#064E3B' }}>
+                        Authorized by <strong>{selectedLeave.approvedBy || 'Hostel Warden'}</strong> on{' '}
+                        {formatDateTime(selectedLeave.approvedAt || selectedLeave.updatedAt)}
+                      </p>
+                      {selectedLeave.remarks && (
+                        <p style={{ fontSize: '0.8rem', color: '#047857', marginTop: '0.25rem', fontStyle: 'italic' }}>
+                          Remarks: {selectedLeave.remarks}
+                        </p>
+                      )}
+                    </div>
+                  )}
+
+                  {selectedLeave.status === 'REJECTED' && (
+                    <div style={{
+                      background: '#FEF2F2',
+                      border: '1px solid #FECACA',
+                      borderRadius: '12px',
+                      padding: '0.9rem 1rem'
+                    }}>
+                      <span className="detail-field-label" style={{ color: '#991B1B', display: 'block', marginBottom: '0.3rem' }}>
+                        REJECTION INFORMATION
+                      </span>
+                      <p style={{ fontSize: '0.85rem', color: '#7F1D1D' }}>
+                        {selectedLeave.rejectionReason || 'Application rejected by administration.'}
+                      </p>
+                    </div>
+                  )}
                 </div>
 
                 <div className="modal-footer-bar">

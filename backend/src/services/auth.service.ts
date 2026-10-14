@@ -387,6 +387,7 @@ export class AuthService {
           jntuNo: cleanJntu,
           name: name.trim(),
           email: cleanEmail,
+          phone: cleanPhone || null,
           passwordHash,
           role: 'STUDENT',
           isActive: false, // Inactive until approved by Admin!

@@ -130,7 +130,7 @@ async function runTests() {
     const res = await postJson(
       '/management/blocks',
       {
-        name: 'South Research Wing',
+        name: 'Girls South Research Wing',
         code: testBlockCode,
         description: 'Postgraduate research scholar wing',
         status: 'ACTIVE',
@@ -142,7 +142,7 @@ async function runTests() {
     assert.strictEqual(res.data.success, true);
     assert(res.data.block && res.data.block.id);
     assert.strictEqual(res.data.block.code, testBlockCode);
-    assert.strictEqual(res.data.block.name, 'South Research Wing');
+    assert.strictEqual(res.data.block.name, 'Girls South Research Wing');
     assert.strictEqual(res.data.block.status, 'ACTIVE');
     createdBlockId = res.data.block.id;
   });

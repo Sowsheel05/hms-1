@@ -127,24 +127,109 @@ export class FeeCollectionService {
       ];
     }
 
+    const moduleFilter = query.module && query.module !== 'ALL' ? query.module.toUpperCase() : undefined;
+    const baseItemCondition: Prisma.FeeItemWhereInput = {
+      academicYearId: targetYear.id,
+      ...(moduleFilter ? { module: moduleFilter } : {}),
+    };
+
+    const andConditions: Prisma.StudentWhereInput[] = [];
+
+    // If a module filter is active, only include students who have fee items for that module
+    if (moduleFilter) {
+      andConditions.push({
+        feeItems: { some: baseItemCondition },
+      });
+    }
+
     // Filter by student payment / fee status if requested
+    if (query.paymentStatus && query.paymentStatus !== 'ALL') {
+      const pStatus = query.paymentStatus.toUpperCase();
+      if (pStatus === 'PAID') {
+        // Must have fee items in this AY/module, and NO items with remaining dues
+        andConditions.push({
+          feeItems: {
+            some: baseItemCondition,
+            none: {
+              ...baseItemCondition,
+              dueAmount: { gt: 0 },
+            },
+          },
+        });
+      } else if (pStatus === 'UNPAID') {
+        // Must have fee items in this AY/module, and NO items with any payment or concession
+        andConditions.push({
+          feeItems: {
+            some: baseItemCondition,
+            none: {
+              ...baseItemCondition,
+              OR: [
+                { paidAmount: { gt: 0 } },
+                { concessionAmount: { gt: 0 } },
+              ],
+            },
+          },
+        });
+      } else if (pStatus === 'PARTIAL') {
+        // Has paid something (paid > 0 or concession > 0) AND still has dues (due > 0)
+        andConditions.push({
+          feeItems: {
+            some: {
+              ...baseItemCondition,
+              OR: [
+                { paidAmount: { gt: 0 } },
+                { concessionAmount: { gt: 0 } },
+              ],
+            },
+          },
+        });
+        andConditions.push({
+          feeItems: {
+            some: {
+              ...baseItemCondition,
+              dueAmount: { gt: 0 },
+            },
+          },
+        });
+      } else if (pStatus === 'OVERPAID') {
+        andConditions.push({
+          feeItems: {
+            some: {
+              ...baseItemCondition,
+              excessPaid: { gt: 0 },
+            },
+            none: {
+              ...baseItemCondition,
+              dueAmount: { gt: 0 },
+            },
+          },
+        });
+      }
+    }
+
     if (query.dueStatus === 'DUES_ONLY') {
-      studentWhere.feeItems = {
-        some: {
-          academicYearId: targetYear.id,
-          dueAmount: { gt: 0 },
+      andConditions.push({
+        feeItems: {
+          some: {
+            ...baseItemCondition,
+            dueAmount: { gt: 0 },
+          },
         },
-      };
+      });
     } else if (query.dueStatus === 'PAID_ONLY') {
-      studentWhere.feeItems = {
-        some: {
-          academicYearId: targetYear.id,
+      andConditions.push({
+        feeItems: {
+          some: baseItemCondition,
+          none: {
+            ...baseItemCondition,
+            dueAmount: { gt: 0 },
+          },
         },
-        none: {
-          academicYearId: targetYear.id,
-          dueAmount: { gt: 0 },
-        },
-      };
+      });
+    }
+
+    if (andConditions.length > 0) {
+      studentWhere.AND = andConditions;
     }
 
     const [totalStudents, students] = await Promise.all([
@@ -158,8 +243,7 @@ export class FeeCollectionService {
           feeItems: {
             where: {
               academicYearId: targetYear.id,
-              ...(query.module && query.module !== 'ALL' ? { module: query.module.toUpperCase() } : {}),
-              ...(query.paymentStatus && query.paymentStatus !== 'ALL' ? { status: query.paymentStatus.toUpperCase() } : {}),
+              ...(moduleFilter ? { module: moduleFilter } : {}),
             },
             orderBy: [{ createdAt: 'asc' }],
           },
@@ -356,7 +440,7 @@ export class FeeCollectionService {
     feeItemId?: string; // Optional: specific fee item or auto-allocate across dues
     allocations?: Array<{ feeItemId: string; amount: number }>;
     amount: number;
-    paymentMethod: 'UPI' | 'CHEQUE' | 'SBI_COLLECT';
+    paymentMethod: 'UPI' | 'CHEQUE' | 'SBI_COLLECT' | 'CASH';
     bankAccountId: string;
     // Method specific dynamic fields
     upiApp?: string;
@@ -366,6 +450,8 @@ export class FeeCollectionService {
     receivedBy?: string;
     sbiCollectReference?: string;
     verifiedBy?: string;
+    // CASH-specific
+    cashReceivedBy?: string;
     actorId: string;
     actorRole: string;
   }) {
@@ -447,6 +533,11 @@ export class FeeCollectionService {
       transactionReference = params.sbiCollectReference.trim().toUpperCase();
       methodDetails.sbiCollectReference = transactionReference;
       methodDetails.verifiedBy = params.verifiedBy.trim();
+    } else if (params.paymentMethod === 'CASH') {
+      // Cash: auto-generate a unique reference with timestamp — no external reference needed
+      const now = new Date();
+      transactionReference = `CASH-${now.getFullYear()}${String(now.getMonth()+1).padStart(2,'0')}${String(now.getDate()).padStart(2,'0')}-${Date.now().toString().slice(-6)}`;
+      methodDetails.cashReceivedBy = (params.cashReceivedBy || params.actorRole || 'ADMIN').trim();
     } else {
       throw new Error(`Unsupported payment method '${params.paymentMethod}'.`);
     }
@@ -659,6 +750,7 @@ export class FeeCollectionService {
         {
           actorId: params.actorId,
           actorRole: params.actorRole,
+          studentId: student.id,
           action: 'PAYMENT_RECORDED',
           actionType: 'FEE_PAYMENT',
           entity: 'FeePayment',
@@ -688,6 +780,57 @@ export class FeeCollectionService {
           entityId: payment.id,
         },
       });
+
+      // Clear or resolve monthly fee due reminders if all dues or upcoming dues are cleared
+      const remainingStudentDues = await tx.feeItem.findMany({
+        where: {
+          studentId: student.id,
+          academicYearId: academicYear.id,
+          dueAmount: { gt: 0 },
+        },
+      });
+
+      if (remainingStudentDues.length === 0) {
+        // If all dues are cleared, mark all outstanding reminders as read/completed
+        await tx.notification.updateMany({
+          where: {
+            studentId: student.id,
+            isRead: false,
+            OR: [
+              { title: 'Upcoming Hostel Fee Reminder' },
+              { title: 'Monthly Fee Reminder' },
+              { title: 'Pending Fee Due Reminder' },
+            ],
+          },
+          data: {
+            isRead: true,
+            readAt: new Date(),
+          },
+        });
+      } else {
+        // If specific monthly fee items were paid off in this transaction, clear their reminders
+        for (const target of targetItems) {
+          const item = await tx.feeItem.findUnique({ where: { id: target.id } });
+          if (item && Number(item.dueAmount) <= 0) {
+            // Find month string from feeType
+            const match = item.feeType.match(/-\s*([A-Za-z]+\s+\d{4})/);
+            if (match && match[1]) {
+              await tx.notification.updateMany({
+                where: {
+                  studentId: student.id,
+                  isRead: false,
+                  title: 'Upcoming Hostel Fee Reminder',
+                  message: { contains: match[1] },
+                },
+                data: {
+                  isRead: true,
+                  readAt: new Date(),
+                },
+              });
+            }
+          }
+        }
+      }
 
       return {
         payment,
@@ -881,6 +1024,7 @@ export class FeeCollectionService {
         {
           actorId: params.actorId,
           actorRole: params.actorRole,
+          studentId: feeItem.studentId,
           action: 'PROCESS_REFUND',
           actionType: 'FEE_REFUND',
           entity: 'FeeRefund',
@@ -1023,6 +1167,7 @@ export class FeeCollectionService {
         {
           actorId: params.actorId,
           actorRole: params.actorRole,
+          studentId: student.id,
           action: 'ADD_EXTRA_FEE',
           actionType: 'FEE_ITEM',
           entity: 'FeeItem',
@@ -1030,6 +1175,127 @@ export class FeeCollectionService {
           newState: feeItem,
           metadata: extraDetails,
           description: `Added extra fee '${feeItem.feeType}' (₹${finalAmount.toFixed(2)}) for ${student.name}.`,
+        },
+        tx,
+        false
+      );
+
+      return feeItem;
+    }).then((item) => {
+      complaintEventsService.emitFeeEvent({
+        type: 'FEE_ITEM_CREATED',
+        entityId: item.id,
+        studentId: item.studentId,
+        academicYearId: item.academicYearId,
+        timestamp: new Date().toISOString(),
+      });
+      return item;
+    });
+  }
+
+  // =========================================================================
+  // ADD FINE TRANSACTIONALLY
+  // =========================================================================
+
+  public async addFine(params: {
+    studentId: string;
+    academicYearId: string;
+    amount: number;
+    reason: string;
+    module?: string;
+    actorId: string;
+    actorRole: string;
+  }) {
+    const amount = Number(params.amount);
+    if (isNaN(amount) || amount <= 0) {
+      throw new Error('Fine amount must be strictly greater than zero.');
+    }
+    if (!params.reason || !params.reason.trim()) {
+      throw new Error('Reason is required for fine imposition.');
+    }
+
+    const cleanStudentId = (params.studentId || '').trim();
+    const student = await prisma.student.findFirst({
+      where: {
+        OR: [
+          { id: cleanStudentId },
+          { jntuNo: { equals: cleanStudentId, mode: 'insensitive' } },
+        ],
+      },
+    });
+    if (!student) throw new Error('Student record not found.');
+
+    let year = null;
+    if (params.academicYearId) {
+      year = await prisma.academicYear.findUnique({ where: { id: params.academicYearId } });
+    }
+    if (!year) {
+      year = await prisma.academicYear.findFirst({ where: { isCurrent: true } });
+    }
+    if (!year) {
+      year = await prisma.academicYear.findFirst({ orderBy: { startDate: 'desc' } });
+    }
+    if (!year) throw new Error('Academic year not found.');
+
+    const fineReason = params.reason.trim();
+    const feeType = `Fine: ${fineReason}`;
+
+    return prisma.$transaction(async (tx) => {
+      // Concurrency lock on student row
+      await tx.$executeRaw`SELECT id FROM "Student" WHERE id = ${student.id} FOR UPDATE`;
+
+      const feeItem = await tx.feeItem.create({
+        data: {
+          studentId: student.id,
+          academicYearId: year.id,
+          feeType,
+          module: params.module || 'HOSTEL',
+          totalFee: new Prisma.Decimal(amount.toFixed(2)),
+          paidAmount: new Prisma.Decimal('0.00'),
+          concessionAmount: new Prisma.Decimal('0.00'),
+          dueAmount: new Prisma.Decimal(amount.toFixed(2)),
+          excessPaid: new Prisma.Decimal('0.00'),
+          refundedAmount: new Prisma.Decimal('0.00'),
+          status: 'UNPAID',
+          isExtraFee: true,
+          extraFeeDetails: JSON.stringify({
+            isFine: true,
+            fineAmount: amount,
+            reason: fineReason,
+            imposedBy: params.actorRole,
+            imposedById: params.actorId,
+            imposedAt: new Date().toISOString(),
+          }),
+          createdBy: params.actorRole,
+        },
+      });
+
+      // Send immediate in-app student notification
+      await tx.notification.create({
+        data: {
+          studentId: student.id,
+          title: 'Fine Imposed',
+          message: `A fine of ₹${amount.toLocaleString('en-IN')} has been added to your fee account for '${fineReason}'. Please clear this at the office.`,
+          type: 'WARNING',
+          category: 'FEE',
+          priority: 'HIGH',
+          source: 'ADMIN_PORTAL',
+        },
+      });
+
+      // Audit Log
+      await auditService.recordLog(
+        {
+          actorId: params.actorId,
+          actorRole: params.actorRole,
+          studentId: student.id,
+          action: 'ADD_FINE',
+          actionType: 'FEE_ITEM',
+          entity: 'FeeItem',
+          entityId: feeItem.id,
+          newState: feeItem,
+          metadata: { amount, reason: fineReason, studentId: student.id, studentName: student.name },
+          description: `Fine of ₹${amount.toFixed(2)} imposed on ${student.name} (${student.jntuNo}). Reason: ${fineReason}`,
         },
         tx,
         false

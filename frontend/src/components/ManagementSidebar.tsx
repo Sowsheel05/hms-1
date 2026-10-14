@@ -21,6 +21,8 @@ import {
 import { useManagementAuth } from '../context/ManagementAuthContext';
 import { APP_BRANDING } from '../config/branding';
 
+import { getRolePortalBadge, getRoleDashboardTitle } from '../utils/roleUtils';
+
 export interface ManagementNavItem {
   id: string;
   label: string;
@@ -33,7 +35,7 @@ export const MANAGEMENT_NAV_ITEMS: ManagementNavItem[] = [
   { id: 'dashboard', label: 'Dashboard', path: '/management/dashboard', icon: LayoutDashboard, isAvailable: true },
   { id: 'hostel-applications', label: 'Hostel Applications', path: '/management/hostel-applications', icon: ClipboardList, isAvailable: true },
   { id: 'blocks', label: 'Block Management', path: '/management/blocks', icon: LayoutGrid, isAvailable: true },
-  { id: 'rooms', label: 'Room Allocation', path: '/management/rooms', icon: BedDouble, isAvailable: true },
+  { id: 'rooms', label: 'Room Allocation & Inventory', path: '/management/rooms', icon: BedDouble, isAvailable: true },
   { id: 'mess', label: 'Mess Management', path: '/management/mess', icon: UtensilsCrossed, isAvailable: true },
   { id: 'outings', label: 'Outing Approvals', path: '/management/outings', icon: Footprints, isAvailable: true },
   { id: 'leaves', label: 'Leaves & Suspension', path: '/management/leaves', icon: FileText, isAvailable: true },
@@ -64,13 +66,18 @@ export const ManagementSidebar: React.FC<ManagementSidebarProps> = ({
   onDisabledNotice,
 }) => {
   const { user } = useManagementAuth();
+  const isAdmissionOfficer = user?.role === 'ADMISSION_OFFICER';
   const isOfficeStaff = user?.role === 'OFFICE_STAFF' || user?.role === 'FINANCE_OFFICER';
   const isAdmin = user?.role === 'ADMIN' || user?.role === 'SUPPORT_ADMIN' || user?.role === 'HOSTEL_ADMIN' || user?.role === 'COLLEGE_DIRECTOR';
-  const isWarden = !isAdmin && (user?.role === 'WARDEN' || user?.role === 'CHIEF_WARDEN' || user?.role === 'CHIEF_WARDEN_BOYS' || user?.role === 'CHIEF_WARDEN_GIRLS' || user?.role === 'WARDEN_BOYS' || user?.role === 'WARDEN_GIRLS');
+  const isWarden = !isAdmin && !isOfficeStaff && !isAdmissionOfficer && (user?.role === 'WARDEN' || user?.role === 'CHIEF_WARDEN' || user?.role === 'CHIEF_WARDEN_BOYS' || user?.role === 'CHIEF_WARDEN_GIRLS' || user?.role === 'WARDEN_BOYS' || user?.role === 'WARDEN_GIRLS');
 
   const visibleNavItems = MANAGEMENT_NAV_ITEMS.filter((item) => {
+    if (isAdmissionOfficer) {
+      return ['dashboard', 'hostel-applications', 'rooms', 'fee-collection', 'fee-management', 'billing', 'notifications'].includes(item.id);
+    }
     if (isOfficeStaff) {
-      return ['dashboard', 'fee-management', 'fee-collection', 'billing'].includes(item.id);
+      // Office Staff strictly handles Fee & Finance management (3 modules: Fee Collection, Fee Management, Guest Billing)
+      return ['dashboard', 'fee-collection', 'fee-management', 'billing'].includes(item.id);
     }
     if (isWarden) {
       // Remove admin-only system config modules for wardens
@@ -80,13 +87,7 @@ export const ManagementSidebar: React.FC<ManagementSidebarProps> = ({
   });
 
   const getPortalBadgeText = () => {
-    if (isOfficeStaff) return 'OFFICE FEE CONSOLE';
-    if (user?.role === 'CHIEF_WARDEN_BOYS' || user?.role === 'WARDEN_BOYS') return 'BOYS WARDEN PORTAL';
-    if (user?.role === 'CHIEF_WARDEN_GIRLS' || user?.role === 'WARDEN_GIRLS') return 'GIRLS WARDEN PORTAL';
-    if (isWarden) return 'WARDEN PORTAL';
-    if (user?.role === 'SUPPORT_ADMIN') return 'TECH SUPPORT PORTAL';
-    if (user?.role === 'HOSTEL_ADMIN' || user?.role === 'COLLEGE_DIRECTOR') return 'DIRECTOR PORTAL';
-    return 'ADMIN PORTAL';
+    return getRolePortalBadge(user?.role);
   };
 
   useEffect(() => {
@@ -148,37 +149,70 @@ export const ManagementSidebar: React.FC<ManagementSidebarProps> = ({
           </button>
         </div>
 
-        {/* 13 Admin Navigation Items */}
-        <nav className="sidebar-nav management-sidebar-nav" aria-label="Admin Modules">
-          {visibleNavItems.map((item) => {
-            const Icon = item.icon;
-            const isActive = item.isAvailable && (
-              currentPath === item.path ||
-              (item.path === '/management/dashboard' && currentPath === '/management') ||
-              (item.id === 'outing-logs' && (currentPath === '/management/outing-logs' || currentPath === '/management/outing-log-history'))
-            );
+        {/* Categorized Management Navigation Sections */}
+        <nav className="sidebar-nav management-sidebar-nav" aria-label="Management Navigation Modules">
+          {[
+            { sectionTitle: '', itemIds: ['dashboard'] },
+            { sectionTitle: 'ADMISSIONS & ROOMS', itemIds: ['hostel-applications', 'blocks', 'rooms'] },
+            { sectionTitle: 'STUDENT MOVEMENT', itemIds: ['outings', 'leaves', 'outing-logs'] },
+            { sectionTitle: 'FINANCE & BILLING', itemIds: ['fee-collection', 'fee-management', 'billing'] },
+            { sectionTitle: 'ADMIN & SERVICES', itemIds: ['mess', 'users', 'logs', 'notifications'] },
+          ].map((sec, secIdx) => {
+            const secItems = visibleNavItems.filter((i) => sec.itemIds.includes(i.id));
+            if (secItems.length === 0) return null;
 
             return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => handleItemClick(item)}
-                className={`sidebar-nav-item management-nav-item ${isActive ? 'active' : ''} ${!item.isAvailable ? 'disabled-nav-item' : ''}`}
-                aria-current={isActive ? 'page' : undefined}
-                aria-disabled={!item.isAvailable}
-                title={!item.isAvailable ? `${item.label} (Scheduled for future module)` : item.label}
-              >
-                <span className="nav-item-icon" aria-hidden="true">
-                  <Icon size={18} />
-                </span>
-                <span className="nav-item-label">{item.label}</span>
-                {!item.isAvailable && (
-                  <span className="nav-item-badge disabled-pill">
-                    <Lock size={10} style={{ marginRight: 2 }} />
-                    Soon
-                  </span>
+              <div key={secIdx} className="sidebar-nav-section" style={{ marginBottom: '0.45rem' }}>
+                {sec.sectionTitle && (
+                  <div
+                    style={{
+                      fontSize: '0.66rem',
+                      fontWeight: 800,
+                      letterSpacing: '0.06em',
+                      color: '#94A3B8',
+                      padding: '0.45rem 0.85rem 0.2rem',
+                      textTransform: 'uppercase',
+                    }}
+                  >
+                    {sec.sectionTitle}
+                  </div>
                 )}
-              </button>
+                {secItems.map((item) => {
+                  const Icon = item.icon;
+                  const isActive = item.isAvailable && (
+                    currentPath === item.path ||
+                    (item.path === '/management/dashboard' && currentPath === '/management') ||
+                    (item.id === 'outing-logs' && (currentPath === '/management/outing-logs' || currentPath === '/management/outing-log-history'))
+                  );
+
+                  return (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => handleItemClick(item)}
+                      className={`sidebar-nav-item management-nav-item ${isActive ? 'active' : ''} ${!item.isAvailable ? 'disabled-nav-item' : ''}`}
+                      aria-current={isActive ? 'page' : undefined}
+                      aria-disabled={!item.isAvailable}
+                      title={!item.isAvailable ? `${item.label} (Scheduled for future module)` : item.label}
+                    >
+                      <span className="nav-item-icon" aria-hidden="true">
+                        <Icon size={18} />
+                      </span>
+                      <span className="nav-item-label">
+                        {item.id === 'dashboard'
+                          ? getRoleDashboardTitle(user?.role)
+                          : item.label}
+                      </span>
+                      {!item.isAvailable && (
+                        <span className="nav-item-badge disabled-pill">
+                          <Lock size={10} style={{ marginRight: 2 }} />
+                          Soon
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
             );
           })}
         </nav>

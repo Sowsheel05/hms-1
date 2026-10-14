@@ -1360,7 +1360,7 @@ td.cell-actions {
   max-width: 500px;
   margin: 0 auto;
   box-shadow: var(--fee-shadow-md);
-  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  font-family: var(--font-family, 'Plus Jakarta Sans', 'Inter', sans-serif);
   color: #0f172a;
 }
 
@@ -1416,8 +1416,12 @@ td.cell-actions {
     visibility: hidden;
   }
   .fee-receipt-paper,
-  .fee-receipt-paper * {
-    visibility: visible;
+  .fee-receipt-paper *,
+  #printable-invoice,
+  #printable-invoice *,
+  .printable-guest-invoice,
+  .printable-guest-invoice * {
+    visibility: visible !important;
   }
   .fee-receipt-paper {
     position: absolute;
@@ -1426,6 +1430,23 @@ td.cell-actions {
     width: 100%;
     border: none;
     box-shadow: none;
+  }
+  #printable-invoice,
+  .printable-guest-invoice {
+    position: fixed !important;
+    left: 0 !important;
+    top: 0 !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 24px !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+    border: none !important;
+    box-shadow: none !important;
+    z-index: 999999 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
   .fee-modal-footer,
   .fee-modal-header,

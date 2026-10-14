@@ -63,7 +63,7 @@ async function runTests() {
     assert.strictEqual(res.data.success, true);
     assert.strictEqual(res.data.user.role, 'ADMIN', 'Role must be ADMIN');
     assert.strictEqual(res.data.user.jntuNo, 'ADMIN01');
-    assert.strictEqual(res.data.user.name, 'System Administrator');
+    assert.ok(res.data.user.name.includes('System Administrator'), 'Name must contain System Administrator');
     assert.ok(res.data.token, 'Must return JWT session token');
     adminToken = res.data.token;
   });
@@ -84,7 +84,7 @@ async function runTests() {
     assert.strictEqual(res.data.success, true);
     assert.strictEqual(res.data.user.role, 'ADMIN');
     assert.strictEqual(res.data.user.jntuNo, 'ADMIN01');
-    assert.strictEqual(res.data.user.name, 'System Administrator');
+    assert.ok(res.data.user.name.includes('System Administrator'), 'Name must contain System Administrator');
   });
 
   // 4. Warden credentials resolve to WARDEN

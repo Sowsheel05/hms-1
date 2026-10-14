@@ -21,6 +21,7 @@ import {
   Building,
   Radio,
   FileText,
+  Phone,
 } from 'lucide-react';
 import {
   managementApiService,
@@ -176,6 +177,26 @@ export const ManagementOutingLogHistoryPage: React.FC<ManagementOutingLogHistory
     setDetailData(null);
     setDetailError(null);
   };
+
+  // Auto-apply filters when inputs change
+  useEffect(() => {
+    const isValidYearOrEmpty = (dStr: string) => {
+      if (!dStr || dStr.trim() === '') return true;
+      const yr = parseInt(dStr.slice(0, 4), 10);
+      return !isNaN(yr) && yr >= 1900 && yr <= 2100;
+    };
+
+    if (isValidYearOrEmpty(dateFrom) && isValidYearOrEmpty(dateTo)) {
+      setAppliedFilters({
+        search: searchQuery.trim(),
+        movementType,
+        status: statusFilter,
+        source: sourceFilter,
+        from: dateFrom,
+        to: dateTo,
+      });
+    }
+  }, [searchQuery, movementType, statusFilter, sourceFilter, dateFrom, dateTo]);
 
   // Filter Actions
   const handleApplyFilters = () => {
@@ -421,7 +442,7 @@ export const ManagementOutingLogHistoryPage: React.FC<ManagementOutingLogHistory
               onChange={(e) => setSourceFilter(e.target.value)}
             >
               <option value="ALL">All Sources</option>
-              <option value="BIOMETRIC_DEVICE">Biometric Device</option>
+              <option value="BIOMETRIC_DEVICE">Gate Scanner</option>
               <option value="MANUAL_GATE">Security Gate</option>
               <option value="MANAGEMENT_PORTAL">Admin Portal</option>
               <option value="STUDENT_PORTAL">Student Portal</option>
@@ -552,6 +573,11 @@ export const ManagementOutingLogHistoryPage: React.FC<ManagementOutingLogHistory
                           <span className="olh-student-sub">
                             {item.student.jntuNo} • {item.student.blockName || 'Main Block'} - Room {item.student.roomNumber || 'N/A'}
                           </span>
+                          {(item.student.phone || item.studentPhone) && (
+                            <span style={{ fontSize: '0.72rem', color: '#0284c7', display: 'inline-flex', alignItems: 'center', gap: '3px', marginTop: '1px', fontWeight: 500 }}>
+                              <Phone size={11} /> {item.student.phone || item.studentPhone}
+                            </span>
+                          )}
                         </div>
                       </td>
                       <td>
@@ -596,6 +622,11 @@ export const ManagementOutingLogHistoryPage: React.FC<ManagementOutingLogHistory
                       <div className="olh-mobile-student">{item.student.name}</div>
                       <div className="olh-mobile-sub">
                         {item.student.jntuNo} • Room {item.student.roomNumber || 'N/A'}
+                        {(item.student.phone || item.studentPhone) && (
+                          <span style={{ display: 'block', color: '#0284c7', fontSize: '0.72rem', marginTop: '2px' }}>
+                            📞 {item.student.phone || item.studentPhone}
+                          </span>
+                        )}
                       </div>
                     </div>
                     <span className="olh-req-num">{item.requestNumber}</span>
@@ -740,6 +771,12 @@ export const ManagementOutingLogHistoryPage: React.FC<ManagementOutingLogHistory
                         <span className="olh-info-item-value">{detailData.student?.jntuNo || 'N/A'}</span>
                       </div>
                       <div className="olh-info-item">
+                        <span className="olh-info-item-label">Student Phone</span>
+                        <span className="olh-info-item-value" style={{ color: '#0284c7', fontWeight: 600 }}>
+                          {detailData.student?.phone || detailData.outing.studentPhone || 'N/A'}
+                        </span>
+                      </div>
+                      <div className="olh-info-item">
                         <span className="olh-info-item-label">Email</span>
                         <span className="olh-info-item-value">{detailData.student?.email || 'N/A'}</span>
                       </div>
@@ -860,7 +897,7 @@ export const ManagementOutingLogHistoryPage: React.FC<ManagementOutingLogHistory
                     <div>
                       <div className="olh-modal-section-title">
                         <Radio size={15} />
-                        <span>Correlated Biometric Turnstile Telemetry</span>
+                        <span>Correlated Gate Telemetry</span>
                       </div>
                       <div style={{ display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                         {detailData.biometricEvents.map((ev) => (

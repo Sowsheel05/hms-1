@@ -324,7 +324,7 @@ async function runTests() {
         Authorization: `Bearer ${wardenToken}`,
       },
       body: JSON.stringify({
-        checkOutTime: new Date().toISOString(),
+        checkOutTime: new Date(Date.now() + 5000).toISOString(),
       }),
     });
     assert.strictEqual(checkoutRes.status, 200, 'Valid checkout should return 200');

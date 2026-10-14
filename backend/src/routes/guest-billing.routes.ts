@@ -1156,9 +1156,14 @@ router.post('/bills/:id/payment', async (req: AuthenticatedManagementRequest, re
       ? paymentMethod.trim().toUpperCase()
       : 'CASH';
 
-    const ref = typeof paymentReference === 'string' && paymentReference.trim()
-      ? paymentReference.trim()
-      : null;
+    const ref = typeof paymentReference === 'string' ? paymentReference.trim() : '';
+    if (!ref || ref.length < 2) {
+      res.status(400).json({
+        success: false,
+        message: 'Payment ID / Transaction Reference is required.',
+      });
+      return;
+    }
 
     // Execute safe financial transaction
     const [updatedBill, paymentRecord] = await prisma.$transaction(async (tx) => {

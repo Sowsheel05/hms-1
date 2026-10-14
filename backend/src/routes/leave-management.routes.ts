@@ -7,6 +7,10 @@ import {
 import { complaintEventsService } from '../services/events.service';
 import { notificationService } from '../services/notification.service';
 import { decodeAcademicInfo } from './mess-management.routes';
+import {
+  resolveEffectiveScope,
+  buildStudentScopeCondition,
+} from '../utils/hostel-scope.utils';
 
 export const leaveManagementRouter = Router();
 leaveManagementRouter.use(authenticateManagement);
@@ -78,6 +82,11 @@ async function getActiveSuspension(studentId: string, tx?: any) {
 leaveManagementRouter.get('/stats', async (req: AuthenticatedManagementRequest, res: Response): Promise<void> => {
   try {
     const now = new Date();
+    const { gender } = req.query;
+
+    const effectiveScope = resolveEffectiveScope(req.managementUser?.hostelScope, gender as string);
+    const scopeStudentCond = buildStudentScopeCondition(effectiveScope);
+    const scopeWhere = scopeStudentCond ? { student: scopeStudentCond } : {};
 
     const [
       total,
@@ -89,16 +98,18 @@ leaveManagementRouter.get('/stats', async (req: AuthenticatedManagementRequest, 
       cancelled,
       suspendedStudents,
     ] = await Promise.all([
-      prisma.leaveRequest.count(),
-      prisma.leaveRequest.count({ where: { status: 'PENDING' } }),
+      prisma.leaveRequest.count({ where: scopeWhere }),
+      prisma.leaveRequest.count({ where: { ...scopeWhere, status: 'PENDING' } }),
       prisma.leaveRequest.count({
         where: {
+          ...scopeWhere,
           status: 'APPROVED',
           startDate: { gt: now },
         },
       }),
       prisma.leaveRequest.count({
         where: {
+          ...scopeWhere,
           status: 'APPROVED',
           startDate: { lte: now },
           endDate: { gte: now },
@@ -106,15 +117,17 @@ leaveManagementRouter.get('/stats', async (req: AuthenticatedManagementRequest, 
       }),
       prisma.leaveRequest.count({
         where: {
+          ...scopeWhere,
           status: 'APPROVED',
           endDate: { lt: now },
         },
       }),
-      prisma.leaveRequest.count({ where: { status: 'REJECTED' } }),
-      prisma.leaveRequest.count({ where: { status: 'CANCELLED' } }),
+      prisma.leaveRequest.count({ where: { ...scopeWhere, status: 'REJECTED' } }),
+      prisma.leaveRequest.count({ where: { ...scopeWhere, status: 'CANCELLED' } }),
       prisma.suspension.groupBy({
         by: ['studentId'],
         where: {
+          ...scopeWhere,
           status: 'ACTIVE',
           endDate: { gte: now },
         },
@@ -231,10 +244,19 @@ leaveManagementRouter.get('/', async (req: AuthenticatedManagementRequest, res: 
       }
     }
 
+    // Student filters (Block, Gender, Academic Year)
+    const studentConditions: any[] = [];
+
+    // Authoritative Hostel Scoping (Boys vs Girls segregation)
+    const effectiveScope = resolveEffectiveScope(req.managementUser?.hostelScope, gender as string);
+    const scopeStudentCond = buildStudentScopeCondition(effectiveScope);
+    if (scopeStudentCond) {
+      studentConditions.push(scopeStudentCond);
+    }
+
     // Block ID filter
     if (blockId && blockId !== 'ALL') {
-      where.student = {
-        ...(where.student || {}),
+      studentConditions.push({
         roomAllocations: {
           some: {
             status: 'ACTIVE',
@@ -243,15 +265,14 @@ leaveManagementRouter.get('/', async (req: AuthenticatedManagementRequest, res: 
             },
           },
         },
-      };
+      });
     }
 
     // Gender / Hostel filter
     if (gender && gender !== 'ALL') {
       const g = gender.toUpperCase();
       const pattern = (g === 'GIRLS' || g === 'FEMALE') ? 'girl' : 'boy';
-      where.student = {
-        ...(where.student || {}),
+      studentConditions.push({
         OR: [
           { blockName: { contains: pattern, mode: 'insensitive' } },
           {
@@ -267,7 +288,7 @@ leaveManagementRouter.get('/', async (req: AuthenticatedManagementRequest, res: 
             },
           },
         ],
-      };
+      });
     }
 
     // Academic Year filter
@@ -275,15 +296,20 @@ leaveManagementRouter.get('/', async (req: AuthenticatedManagementRequest, res: 
       let prefix = '';
       if (year.includes('1')) prefix = '25';
       else if (year.includes('2')) prefix = '24';
-      else if (year.includes('3')) prefix = '22';
-      else if (year.includes('4')) prefix = '21';
+      else if (year.includes('3')) prefix = '23';
+      else if (year.includes('4')) prefix = '22';
 
       if (prefix) {
-        where.student = {
-          ...(where.student || {}),
+        studentConditions.push({
           jntuNo: { startsWith: prefix, mode: 'insensitive' },
-        };
+        });
       }
+    }
+
+    if (studentConditions.length > 0) {
+      where.student = {
+        AND: studentConditions,
+      };
     }
 
     const [totalCount, leaves] = await Promise.all([
@@ -355,12 +381,15 @@ leaveManagementRouter.get('/', async (req: AuthenticatedManagementRequest, res: 
         createdAt: leave.createdAt.toISOString(),
         updatedAt: leave.updatedAt.toISOString(),
         avatar: initials,
+        studentPhone: leave.studentPhone || leave.student?.phone || null,
+        phone: leave.student?.phone || leave.studentPhone || null,
         student: leave.student
           ? {
               id: leave.student.id,
               name: leave.student.name,
               jntuNo: leave.student.jntuNo,
               email: leave.student.email,
+              phone: leave.student.phone || leave.studentPhone || null,
               gender: derivedGender,
               avatar: initials,
               academic,
@@ -475,12 +504,15 @@ leaveManagementRouter.get('/:id', async (req: AuthenticatedManagementRequest, re
         createdAt: leave.createdAt.toISOString(),
         updatedAt: leave.updatedAt.toISOString(),
         avatar: initials,
+        studentPhone: leave.studentPhone || leave.student?.phone || null,
+        phone: leave.student?.phone || leave.studentPhone || null,
         student: leave.student
           ? {
               id: leave.student.id,
               name: leave.student.name,
               jntuNo: leave.student.jntuNo,
               email: leave.student.email,
+              phone: leave.student.phone || leave.studentPhone || null,
               gender: derivedGender,
               avatar: initials,
               academic,
@@ -879,9 +911,18 @@ suspensionManagementRouter.get('/', async (req: AuthenticatedManagementRequest, 
     }
 
     // Block ID filter
+    // Student filters (Block, Gender, Academic Year)
+    const suspensionStudentConditions: any[] = [];
+
+    // Authoritative Hostel Scoping (Boys vs Girls segregation)
+    const effectiveScopeSuspension = resolveEffectiveScope(req.managementUser?.hostelScope, gender as string);
+    const scopeStudentCondSuspension = buildStudentScopeCondition(effectiveScopeSuspension);
+    if (scopeStudentCondSuspension) {
+      suspensionStudentConditions.push(scopeStudentCondSuspension);
+    }
+
     if (blockId && blockId !== 'ALL') {
-      where.student = {
-        ...(where.student || {}),
+      suspensionStudentConditions.push({
         roomAllocations: {
           some: {
             status: 'ACTIVE',
@@ -890,15 +931,14 @@ suspensionManagementRouter.get('/', async (req: AuthenticatedManagementRequest, 
             },
           },
         },
-      };
+      });
     }
 
     // Gender / Hostel filter
     if (gender && gender !== 'ALL') {
       const g = gender.toUpperCase();
       const pattern = (g === 'GIRLS' || g === 'FEMALE') ? 'girl' : 'boy';
-      where.student = {
-        ...(where.student || {}),
+      suspensionStudentConditions.push({
         OR: [
           { blockName: { contains: pattern, mode: 'insensitive' } },
           {
@@ -914,7 +954,7 @@ suspensionManagementRouter.get('/', async (req: AuthenticatedManagementRequest, 
             },
           },
         ],
-      };
+      });
     }
 
     // Academic Year filter
@@ -926,11 +966,16 @@ suspensionManagementRouter.get('/', async (req: AuthenticatedManagementRequest, 
       else if (year.includes('4')) prefix = '21';
 
       if (prefix) {
-        where.student = {
-          ...(where.student || {}),
+        suspensionStudentConditions.push({
           jntuNo: { startsWith: prefix, mode: 'insensitive' },
-        };
+        });
       }
+    }
+
+    if (suspensionStudentConditions.length > 0) {
+      where.student = {
+        AND: suspensionStudentConditions,
+      };
     }
 
     const [totalCount, suspensions] = await Promise.all([

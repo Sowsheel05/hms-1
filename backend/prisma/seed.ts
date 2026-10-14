@@ -1,5 +1,6 @@
 import { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
+declare const process: any;
 
 const prisma = new PrismaClient();
 
@@ -331,7 +332,45 @@ async function main() {
     },
   });
 
-  // 5a. College Institutional Administrator Account
+  // 5a. Main System & College Administrator Accounts
+  await prisma.student.upsert({
+    where: { jntuNo: 'ADMIN_MAIN' },
+    update: {
+      passwordHash: studentPasswordHash,
+      isActive: true,
+      role: 'ADMIN',
+      name: 'System Chief Administrator',
+      email: 'admin.main@alliance.edu.in',
+    },
+    create: {
+      jntuNo: 'ADMIN_MAIN',
+      passwordHash: studentPasswordHash,
+      name: 'System Chief Administrator',
+      email: 'admin.main@alliance.edu.in',
+      role: 'ADMIN',
+      isActive: true,
+    },
+  });
+
+  await prisma.student.upsert({
+    where: { jntuNo: 'ADMIN01' },
+    update: {
+      passwordHash: studentPasswordHash,
+      isActive: true,
+      role: 'ADMIN',
+      name: 'System Administrator (ADMIN01)',
+      email: 'admin01@alliance.edu.in',
+    },
+    create: {
+      jntuNo: 'ADMIN01',
+      passwordHash: studentPasswordHash,
+      name: 'System Administrator (ADMIN01)',
+      email: 'admin01@alliance.edu.in',
+      role: 'ADMIN',
+      isActive: true,
+    },
+  });
+
   await prisma.student.upsert({
     where: { jntuNo: 'ADMIN_COLLEGE' },
     update: {

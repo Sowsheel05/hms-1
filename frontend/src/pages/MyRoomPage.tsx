@@ -21,7 +21,7 @@ export const MyRoomPage: React.FC = () => {
   const [data, setData] = useState<MyRoomData | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
-  const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
+  const [_isRefreshing, setIsRefreshing] = useState<boolean>(false);
 
   const fetchRoomData = useCallback(async (showRefreshSpinner = false) => {
     if (showRefreshSpinner) setIsRefreshing(true);

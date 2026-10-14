@@ -18,6 +18,7 @@ import {
   History,
   Sliders,
   Calendar,
+  Clock,
 } from 'lucide-react';
 import {
   managementApiService,
@@ -92,11 +93,16 @@ export const FeeCollectionPage: React.FC<FeeCollectionPageProps> = () => {
   const [showBulkImportModal, setShowBulkImportModal] = useState<boolean>(false);
   const [showBulkAdjustModal, setShowBulkAdjustModal] = useState<boolean>(false);
   const [showNotificationModal, setShowNotificationModal] = useState<boolean>(false);
+  const [showFineModal, setShowFineModal] = useState<boolean>(false);
+  const [fineStudent, setFineStudent] = useState<StudentFeeItemSummary | null>(null);
+  const [fineAmount, setFineAmount] = useState<string>('');
+  const [fineReason, setFineReason] = useState<string>('');
+  const [isSubmittingFine, setIsSubmittingFine] = useState<boolean>(false);
 
   // Payment Form State
   const [paymentType, setPaymentType] = useState<'FULL' | 'PARTIAL'>('FULL');
   const [paymentAmount, setPaymentAmount] = useState<string>('');
-  const [paymentMethod, setPaymentMethod] = useState<'UPI' | 'CHEQUE' | 'SBI_COLLECT'>('UPI');
+  const [paymentMethod, setPaymentMethod] = useState<'UPI' | 'CHEQUE' | 'SBI_COLLECT' | 'CASH'>('CASH');
   const [selectedBankAccountId, setSelectedBankAccountId] = useState<string>('');
   // Method Specific
   const [upiApp, setUpiApp] = useState<string>('PhonePe');
@@ -106,6 +112,7 @@ export const FeeCollectionPage: React.FC<FeeCollectionPageProps> = () => {
   const [chequeReceivedBy, setChequeReceivedBy] = useState<string>('');
   const [sbiCollectReference, setSbiCollectReference] = useState<string>('');
   const [sbiVerifiedBy, setSbiVerifiedBy] = useState<string>('');
+  const [cashReceivedBy, setCashReceivedBy] = useState<string>('');
 
   // Extra Fee Form State
   const [extraFeeForm, setExtraFeeForm] = useState({
@@ -272,12 +279,14 @@ export const FeeCollectionPage: React.FC<FeeCollectionPageProps> = () => {
     const payable = item ? item.dueAmount : student.dueAmount;
     setPaymentType('FULL');
     setPaymentAmount(payable.toString());
+    setPaymentMethod('CASH');
     setUpiReference('');
     setChequeNumber('');
     setChequeBankName('');
     setChequeReceivedBy(currentAdminName);
     setSbiCollectReference('');
     setSbiVerifiedBy(currentAdminName);
+    setCashReceivedBy(currentAdminName);
 
     const activeBank = bankAccounts.find((b) => b.status === 'ACTIVE') || bankAccounts[0];
     if (activeBank && (!selectedBankAccountId || !bankAccounts.some((b) => b.id === selectedBankAccountId))) {
@@ -301,11 +310,12 @@ export const FeeCollectionPage: React.FC<FeeCollectionPageProps> = () => {
 
       const res = await managementApiService.recordPayment({
         studentId: paymentTargetStudent.student.id,
-        academicYearId: selectedYearId,
+        academicYearId: paymentTargetStudent.academicYear?.id || selectedYearId,
         feeItemId: paymentTargetItem?.id,
         amount: amt,
         paymentMethod,
-        bankAccountId: selectedBankAccountId,
+        bankAccountId: paymentMethod === 'CASH' ? (selectedBankAccountId || undefined) : selectedBankAccountId,
+        cashReceivedBy: paymentMethod === 'CASH' ? cashReceivedBy : undefined,
         upiApp: paymentMethod === 'UPI' ? upiApp : undefined,
         upiReference: paymentMethod === 'UPI' ? upiReference : undefined,
         chequeNumber: paymentMethod === 'CHEQUE' ? chequeNumber : undefined,
@@ -506,6 +516,56 @@ export const FeeCollectionPage: React.FC<FeeCollectionPageProps> = () => {
       setShowNotificationModal(false);
     } catch (err: any) {
       showToast(err.message || 'Failed to send notifications', 'error');
+    }
+  };
+
+  // Send 25th Monthly Reminders
+  const handleSendMonthlyReminders = async () => {
+    try {
+      const res = await managementApiService.sendMonthlyReminders();
+      showToast(res.message || `Monthly reminders dispatched for ${res.billingPeriod}.`);
+    } catch (err: any) {
+      showToast(err.message || 'Failed to send monthly reminders', 'error');
+    }
+  };
+
+  // Open Fine Modal
+  const handleOpenFine = (student: StudentFeeItemSummary) => {
+    setFineStudent(student);
+    setFineAmount('');
+    setFineReason('');
+    setShowFineModal(true);
+  };
+
+  // Submit Fine
+  const handleSubmitFine = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!fineStudent) return;
+    const amt = parseFloat(fineAmount);
+    if (isNaN(amt) || amt <= 0) {
+      showToast('Fine amount must be greater than zero.', 'error');
+      return;
+    }
+    if (!fineReason.trim()) {
+      showToast('Reason is required.', 'error');
+      return;
+    }
+    try {
+      setIsSubmittingFine(true);
+      const res = await managementApiService.addFine({
+        studentId: fineStudent.student.id,
+        academicYearId: selectedYearId,
+        amount: amt,
+        reason: fineReason.trim(),
+        module: 'HOSTEL',
+      });
+      showToast(res.message || 'Fine added successfully.');
+      setShowFineModal(false);
+      loadStudentFees();
+    } catch (err: any) {
+      showToast(err.message || 'Failed to add fine.', 'error');
+    } finally {
+      setIsSubmittingFine(false);
     }
   };
 
@@ -740,6 +800,16 @@ export const FeeCollectionPage: React.FC<FeeCollectionPageProps> = () => {
             >
               <Bell size={14} />
               Send Notification
+            </button>
+
+            <button
+              type="button"
+              className="fee-btn-secondary"
+              onClick={handleSendMonthlyReminders}
+              title="Send 25th-of-month reminders for upcoming month's fee"
+            >
+              <Clock size={14} />
+              Send 25th Reminders
             </button>
 
             <button
@@ -1055,6 +1125,14 @@ export const FeeCollectionPage: React.FC<FeeCollectionPageProps> = () => {
                             <button
                               type="button"
                               className="fee-btn-action-outline"
+                              onClick={() => handleOpenFine(st)}
+                              title="Add Fine to Student"
+                            >
+                              + Fine
+                            </button>
+                            <button
+                              type="button"
+                              className="fee-btn-action-outline"
                               onClick={() => {
                                 setExtraFeeStudent(st);
                                 setExtraFeeForm({
@@ -1296,53 +1374,99 @@ export const FeeCollectionPage: React.FC<FeeCollectionPageProps> = () => {
                   );
                 })()}
 
-                {/* Payment Method Selector */}
+                {/* Payment Method Selector: CASH first */}
                 <div className="fee-form-group">
                   <label>Payment Method</label>
-                  <div style={{ display: 'flex', gap: '0.5rem' }}>
+                  <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                    <button
+                      type="button"
+                      className={`fee-tab-button ${paymentMethod === 'CASH' ? 'active' : ''}`}
+                      style={{ flex: 1, minWidth: '80px', justifyContent: 'center', border: '1px solid #cbd5e1', borderRadius: '6px' }}
+                      onClick={() => setPaymentMethod('CASH')}
+                    >
+                      💵 1. CASH
+                    </button>
                     <button
                       type="button"
                       className={`fee-tab-button ${paymentMethod === 'UPI' ? 'active' : ''}`}
-                      style={{ flex: 1, justifyContent: 'center', border: '1px solid #cbd5e1', borderRadius: '6px' }}
+                      style={{ flex: 1, minWidth: '80px', justifyContent: 'center', border: '1px solid #cbd5e1', borderRadius: '6px' }}
                       onClick={() => setPaymentMethod('UPI')}
                     >
-                      1. UPI
+                      2. UPI
                     </button>
                     <button
                       type="button"
                       className={`fee-tab-button ${paymentMethod === 'CHEQUE' ? 'active' : ''}`}
-                      style={{ flex: 1, justifyContent: 'center', border: '1px solid #cbd5e1', borderRadius: '6px' }}
+                      style={{ flex: 1, minWidth: '80px', justifyContent: 'center', border: '1px solid #cbd5e1', borderRadius: '6px' }}
                       onClick={() => setPaymentMethod('CHEQUE')}
                     >
-                      2. Cheque
+                      3. Cheque
                     </button>
                     <button
                       type="button"
                       className={`fee-tab-button ${paymentMethod === 'SBI_COLLECT' ? 'active' : ''}`}
-                      style={{ flex: 1, justifyContent: 'center', border: '1px solid #cbd5e1', borderRadius: '6px' }}
+                      style={{ flex: 1, minWidth: '80px', justifyContent: 'center', border: '1px solid #cbd5e1', borderRadius: '6px' }}
                       onClick={() => setPaymentMethod('SBI_COLLECT')}
                     >
-                      3. SBI Collect
+                      4. SBI Collect
                     </button>
                   </div>
                 </div>
 
-                {/* Bank Account Selection */}
-                <div className="fee-form-group">
-                  <label>Deposit To Bank Account</label>
-                  <select
-                    className="fee-form-select"
-                    value={selectedBankAccountId}
-                    onChange={(e) => setSelectedBankAccountId(e.target.value)}
-                    required
-                  >
-                    {bankAccounts.map((acc) => (
-                      <option key={acc.id} value={acc.id}>
-                        {acc.displayLabel} [{acc.accountIdentifier}]
-                      </option>
-                    ))}
-                  </select>
-                </div>
+                {/* Dynamic Fields: CASH (Simple flow: Balance, Cash Received, Live Remaining, Staff name) */}
+                {paymentMethod === 'CASH' && (() => {
+                  const maxDue = paymentTargetItem ? paymentTargetItem.dueAmount : (paymentTargetStudent?.dueAmount ?? 0);
+                  const rem = Math.max(0, maxDue - (parseFloat(paymentAmount) || 0));
+                  return (
+                    <div style={{ backgroundColor: '#f0fdf4', padding: '1rem', borderRadius: '8px', border: '1px solid #86efac', marginBottom: '1rem' }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.5rem', fontSize: '0.875rem' }}>
+                        <span style={{ color: '#166534', fontWeight: 600 }}>Total Fee Balance:</span>
+                        <span style={{ fontWeight: 700, color: '#1e293b' }}>₹{maxDue.toLocaleString('en-IN')}</span>
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.5rem', fontSize: '0.875rem' }}>
+                        <span style={{ color: '#166534', fontWeight: 600 }}>Cash Amount Entering:</span>
+                        <span style={{ fontWeight: 700, color: '#15803d' }}>₹{(parseFloat(paymentAmount) || 0).toLocaleString('en-IN')}</span>
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', paddingTop: '0.5rem', borderTop: '1px dashed #86efac', fontSize: '0.95rem' }}>
+                        <span style={{ color: '#166534', fontWeight: 700 }}>Remaining Balance:</span>
+                        <span style={{ fontWeight: 800, color: rem === 0 ? '#15803d' : '#b45309' }}>
+                          ₹{rem.toLocaleString('en-IN')}
+                        </span>
+                      </div>
+
+                      <div className="fee-form-group" style={{ marginTop: '0.75rem', marginBottom: 0 }}>
+                        <label style={{ fontSize: '0.8125rem', color: '#166534', fontWeight: 600 }}>Cash Received By (Administrator / Officer)</label>
+                        <input
+                          type="text"
+                          className="fee-form-input"
+                          value={cashReceivedBy}
+                          onChange={(e) => setCashReceivedBy(e.target.value)}
+                          placeholder="Administrator Name"
+                          required
+                        />
+                      </div>
+                    </div>
+                  );
+                })()}
+
+                {/* Bank Account Selection (Hidden for CASH to keep cash collection simple) */}
+                {paymentMethod !== 'CASH' && (
+                  <div className="fee-form-group">
+                    <label>Deposit To Bank Account</label>
+                    <select
+                      className="fee-form-select"
+                      value={selectedBankAccountId}
+                      onChange={(e) => setSelectedBankAccountId(e.target.value)}
+                      required
+                    >
+                      {bankAccounts.map((acc) => (
+                        <option key={acc.id} value={acc.id}>
+                          {acc.displayLabel} [{acc.accountIdentifier}]
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
 
                 {/* Dynamic Fields: UPI */}
                 {paymentMethod === 'UPI' && (
@@ -1454,7 +1578,85 @@ export const FeeCollectionPage: React.FC<FeeCollectionPageProps> = () => {
                   Cancel
                 </button>
                 <button type="submit" className="fee-btn-primary">
-                  Confirm Payment (₹{parseFloat(paymentAmount || '0').toLocaleString('en-IN')})
+                  {paymentMethod === 'CASH'
+                    ? `Save Cash Payment (₹${parseFloat(paymentAmount || '0').toLocaleString('en-IN')})`
+                    : `Confirm Payment (₹${parseFloat(paymentAmount || '0').toLocaleString('en-IN')})`}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* =================================================================== */}
+      {/* MODAL: ADD FINE                                                     */}
+      {/* =================================================================== */}
+      {showFineModal && fineStudent && (
+        <div className="fee-modal-backdrop" onClick={() => setShowFineModal(false)}>
+          <div className="fee-modal-dialog" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '480px' }}>
+            <div className="fee-modal-header">
+              <h3>
+                Add Fine • {fineStudent.student.name} ({fineStudent.student.jntuNo})
+              </h3>
+              <button
+                type="button"
+                className="fee-modal-close-btn"
+                onClick={() => setShowFineModal(false)}
+              >
+                ✕
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmitFine}>
+              <div className="fee-modal-body">
+                <div style={{ backgroundColor: '#fef2f2', padding: '0.75rem', borderRadius: '6px', border: '1px solid #fecaca', marginBottom: '1rem', fontSize: '0.875rem', color: '#991b1b' }}>
+                  <strong>Student:</strong> {fineStudent.student.name} ({fineStudent.student.jntuNo}) • Current Due: ₹{fineStudent.dueAmount.toLocaleString('en-IN')}
+                </div>
+
+                <div className="fee-form-group">
+                  <label>Fine Amount (INR)</label>
+                  <input
+                    type="number"
+                    step="0.01"
+                    min="1"
+                    className="fee-form-input"
+                    placeholder="Enter fine amount (e.g. 500)"
+                    value={fineAmount}
+                    onChange={(e) => setFineAmount(e.target.value)}
+                    required
+                    autoFocus
+                  />
+                </div>
+
+                <div className="fee-form-group">
+                  <label>Reason for Fine</label>
+                  <input
+                    type="text"
+                    className="fee-form-input"
+                    placeholder="e.g. Late fee, Property damage, Disciplinary fine"
+                    value={fineReason}
+                    onChange={(e) => setFineReason(e.target.value)}
+                    required
+                  />
+                </div>
+              </div>
+
+              <div className="fee-modal-footer">
+                <button
+                  type="button"
+                  className="fee-btn-secondary"
+                  onClick={() => setShowFineModal(false)}
+                  disabled={isSubmittingFine}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="fee-btn-primary"
+                  disabled={isSubmittingFine}
+                  style={{ backgroundColor: '#dc2626', borderColor: '#b91c1c' }}
+                >
+                  {isSubmittingFine ? 'Adding Fine...' : 'Add Fine'}
                 </button>
               </div>
             </form>
@@ -1785,17 +1987,7 @@ export const FeeCollectionPage: React.FC<FeeCollectionPageProps> = () => {
                     </select>
                   </div>
 
-                  {/* Biometric punch option */}
-                  <div className="fee-form-group">
-                    <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer' }}>
-                      <input
-                        type="checkbox"
-                        checked={extraFeeForm.isBiometricAttendance}
-                        onChange={(e) => setExtraFeeForm({ ...extraFeeForm, isBiometricAttendance: e.target.checked })}
-                      />
-                      <strong>Calculate dynamically from Biometric Attendance punches</strong>
-                    </label>
-                  </div>
+
 
                   {extraFeeForm.isBiometricAttendance ? (
                     <div style={{ backgroundColor: '#eff6ff', padding: '1rem', borderRadius: '8px', border: '1px solid #bfdbfe', marginBottom: '1rem' }}>

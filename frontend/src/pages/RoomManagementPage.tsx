@@ -24,6 +24,7 @@ import {
   ChevronRight,
   Bookmark,
   SlidersHorizontal,
+  ClipboardList,
 } from 'lucide-react';
 import {
   managementApiService,
@@ -35,15 +36,25 @@ import {
   PendingAllocationItem,
 } from '../services/api';
 import { formatRoomType } from './BlockManagementPage';
+import { useManagementAuth } from '../context/ManagementAuthContext';
 
 interface RoomManagementPageProps {
   onNavigate?: (path: string) => void;
 }
 
-export const RoomManagementPage: React.FC<RoomManagementPageProps> = () => {
-  // Navigation Tabs: 'pending' | 'rooms' | 'allocations'
-  // Default is 'pending' for screenshot-accurate Room Allocation workflow
-  const [activeTab, setActiveTab] = useState<'pending' | 'rooms' | 'allocations'>('pending');
+export const RoomManagementPage: React.FC<RoomManagementPageProps> = ({ onNavigate }) => {
+  const { user } = useManagementAuth();
+  const [adminHostelScope, setAdminHostelScope] = useState<'ALL' | 'BOYS' | 'GIRLS'>('ALL');
+
+  const effectiveHostelScope = useMemo<'ALL' | 'BOYS' | 'GIRLS'>(() => {
+    if (user?.hostelScope === 'GIRLS' || user?.role === 'CHIEF_WARDEN_GIRLS' || user?.role === 'WARDEN_GIRLS') return 'GIRLS';
+    if (user?.hostelScope === 'BOYS' || user?.role === 'CHIEF_WARDEN_BOYS' || user?.role === 'WARDEN_BOYS') return 'BOYS';
+    return adminHostelScope;
+  }, [user?.hostelScope, user?.role, adminHostelScope]);
+
+  // Navigation Tabs: 'rooms' | 'pending' | 'allocations'
+  // Default is 'rooms' to prioritize physical room inventory and avoid redundancy with Hostel Applications
+  const [activeTab, setActiveTab] = useState<'pending' | 'rooms' | 'allocations'>('rooms');
 
   // =========================================================================
   //                       PENDING ALLOCATIONS STATE
@@ -106,12 +117,13 @@ export const RoomManagementPage: React.FC<RoomManagementPageProps> = () => {
   const [rooms, setRooms] = useState<RoomItem[]>([]);
   const [blocks, setBlocks] = useState<Block[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
-  const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
+  const [_isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [error, setError] = useState<string | null>(null);
 
   // Allocations History State
   const [allocations, setAllocations] = useState<RoomAllocationItem[]>([]);
   const [allocationsLoading, setAllocationsLoading] = useState<boolean>(false);
+  const [allocationSearchTerm, setAllocationSearchTerm] = useState<string>('');
 
   // Rooms Filters
   const [searchTerm, setSearchTerm] = useState<string>('');
@@ -184,6 +196,20 @@ export const RoomManagementPage: React.FC<RoomManagementPageProps> = () => {
     }, 4000);
   };
 
+  // Dynamic block filter options combining DB blocks and applicant preference names
+  const availableBlockFilterOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    blocks.forEach((b) => {
+      map.set(b.name, `${b.name} (${b.code})`);
+    });
+    pendingAllocations.forEach((item) => {
+      if (item.preferences?.blockPreference && !map.has(item.preferences.blockPreference)) {
+        map.set(item.preferences.blockPreference, item.preferences.blockPreference);
+      }
+    });
+    return Array.from(map.entries()).map(([value, label]) => ({ value, label }));
+  }, [blocks, pendingAllocations]);
+
   // =========================================================================
   //                          DATA FETCHING METHODS
   // =========================================================================
@@ -201,6 +227,7 @@ export const RoomManagementPage: React.FC<RoomManagementPageProps> = () => {
         roomType: pendingRoomTypeFilter !== 'ALL' ? pendingRoomTypeFilter : undefined,
         page: pendingPage,
         limit: pendingLimit,
+        gender: effectiveHostelScope !== 'ALL' ? effectiveHostelScope : undefined,
       });
 
       setPendingAllocations(res.data || []);
@@ -214,17 +241,19 @@ export const RoomManagementPage: React.FC<RoomManagementPageProps> = () => {
       setPendingLoading(false);
       setPendingRefreshing(false);
     }
-  }, [residentSearchQuery, pendingBlockFilter, pendingRoomTypeFilter, pendingPage, pendingLimit]);
+  }, [residentSearchQuery, pendingBlockFilter, pendingRoomTypeFilter, pendingPage, pendingLimit, effectiveHostelScope]);
 
   // Fetch Blocks for Dropdowns
   const fetchBlocks = useCallback(async () => {
     try {
-      const res = await managementApiService.getBlocks();
+      const res = await managementApiService.getBlocks({
+        gender: effectiveHostelScope !== 'ALL' ? effectiveHostelScope : undefined,
+      });
       setBlocks(res.blocks || []);
     } catch (err) {
       console.error('Failed to load blocks for dropdowns:', err);
     }
-  }, []);
+  }, [effectiveHostelScope]);
 
   // Fetch authoritative rooms from PostgreSQL
   const fetchRooms = useCallback(async (isBackground = false) => {
@@ -238,6 +267,7 @@ export const RoomManagementPage: React.FC<RoomManagementPageProps> = () => {
         status: statusFilter,
         occupancy: occupancyFilter,
         search: searchTerm,
+        gender: effectiveHostelScope !== 'ALL' ? effectiveHostelScope : undefined,
       });
       setRooms(response.rooms || []);
     } catch (err: any) {
@@ -247,14 +277,15 @@ export const RoomManagementPage: React.FC<RoomManagementPageProps> = () => {
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, [blockFilter, statusFilter, occupancyFilter, searchTerm]);
+  }, [blockFilter, statusFilter, occupancyFilter, searchTerm, effectiveHostelScope]);
 
   // Fetch allocations history
   const fetchAllocations = useCallback(async () => {
     setAllocationsLoading(true);
     try {
       const res = await managementApiService.getAllocations({
-        search: searchTerm,
+        search: allocationSearchTerm.trim() || undefined,
+        gender: effectiveHostelScope !== 'ALL' ? effectiveHostelScope : undefined,
       });
       setAllocations(res.allocations || []);
     } catch (err: any) {
@@ -262,7 +293,7 @@ export const RoomManagementPage: React.FC<RoomManagementPageProps> = () => {
     } finally {
       setAllocationsLoading(false);
     }
-  }, [searchTerm]);
+  }, [allocationSearchTerm, effectiveHostelScope]);
 
   // Initial load
   useEffect(() => {
@@ -271,19 +302,25 @@ export const RoomManagementPage: React.FC<RoomManagementPageProps> = () => {
     fetchRooms(false);
   }, [fetchBlocks, fetchPendingAllocations, fetchRooms]);
 
+  // Tab change load
   useEffect(() => {
+    fetchBlocks();
     if (activeTab === 'allocations') {
       fetchAllocations();
+    } else if (activeTab === 'rooms') {
+      fetchRooms(true);
     } else if (activeTab === 'pending') {
       fetchPendingAllocations(true);
+      fetchRooms(true);
     }
-  }, [activeTab, fetchAllocations, fetchPendingAllocations]);
+  }, [activeTab, fetchAllocations, fetchPendingAllocations, fetchRooms, fetchBlocks]);
 
   const roomStateRef = useRef({
     activeTab,
     fetchPendingAllocations,
     fetchRooms,
     fetchAllocations,
+    fetchBlocks,
   });
 
   useEffect(() => {
@@ -292,19 +329,28 @@ export const RoomManagementPage: React.FC<RoomManagementPageProps> = () => {
       fetchPendingAllocations,
       fetchRooms,
       fetchAllocations,
+      fetchBlocks,
     };
   });
 
-  // Real-time SSE synchronization
+  // Real-time SSE synchronization & window custom events
   useEffect(() => {
-    const unsubscribe = managementApiService.subscribeToEvents((event) => {
+    const handleSync = () => {
       const {
-        activeTab: curTab,
         fetchPendingAllocations: getPending,
         fetchRooms: getRooms,
         fetchAllocations: getAllocations,
+        fetchBlocks: getBlocks,
       } = roomStateRef.current;
 
+      getBlocks();
+      getPending(true);
+      getRooms(true);
+      getAllocations();
+    };
+
+    window.addEventListener('hms_room_inventory_changed', handleSync);
+    const unsubscribe = managementApiService.subscribeToEvents((event) => {
       if (
         event?.type === 'ROOM_CREATED' ||
         event?.type === 'ROOM_UPDATED' ||
@@ -315,15 +361,14 @@ export const RoomManagementPage: React.FC<RoomManagementPageProps> = () => {
         event?.type === 'ALLOCATION_REJECTED' ||
         event?.type === 'ROOM_ALLOCATION_CHANGED'
       ) {
-        getPending(true);
-        getRooms(true);
-        if (curTab === 'allocations') {
-          getAllocations();
-        }
+        handleSync();
       }
     });
 
-    return () => unsubscribe();
+    return () => {
+      window.removeEventListener('hms_room_inventory_changed', handleSync);
+      unsubscribe();
+    };
   }, []);
 
   const isBoysBlockName = (nameOrCode: string) => {
@@ -621,6 +666,8 @@ export const RoomManagementPage: React.FC<RoomManagementPageProps> = () => {
       setIsCredentialsModalOpen(true);
       fetchPendingAllocations(false);
       fetchRooms(true);
+      fetchAllocations();
+      window.dispatchEvent(new CustomEvent('hms_room_inventory_changed'));
     } catch (err: any) {
       setAssignError(err.message || 'Failed to allocate student to room.');
     } finally {
@@ -658,6 +705,9 @@ export const RoomManagementPage: React.FC<RoomManagementPageProps> = () => {
       setIsRejectModalOpen(false);
       setRejectStudentTarget(null);
       fetchPendingAllocations(false);
+      fetchRooms(true);
+      fetchAllocations();
+      window.dispatchEvent(new CustomEvent('hms_room_inventory_changed'));
     } catch (err: any) {
       setRejectError(err.message || 'Failed to reject allocation request.');
     } finally {
@@ -732,6 +782,7 @@ export const RoomManagementPage: React.FC<RoomManagementPageProps> = () => {
       }
       setIsRoomModalOpen(false);
       fetchRooms(false);
+      window.dispatchEvent(new CustomEvent('hms_room_inventory_changed'));
     } catch (err: any) {
       setRoomFormError(err.message || 'Failed to save room.');
     } finally {
@@ -806,7 +857,8 @@ export const RoomManagementPage: React.FC<RoomManagementPageProps> = () => {
       }
       fetchRooms(false);
       fetchPendingAllocations(true);
-      if (activeTab === 'allocations') fetchAllocations();
+      fetchAllocations();
+      window.dispatchEvent(new CustomEvent('hms_room_inventory_changed'));
     } catch (err: any) {
       setAllocateError(err.message || 'Failed to allocate student to room.');
     } finally {
@@ -825,7 +877,8 @@ export const RoomManagementPage: React.FC<RoomManagementPageProps> = () => {
       setVacateModalData(null);
       fetchRooms(false);
       fetchPendingAllocations(true);
-      if (activeTab === 'allocations') fetchAllocations();
+      fetchAllocations();
+      window.dispatchEvent(new CustomEvent('hms_room_inventory_changed'));
     } catch (err: any) {
       setVacateError(err.message || 'Failed to vacate resident.');
     } finally {
@@ -875,7 +928,9 @@ export const RoomManagementPage: React.FC<RoomManagementPageProps> = () => {
       showToast(res.message || 'Student reallocated successfully.');
       setReallocateModalData(null);
       fetchRooms(false);
-      if (activeTab === 'allocations') fetchAllocations();
+      fetchPendingAllocations(true);
+      fetchAllocations();
+      window.dispatchEvent(new CustomEvent('hms_room_inventory_changed'));
     } catch (err: any) {
       setReallocateError(err.message || 'Failed to reallocate resident.');
     } finally {
@@ -893,6 +948,7 @@ export const RoomManagementPage: React.FC<RoomManagementPageProps> = () => {
       showToast(`Room '${deleteRoomTarget.roomNumber}' deleted successfully.`);
       setDeleteRoomTarget(null);
       fetchRooms(false);
+      window.dispatchEvent(new CustomEvent('hms_room_inventory_changed'));
     } catch (err: any) {
       setDeleteRoomError(err.message || 'Failed to delete room.');
     } finally {
@@ -949,13 +1005,47 @@ export const RoomManagementPage: React.FC<RoomManagementPageProps> = () => {
 
       {/* Top Header Control Bar - Screenshot 7 Exact Alignment */}
       <div className="room-allocation-top-bar">
-        {/* Left Title & Pending Badge */}
-        <div className="room-allocation-title-group">
+        {/* Left Title & Pending Badge & Scope Indicator */}
+        <div className="room-allocation-title-group" style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
           <h1 className="room-allocation-main-title">Room Allocation</h1>
           <div className="pending-allocations-badge" aria-live="polite">
             <span className="pending-badge-pulse-dot" />
             <span>{pendingCount} pending allocations</span>
           </div>
+
+          {/* Authoritative Hostel Scope Indicator */}
+          {user?.hostelScope === 'GIRLS' || user?.role === 'CHIEF_WARDEN_GIRLS' || user?.role === 'WARDEN_GIRLS' ? (
+            <span style={{ fontSize: '0.75rem', fontWeight: 700, padding: '3px 10px', borderRadius: '12px', background: '#FCE7F3', color: '#BE185D', border: '1px solid #FBCFE8' }}>
+              🚺 Girls Hostel Only
+            </span>
+          ) : user?.hostelScope === 'BOYS' || user?.role === 'CHIEF_WARDEN_BOYS' || user?.role === 'WARDEN_BOYS' ? (
+            <span style={{ fontSize: '0.75rem', fontWeight: 700, padding: '3px 10px', borderRadius: '12px', background: '#DBEAFE', color: '#1D4ED8', border: '1px solid #BFDBFE' }}>
+              🚹 Boys Hostel Only
+            </span>
+          ) : (
+            <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.4rem', marginLeft: '0.25rem' }}>
+              <span style={{ fontSize: '0.78rem', fontWeight: 600, color: '#475569' }}>Hostel:</span>
+              <select
+                value={adminHostelScope}
+                onChange={(e) => setAdminHostelScope(e.target.value as any)}
+                style={{
+                  fontSize: '0.8rem',
+                  fontWeight: 600,
+                  padding: '3px 8px',
+                  borderRadius: '6px',
+                  border: '1px solid #CBD5E1',
+                  background: '#FFFFFF',
+                  color: '#1E293B',
+                  cursor: 'pointer',
+                }}
+                title="Filter by Girls Hostel or Boys Hostel"
+              >
+                <option value="ALL">🌐 All Hostels (Boys & Girls)</option>
+                <option value="BOYS">🚹 Boys Hostel Only</option>
+                <option value="GIRLS">🚺 Girls Hostel Only</option>
+              </select>
+            </div>
+          )}
         </div>
 
         {/* Right Toolbar Controls: Search input, Filter, Refresh */}
@@ -1013,18 +1103,6 @@ export const RoomManagementPage: React.FC<RoomManagementPageProps> = () => {
         <button
           type="button"
           role="tab"
-          aria-selected={activeTab === 'pending'}
-          onClick={() => setActiveTab('pending')}
-          className={`allocation-subtab-item ${activeTab === 'pending' ? 'active' : ''}`}
-        >
-          <Users size={15} />
-          <span>Pending Allocations</span>
-          <span className="subtab-count-pill">{pendingCount}</span>
-        </button>
-
-        <button
-          type="button"
-          role="tab"
           aria-selected={activeTab === 'rooms'}
           onClick={() => setActiveTab('rooms')}
           className={`allocation-subtab-item ${activeTab === 'rooms' ? 'active' : ''}`}
@@ -1037,20 +1115,134 @@ export const RoomManagementPage: React.FC<RoomManagementPageProps> = () => {
         <button
           type="button"
           role="tab"
+          aria-selected={activeTab === 'pending'}
+          onClick={() => setActiveTab('pending')}
+          className={`allocation-subtab-item ${activeTab === 'pending' ? 'active' : ''}`}
+        >
+          <Users size={15} />
+          <span>Bed Allocation Queue</span>
+          <span className="subtab-count-pill">{pendingCount}</span>
+        </button>
+
+        <button
+          type="button"
+          role="tab"
           aria-selected={activeTab === 'allocations'}
           onClick={() => setActiveTab('allocations')}
           className={`allocation-subtab-item ${activeTab === 'allocations' ? 'active' : ''}`}
         >
           <History size={15} />
-          <span>Allocations History</span>
+          <span>Occupants & Bed Registry</span>
+          <span className="subtab-count-pill">{allocations.length}</span>
         </button>
       </div>
+
+      {/* Active Filters Bar */}
+      {(pendingBlockFilter !== 'ALL' || pendingRoomTypeFilter !== 'ALL' || residentSearchQuery.trim()) && activeTab === 'pending' && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap', padding: '0.65rem 0', margin: '0 0 0.5rem' }}>
+          <span style={{ fontSize: '0.8rem', fontWeight: 600, color: '#64748B' }}>Active Filters:</span>
+          {pendingBlockFilter !== 'ALL' && (
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', backgroundColor: '#EFF6FF', color: '#1D4ED8', padding: '3px 8px', borderRadius: '6px', fontSize: '0.8rem', fontWeight: 500, border: '1px solid #BFDBFE' }}>
+              Block: {pendingBlockFilter}
+              <button
+                type="button"
+                onClick={() => setPendingBlockFilter('ALL')}
+                style={{ border: 'none', background: 'none', cursor: 'pointer', padding: 0, display: 'flex', color: '#1D4ED8' }}
+                title="Remove block filter"
+              >
+                <X size={12} />
+              </button>
+            </span>
+          )}
+          {pendingRoomTypeFilter !== 'ALL' && (
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', backgroundColor: '#EFF6FF', color: '#1D4ED8', padding: '3px 8px', borderRadius: '6px', fontSize: '0.8rem', fontWeight: 500, border: '1px solid #BFDBFE' }}>
+              Room: {pendingRoomTypeFilter}
+              <button
+                type="button"
+                onClick={() => setPendingRoomTypeFilter('ALL')}
+                style={{ border: 'none', background: 'none', cursor: 'pointer', padding: 0, display: 'flex', color: '#1D4ED8' }}
+                title="Remove room filter"
+              >
+                <X size={12} />
+              </button>
+            </span>
+          )}
+          {residentSearchQuery.trim() && (
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px', backgroundColor: '#EFF6FF', color: '#1D4ED8', padding: '3px 8px', borderRadius: '6px', fontSize: '0.8rem', fontWeight: 500, border: '1px solid #BFDBFE' }}>
+              Search: "{residentSearchQuery}"
+              <button
+                type="button"
+                onClick={() => setResidentSearchQuery('')}
+                style={{ border: 'none', background: 'none', cursor: 'pointer', padding: 0, display: 'flex', color: '#1D4ED8' }}
+                title="Clear search"
+              >
+                <X size={12} />
+              </button>
+            </span>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              setPendingBlockFilter('ALL');
+              setPendingRoomTypeFilter('ALL');
+              setResidentSearchQuery('');
+            }}
+            style={{ border: 'none', background: 'none', color: '#DC2626', fontSize: '0.8rem', fontWeight: 600, cursor: 'pointer', padding: '2px 6px', textDecoration: 'underline' }}
+          >
+            Clear All
+          </button>
+        </div>
+      )}
 
       {/* ================================================================= */}
       {/*              TAB 1: PENDING ALLOCATIONS (STEP 3)                  */}
       {/* ================================================================= */}
       {activeTab === 'pending' && (
         <div className="allocation-view-container">
+          {/* Guidance Banner Clarifying Relationship with Admissions / Hostel Applications */}
+          <div
+            style={{
+              background: '#F8FAFC',
+              border: '1px solid #E2E8F0',
+              borderRadius: '12px',
+              padding: '0.9rem 1.25rem',
+              marginBottom: '1rem',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: '0.75rem',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+              <Users size={18} style={{ color: '#2563EB', flexShrink: 0 }} />
+              <span style={{ fontSize: '0.85rem', color: '#334155', fontWeight: 500 }}>
+                <strong>Bed Allocation Queue:</strong> Students awaiting physical bed placement in residential blocks. To review, verify, or approve incoming registration applications, visit <strong>Hostel Applications</strong>.
+              </span>
+            </div>
+            {onNavigate && (
+              <button
+                type="button"
+                onClick={() => onNavigate('/management/hostel-applications')}
+                className="btn-light-secondary"
+                style={{
+                  fontSize: '0.8rem',
+                  padding: '0.4rem 0.8rem',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.4rem',
+                  background: '#FFFFFF',
+                  border: '1px solid #CBD5E1',
+                  borderRadius: '6px',
+                  cursor: 'pointer',
+                  fontWeight: 600,
+                  color: '#151B54',
+                }}
+              >
+                <ClipboardList size={14} /> Review Admissions Queue →
+              </button>
+            )}
+          </div>
           {/* Loading State */}
           {pendingLoading ? (
             <div style={{ padding: '3rem', textAlign: 'center', color: '#64748B' }}>
@@ -1086,11 +1278,13 @@ export const RoomManagementPage: React.FC<RoomManagementPageProps> = () => {
               <Users size={40} style={{ color: '#94A3B8' }} />
               <h3 className="empty-state-title">No pending allocations found</h3>
               <p className="empty-state-desc">
-                {residentSearchQuery || pendingBlockFilter !== 'ALL'
-                  ? 'No resident applications matched the active search or filter criteria.'
+                {residentSearchQuery || pendingBlockFilter !== 'ALL' || pendingRoomTypeFilter !== 'ALL'
+                  ? `No resident applications matched the active search or filter criteria (${pendingCount} total pending request${pendingCount !== 1 ? 's' : ''} in database).`
+                  : pendingCount > 0
+                  ? `${pendingCount} pending allocation request${pendingCount !== 1 ? 's' : ''} exist in the database.`
                   : 'All resident accommodations are currently allocated or processed in the database.'}
               </p>
-              {(residentSearchQuery || pendingBlockFilter !== 'ALL' || pendingRoomTypeFilter !== 'ALL') && (
+              {residentSearchQuery || pendingBlockFilter !== 'ALL' || pendingRoomTypeFilter !== 'ALL' ? (
                 <button
                   type="button"
                   onClick={() => {
@@ -1101,9 +1295,18 @@ export const RoomManagementPage: React.FC<RoomManagementPageProps> = () => {
                   className="btn-light-secondary"
                   style={{ marginTop: '0.5rem' }}
                 >
-                  Clear Filters
+                  Clear Filters & Show All ({pendingCount})
                 </button>
-              )}
+              ) : pendingCount > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => fetchPendingAllocations(true)}
+                  className="btn-navy-action"
+                  style={{ marginTop: '0.5rem' }}
+                >
+                  <RotateCw size={14} /> Refresh Pending Allocations
+                </button>
+              ) : null}
             </div>
           ) : (
             /* Pending Allocation Cards List */
@@ -1479,6 +1682,33 @@ export const RoomManagementPage: React.FC<RoomManagementPageProps> = () => {
               <RotateCw size={15} className={allocationsLoading ? 'spin-anim' : ''} />
               <span>Refresh Log</span>
             </button>
+          </div>
+
+          <div style={{ marginTop: '1rem', display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+            <div className="allocation-search-pill" style={{ maxWidth: '360px', width: '100%' }}>
+              <Search size={16} className="search-pill-icon" />
+              <input
+                type="text"
+                className="search-pill-input"
+                placeholder="Search history by resident name, ID, or room..."
+                value={allocationSearchTerm}
+                onChange={(e) => setAllocationSearchTerm(e.target.value)}
+                aria-label="Search allocations history"
+              />
+              {allocationSearchTerm && (
+                <button
+                  type="button"
+                  onClick={() => setAllocationSearchTerm('')}
+                  className="search-pill-clear"
+                  title="Clear search"
+                >
+                  <X size={14} />
+                </button>
+              )}
+            </div>
+            <span style={{ fontSize: '0.85rem', color: '#64748B' }}>
+              Showing {allocations.length} records
+            </span>
           </div>
 
           <div style={{ marginTop: '1.25rem' }}>
@@ -2466,9 +2696,9 @@ export const RoomManagementPage: React.FC<RoomManagementPageProps> = () => {
                   style={{ width: '100%', height: '38px' }}
                 >
                   <option value="ALL">All Blocks</option>
-                  {blocks.map((b) => (
-                    <option key={b.id} value={b.name}>
-                      {b.name} ({b.code})
+                  {availableBlockFilterOptions.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
                     </option>
                   ))}
                 </select>
@@ -2486,9 +2716,12 @@ export const RoomManagementPage: React.FC<RoomManagementPageProps> = () => {
                   style={{ width: '100%', height: '38px' }}
                 >
                   <option value="ALL">All Room Types</option>
-                  <option value="2 Sharing Room">2 Sharing Room</option>
-                  <option value="3 Sharing Room">3 Sharing Room</option>
-                  <option value="4 Sharing Room">4 Sharing Room</option>
+                  <option value="2">2 Sharing Room</option>
+                  <option value="3">3 Sharing Room</option>
+                  <option value="4">4 Sharing Room</option>
+                  <option value="AC">AC Room</option>
+                  <option value="Non-AC">Non-AC Room</option>
+                  <option value="Standard">Standard Room</option>
                 </select>
               </div>
             </div>
@@ -2503,7 +2736,9 @@ export const RoomManagementPage: React.FC<RoomManagementPageProps> = () => {
                 onClick={() => {
                   setPendingBlockFilter('ALL');
                   setPendingRoomTypeFilter('ALL');
+                  setPendingPage(1);
                   setIsFilterModalOpen(false);
+                  fetchPendingAllocations(false);
                 }}
               >
                 Reset Filters
@@ -2512,6 +2747,7 @@ export const RoomManagementPage: React.FC<RoomManagementPageProps> = () => {
                 type="button"
                 className="btn-navy-primary"
                 onClick={() => {
+                  setPendingPage(1);
                   setIsFilterModalOpen(false);
                   fetchPendingAllocations(false);
                 }}

@@ -12,6 +12,7 @@ import complaintRoutes from './routes/complaint.routes';
 import managementRoutes from './routes/management.routes';
 import hostelApplicationRoutes from './routes/hostel-application.routes';
 import biometricRoutes, { testBiometricRouter } from './routes/biometric.routes';
+import studentFeeRoutes from './routes/student-fee.routes';
 import { monthlyFeeService } from './services/monthly-fee.service';
 
 const app = express();
@@ -77,6 +78,7 @@ app.use('/api/student', notificationRoutes);
 app.use('/api/student', biometricRoutes);
 app.use('/api', testBiometricRouter);
 app.use('/api/student/hostel-application', hostelApplicationRoutes);
+app.use('/api/student', studentFeeRoutes);
 app.use('/api/management', managementRoutes);
 
 // Fallback 404

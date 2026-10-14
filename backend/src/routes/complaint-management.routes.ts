@@ -9,6 +9,10 @@ import {
 import { complaintEventsService } from '../services/events.service';
 import { notificationService } from '../services/notification.service';
 import { storageService } from '../services/storage.service';
+import {
+  resolveEffectiveScope,
+  buildStudentScopeCondition,
+} from '../utils/hostel-scope.utils';
 
 const router = Router();
 
@@ -45,9 +49,12 @@ router.get('/stats', async (req: AuthenticatedManagementRequest, res: Response):
     const user = req.managementUser!;
     const isMaintenance = user.role === 'MAINTENANCE_STAFF';
 
+    const effectiveScope = resolveEffectiveScope(user.hostelScope, req.query.gender as string);
+    const scopeStudentCond = !isMaintenance ? buildStudentScopeCondition(effectiveScope) : null;
+
     const whereBase = isMaintenance
       ? { assignedToId: user.id }
-      : {};
+      : (scopeStudentCond ? { student: scopeStudentCond } : {});
 
     const [total, open, assigned, inProgress, resolved, closed, highPriority, unassigned] =
       await Promise.all([
@@ -113,6 +120,13 @@ router.get('/', async (req: AuthenticatedManagementRequest, res: Response): Prom
     const { status, priority, category, assigned, search, block, blockId, date } = req.query as Record<string, string>;
 
     const where: any = {};
+
+    // Authoritative Hostel Scoping (Boys vs Girls segregation)
+    const effectiveScope = resolveEffectiveScope(user.hostelScope, req.query.gender as string);
+    const scopeStudentCond = !isMaintenance ? buildStudentScopeCondition(effectiveScope) : null;
+    if (scopeStudentCond) {
+      where.student = scopeStudentCond;
+    }
 
     // MAINTENANCE_STAFF sees only complaints assigned to them
     if (isMaintenance) {

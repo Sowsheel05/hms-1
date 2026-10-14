@@ -32,7 +32,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
   const [data, setData] = useState<NotificationsListData | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
-  const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
+  const [_isRefreshing, setIsRefreshing] = useState<boolean>(false);
 
   // Filters
   const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
@@ -366,7 +366,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
                 { key: 'ALL', label: 'All' },
                 { key: 'ANNOUNCEMENT', label: 'Announcements' },
                 { key: 'MESS', label: 'Reminders' },
-                { key: 'BIOMETRIC', label: 'Events' },
+                { key: 'SECURITY', label: 'Security' },
                 { key: 'SUSPENSION', label: 'Alerts' },
                 { key: 'SYSTEM', label: 'General' },
               ].map((tab) => (

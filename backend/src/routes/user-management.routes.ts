@@ -9,6 +9,10 @@ import {
 import { auditService } from '../services/audit.service';
 import { complaintEventsService } from '../services/events.service';
 import { notificationService } from '../services/notification.service';
+import {
+  resolveEffectiveScope,
+  buildStudentScopeCondition,
+} from '../utils/hostel-scope.utils';
 
 export const userManagementRouter = Router();
 
@@ -154,8 +158,18 @@ userManagementRouter.get('/', async (req: AuthenticatedManagementRequest, res: R
     const statusFilter = typeof req.query.status === 'string' ? req.query.status.trim().toUpperCase() : '';
     const blockFilter = typeof req.query.block === 'string' ? req.query.block.trim() : (typeof req.query.blockName === 'string' ? req.query.blockName.trim() : '');
     const academicFilter = typeof req.query.academicYear === 'string' ? req.query.academicYear.trim() : (typeof req.query.branch === 'string' ? req.query.branch.trim() : '');
+    const genderFilter = typeof req.query.gender === 'string' ? req.query.gender.trim() : '';
 
     const where: any = {};
+
+    // Authoritative Hostel Scoping (Boys vs Girls segregation)
+    const effectiveScope = resolveEffectiveScope(req.managementUser?.hostelScope, genderFilter);
+    if (effectiveScope === 'BOYS' || effectiveScope === 'GIRLS') {
+      const scopeStudentCond = buildStudentScopeCondition(effectiveScope);
+      if (scopeStudentCond) {
+        where.AND = [scopeStudentCond];
+      }
+    }
 
     if (roleFilter && roleFilter !== 'ALL') {
       if (roleFilter === 'CHIEF_WARDEN') {

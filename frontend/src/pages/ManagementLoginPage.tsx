@@ -110,7 +110,7 @@ export const ManagementLoginPage: React.FC<ManagementLoginPageProps> = ({
                 <span className="feature-check-icon" aria-hidden="true">
                   <ShieldCheck size={14} />
                 </span>
-                <span>Real-Time Biometric & Presence Intelligence</span>
+                <span>Real-Time Security & Presence Intelligence</span>
               </div>
               <div className="brand-feature-item">
                 <span className="feature-check-icon" aria-hidden="true">
@@ -238,7 +238,7 @@ export const ManagementLoginPage: React.FC<ManagementLoginPageProps> = ({
               <Shield size={12} style={{ color: '#2563EB' }} />
               <span>Select Test Role Credentials</span>
             </div>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '6px' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '6px' }}>
               <button
                 type="button"
                 onClick={() => {
@@ -253,7 +253,7 @@ export const ManagementLoginPage: React.FC<ManagementLoginPageProps> = ({
                   border: '1px solid #BFDBFE',
                   backgroundColor: identifier === 'CW_BOYS' ? '#EFF6FF' : '#FFFFFF',
                   color: '#1D4ED8',
-                  fontSize: '0.75rem',
+                  fontSize: '0.72rem',
                   fontWeight: 600,
                   cursor: 'pointer',
                   textAlign: 'center',
@@ -276,7 +276,7 @@ export const ManagementLoginPage: React.FC<ManagementLoginPageProps> = ({
                   border: '1px solid #E9D5FF',
                   backgroundColor: identifier === 'CW_GIRLS' ? '#FAF5FF' : '#FFFFFF',
                   color: '#6B21A8',
-                  fontSize: '0.75rem',
+                  fontSize: '0.72rem',
                   fontWeight: 600,
                   cursor: 'pointer',
                   textAlign: 'center',
@@ -284,6 +284,29 @@ export const ManagementLoginPage: React.FC<ManagementLoginPageProps> = ({
                 title="Chief Warden (Girls Hostel): Blocks A, B"
               >
                 CW Girls
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setIdentifier('OFFICE_STAFF');
+                  setPassword('Password@123');
+                  setFieldErrors({});
+                  setGeneralError(null);
+                }}
+                style={{
+                  padding: '6px 4px',
+                  borderRadius: '6px',
+                  border: '1px solid #A7F3D0',
+                  backgroundColor: identifier === 'OFFICE_STAFF' ? '#ECFDF5' : '#FFFFFF',
+                  color: '#047857',
+                  fontSize: '0.72rem',
+                  fontWeight: 600,
+                  cursor: 'pointer',
+                  textAlign: 'center',
+                }}
+                title="Office Staff: Fees, admissions & administration"
+              >
+                Office Staff
               </button>
               <button
                 type="button"
@@ -299,7 +322,7 @@ export const ManagementLoginPage: React.FC<ManagementLoginPageProps> = ({
                   border: '1px solid #CBD5E1',
                   backgroundColor: identifier === 'ADMIN01' ? '#F1F5F9' : '#FFFFFF',
                   color: '#334155',
-                  fontSize: '0.75rem',
+                  fontSize: '0.72rem',
                   fontWeight: 600,
                   cursor: 'pointer',
                   textAlign: 'center',

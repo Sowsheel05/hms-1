@@ -182,6 +182,8 @@ router.get('/leaves', authenticateStudent, async (req: AuthenticatedRequest, res
             id: true,
             name: true,
             jntuNo: true,
+            phone: true,
+            email: true,
             roomNumber: true,
             blockName: true,
             bedNumber: true,
@@ -217,6 +219,8 @@ router.get('/leaves', authenticateStudent, async (req: AuthenticatedRequest, res
 
       return {
         ...leave,
+        studentPhone: leave.studentPhone || leave.student?.phone || null,
+        emergencyContact: leave.emergencyContact || null,
         effectiveStatus,
         durationDays,
       };
@@ -242,6 +246,7 @@ router.get('/leaves', authenticateStudent, async (req: AuthenticatedRequest, res
         id: student.id,
         name: student.name,
         jntuNo: student.jntuNo,
+        phone: student.phone,
         roomNumber: student.roomNumber,
         blockName: student.blockName,
       },
@@ -341,6 +346,8 @@ router.get('/leaves/:id', authenticateStudent, async (req: AuthenticatedRequest,
             id: true,
             name: true,
             jntuNo: true,
+            phone: true,
+            email: true,
             roomNumber: true,
             blockName: true,
             bedNumber: true,
@@ -513,6 +520,10 @@ router.post('/leaves', authenticateStudent, async (req: AuthenticatedRequest, re
     const requestNumber = generateLeaveNumber(req.student.jntuNo, leaveType);
 
     const newLeave = await prisma.$transaction(async (tx) => {
+      // Fetch student phone if not explicitly provided
+      const studentRecord = await tx.student.findUnique({ where: { id: studentId } });
+      const studentPhone = req.body.studentPhone?.trim() || studentRecord?.phone || null;
+
       const created = await tx.leaveRequest.create({
         data: {
           requestNumber,
@@ -522,6 +533,7 @@ router.post('/leaves', authenticateStudent, async (req: AuthenticatedRequest, re
           startDate: start,
           endDate: end,
           reason: reason.trim(),
+          studentPhone,
           emergencyContact: emergencyContact?.trim() || null,
           status: 'PENDING', // Authoritatively set to PENDING
         },
@@ -531,6 +543,8 @@ router.post('/leaves', authenticateStudent, async (req: AuthenticatedRequest, re
               id: true,
               name: true,
               jntuNo: true,
+              phone: true,
+              email: true,
               roomNumber: true,
               blockName: true,
               bedNumber: true,

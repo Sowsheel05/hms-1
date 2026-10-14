@@ -5,6 +5,10 @@ import {
   AuthenticatedManagementRequest,
 } from '../middleware/management.middleware';
 import { complaintEventsService } from '../services/events.service';
+import {
+  resolveEffectiveScope,
+  buildHostelApplicationScopeCondition,
+} from '../utils/hostel-scope.utils';
 
 const router = Router();
 
@@ -17,9 +21,16 @@ router.use(authenticateManagement);
  */
 router.get('/', async (req: AuthenticatedManagementRequest, res: Response): Promise<void> => {
   try {
-    const { status, academicYear, preferredBlock, search } = req.query;
+    const { status, academicYear, preferredBlock, search, gender } = req.query;
 
     const whereClause: any = {};
+
+    // Authoritative Hostel Scoping (Boys vs Girls segregation)
+    const effectiveScope = resolveEffectiveScope(req.managementUser?.hostelScope, gender as string);
+    const scopeAppCond = buildHostelApplicationScopeCondition(effectiveScope);
+    if (scopeAppCond) {
+      whereClause.AND = [scopeAppCond];
+    }
 
     if (typeof status === 'string' && status.trim() && status.trim().toUpperCase() !== 'ALL') {
       whereClause.status = status.trim().toUpperCase();
@@ -35,25 +46,19 @@ router.get('/', async (req: AuthenticatedManagementRequest, res: Response): Prom
 
     if (typeof search === 'string' && search.trim()) {
       const q = search.trim();
-      whereClause.OR = [
-        { applicationNumber: { contains: q, mode: 'insensitive' } },
-        { student: { name: { contains: q, mode: 'insensitive' } } },
-        { student: { jntuNo: { contains: q, mode: 'insensitive' } } },
-        { student: { email: { contains: q, mode: 'insensitive' } } },
-        { branch: { contains: q, mode: 'insensitive' } },
-      ];
+      const searchCond = {
+        OR: [
+          { applicationNumber: { contains: q, mode: 'insensitive' } },
+          { student: { name: { contains: q, mode: 'insensitive' } } },
+          { student: { jntuNo: { contains: q, mode: 'insensitive' } } },
+          { student: { email: { contains: q, mode: 'insensitive' } } },
+          { branch: { contains: q, mode: 'insensitive' } },
+        ],
+      };
+      whereClause.AND = [...(whereClause.AND || []), searchCond];
     }
 
-    // Role-based scoping if warden belongs to specific block
-    if (req.managementUser?.blockName && !['ADMIN', 'HOSTEL_ADMIN'].includes(req.managementUser.role)) {
-      const scopeBlock = req.managementUser.blockName;
-      if (!whereClause.preferredBlock) {
-        whereClause.OR = [
-          ...(whereClause.OR || []),
-          { preferredBlock: { contains: scopeBlock, mode: 'insensitive' } },
-        ];
-      }
-    }
+    const countWhereBase = scopeAppCond ? { AND: [scopeAppCond] } : {};
 
     const [applications, total, pending, underReview, approved, allocated, rejected] = await Promise.all([
       prisma.hostelApplication.findMany({
@@ -75,12 +80,12 @@ router.get('/', async (req: AuthenticatedManagementRequest, res: Response): Prom
         },
         orderBy: { createdAt: 'desc' },
       }),
-      prisma.hostelApplication.count(),
-      prisma.hostelApplication.count({ where: { status: 'PENDING' } }),
-      prisma.hostelApplication.count({ where: { status: 'UNDER_REVIEW' } }),
-      prisma.hostelApplication.count({ where: { status: 'APPROVED' } }),
-      prisma.hostelApplication.count({ where: { status: 'ALLOCATED' } }),
-      prisma.hostelApplication.count({ where: { status: 'REJECTED' } }),
+      prisma.hostelApplication.count({ where: countWhereBase }),
+      prisma.hostelApplication.count({ where: { ...countWhereBase, status: 'PENDING' } }),
+      prisma.hostelApplication.count({ where: { ...countWhereBase, status: 'UNDER_REVIEW' } }),
+      prisma.hostelApplication.count({ where: { ...countWhereBase, status: 'APPROVED' } }),
+      prisma.hostelApplication.count({ where: { ...countWhereBase, status: 'ALLOCATED' } }),
+      prisma.hostelApplication.count({ where: { ...countWhereBase, status: 'REJECTED' } }),
     ]);
 
     // Available blocks for filter dropdown

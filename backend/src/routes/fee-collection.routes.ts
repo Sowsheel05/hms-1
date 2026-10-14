@@ -30,6 +30,7 @@ const FINANCIAL_VIEW_ROLES = [
   'WARDEN_GIRLS',
   'OFFICE_STAFF',
   'FINANCE_OFFICER',
+  'ADMISSION_OFFICER',
   'COLLEGE_DIRECTOR',
 ];
 const FINANCIAL_COLLECT_ROLES = [
@@ -44,6 +45,7 @@ const FINANCIAL_COLLECT_ROLES = [
   'WARDEN_GIRLS',
   'OFFICE_STAFF',
   'FINANCE_OFFICER',
+  'ADMISSION_OFFICER',
   'COLLEGE_DIRECTOR',
 ];
 const FINANCIAL_ADMIN_ROLES = [
@@ -58,6 +60,7 @@ const FINANCIAL_ADMIN_ROLES = [
   'WARDEN_GIRLS',
   'OFFICE_STAFF',
   'FINANCE_OFFICER',
+  'ADMISSION_OFFICER',
   'COLLEGE_DIRECTOR',
 ];
 
@@ -117,14 +120,28 @@ router.post(
         receivedBy,
         sbiCollectReference,
         verifiedBy,
+        cashReceivedBy,
       } = req.body;
 
-      if (!studentId || !academicYearId || amount === undefined || !paymentMethod || !bankAccountId) {
+      if (!studentId || !academicYearId || amount === undefined || !paymentMethod) {
         res.status(400).json({
           success: false,
-          message: 'studentId, academicYearId, amount, paymentMethod, and bankAccountId are required.',
+          message: 'studentId, academicYearId, amount, and paymentMethod are required.',
         });
         return;
+      }
+
+      // For CASH: bankAccountId is optional (default to first active account for record-keeping)
+      let resolvedBankAccountId = bankAccountId;
+      if (!resolvedBankAccountId) {
+        if (paymentMethod === 'CASH') {
+          const firstActive = await prisma.bankAccount.findFirst({ where: { status: 'ACTIVE' } });
+          if (firstActive) resolvedBankAccountId = firstActive.id;
+        }
+        if (!resolvedBankAccountId) {
+          res.status(400).json({ success: false, message: 'bankAccountId is required.' });
+          return;
+        }
       }
 
       const result = await feeCollectionService.recordPayment({
@@ -134,7 +151,7 @@ router.post(
         allocations,
         amount,
         paymentMethod,
-        bankAccountId,
+        bankAccountId: resolvedBankAccountId,
         upiApp,
         upiReference,
         chequeNumber,
@@ -142,6 +159,7 @@ router.post(
         receivedBy,
         sbiCollectReference,
         verifiedBy,
+        cashReceivedBy,
         actorId: req.managementUser!.id,
         actorRole: req.managementUser!.role,
       });
@@ -342,6 +360,41 @@ router.post(
 );
 
 // =========================================================================
+// 5b. ADD FINE (TRANSACTIONAL PERSISTENCE)
+// =========================================================================
+router.post(
+  '/fine',
+  requireRoles(...FINANCIAL_COLLECT_ROLES),
+  async (req: AuthenticatedManagementRequest, res: Response): Promise<void> => {
+    try {
+      const { studentId, academicYearId, amount, reason, module } = req.body;
+      if (!studentId || amount === undefined || !reason) {
+        res.status(400).json({ success: false, message: 'studentId, amount, and reason are required.' });
+        return;
+      }
+
+      const fineItem = await feeCollectionService.addFine({
+        studentId,
+        academicYearId,
+        amount: Number(amount),
+        reason,
+        module,
+        actorId: req.managementUser!.id,
+        actorRole: req.managementUser!.role,
+      });
+
+      res.status(201).json({
+        success: true,
+        feeItem: fineItem,
+        message: 'Fine added successfully.',
+      });
+    } catch (error: any) {
+      res.status(400).json({ success: false, message: error.message || 'Failed to add fine.' });
+    }
+  }
+);
+
+// =========================================================================
 // 6. PROMOTE STUDENTS
 // =========================================================================
 router.post(
@@ -419,6 +472,26 @@ router.post(
       res.json(result);
     } catch (error: any) {
       res.status(400).json({ success: false, message: error.message || 'Monthly fee billing failed.' });
+    }
+  }
+);
+
+// =========================================================================
+// 7c. 25TH MONTHLY FEE DUE REMINDERS
+// =========================================================================
+router.post(
+  '/send-monthly-reminders',
+  requireRoles(...FINANCIAL_COLLECT_ROLES),
+  async (req: AuthenticatedManagementRequest, res: Response): Promise<void> => {
+    try {
+      const { targetDate } = req.body || {};
+      const result = await monthlyFeeService.send25thReminders(targetDate ? new Date(targetDate) : undefined);
+      res.json({
+        ...result,
+        message: `Sent ${result.sentCount} monthly reminder(s) for ${result.billingPeriod}.`,
+      });
+    } catch (error: any) {
+      res.status(500).json({ success: false, message: error.message || 'Failed to send monthly fee reminders.' });
     }
   }
 );

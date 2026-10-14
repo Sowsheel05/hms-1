@@ -17,7 +17,6 @@ import {
   Filter,
   Download,
   FileText,
-  Fingerprint,
   Users,
   FileSpreadsheet,
   Check,
@@ -924,7 +923,7 @@ export const MessManagementPage: React.FC<MessManagementPageProps> = () => {
           className={`mess-nav-tab-btn ${activeTab === 'attendance' ? 'active' : ''}`}
           onClick={() => setActiveTab('attendance')}
         >
-          Biometric Scans
+          Attendance Logs
         </button>
         <button
           type="button"
@@ -973,14 +972,14 @@ export const MessManagementPage: React.FC<MessManagementPageProps> = () => {
           </div>
 
           {/* Action & Filter Controls Box */}
-          <div className="mess-action-toolbar" style={{ backgroundColor: '#FFFFFF', padding: '1rem 1.25rem', borderBottom: '1px solid #E2E8F0', display: 'flex', gap: '1rem', flexWrap: 'wrap', alignItems: 'flex-end' }}>
-            <div className="mess-filter-group" style={{ display: 'flex', gap: '1rem', flexWrap: 'wrap', alignItems: 'center' }}>
+          <div className="mess-action-toolbar" style={{ backgroundColor: '#FFFFFF', padding: '1rem 1.25rem', border: '1px solid #E2E8F0', borderRadius: '12px', display: 'flex', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap', alignItems: 'flex-end', marginBottom: '1.25rem', boxShadow: '0 1px 3px rgba(0,0,0,0.03)' }}>
+            <div className="mess-filter-group" style={{ display: 'flex', gap: '0.85rem', flexWrap: 'wrap', alignItems: 'flex-end' }}>
               
               {/* Date Selector */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                <label style={{ fontSize: '0.75rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Date</label>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', backgroundColor: '#F8FAFC', border: '1px solid #CBD5E1', borderRadius: '8px', padding: '0.45rem 0.75rem', boxShadow: '0 1px 2px rgba(0,0,0,0.03)' }}>
-                  <Calendar size={15} style={{ color: '#151B54' }} />
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
+                <label style={{ fontSize: '0.725rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Date</label>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', backgroundColor: '#F8FAFC', border: '1px solid #CBD5E1', borderRadius: '8px', padding: '0 0.75rem', height: '40px', boxShadow: '0 1px 2px rgba(0,0,0,0.02)' }}>
+                  <Calendar size={15} style={{ color: '#2563EB', flexShrink: 0 }} />
                   <input
                     type="date"
                     value={markingDate}
@@ -988,24 +987,24 @@ export const MessManagementPage: React.FC<MessManagementPageProps> = () => {
                       setMarkingDate(e.target.value);
                       setMarkingPage(1);
                     }}
-                    style={{ border: 'none', background: 'transparent', outline: 'none', fontSize: '0.875rem', fontWeight: 600, color: '#0F172A', cursor: 'pointer' }}
+                    style={{ border: 'none', background: 'transparent', outline: 'none', fontSize: '0.85rem', fontWeight: 600, color: '#0F172A', cursor: 'pointer', height: '100%' }}
                     aria-label="Attendance Date"
                   />
                 </div>
               </div>
 
               {/* Meal Slot Selector */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                <label style={{ fontSize: '0.75rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Meal Slot</label>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', backgroundColor: '#F8FAFC', border: '1px solid #CBD5E1', borderRadius: '8px', padding: '0.45rem 0.75rem', boxShadow: '0 1px 2px rgba(0,0,0,0.03)' }}>
-                  <UtensilsCrossed size={15} style={{ color: '#151B54' }} />
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
+                <label style={{ fontSize: '0.725rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Meal Slot</label>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', backgroundColor: '#F8FAFC', border: '1px solid #CBD5E1', borderRadius: '8px', padding: '0 0.75rem', height: '40px', boxShadow: '0 1px 2px rgba(0,0,0,0.02)' }}>
+                  <UtensilsCrossed size={15} style={{ color: '#2563EB', flexShrink: 0 }} />
                   <select
                     value={markingMeal}
                     onChange={(e) => {
                       setMarkingMeal(e.target.value);
                       setMarkingPage(1);
                     }}
-                    style={{ border: 'none', background: 'transparent', outline: 'none', fontSize: '0.875rem', fontWeight: 600, color: '#0F172A', cursor: 'pointer' }}
+                    style={{ border: 'none', background: 'transparent', outline: 'none', fontSize: '0.85rem', fontWeight: 600, color: '#0F172A', cursor: 'pointer', height: '100%' }}
                     aria-label="Attendance Meal"
                   >
                     <option value="BREAKFAST">🍳 Breakfast</option>
@@ -1016,17 +1015,17 @@ export const MessManagementPage: React.FC<MessManagementPageProps> = () => {
               </div>
 
               {/* Hostel Block Selector */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-                <label style={{ fontSize: '0.75rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Hostel Block</label>
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', backgroundColor: '#F8FAFC', border: '1px solid #CBD5E1', borderRadius: '8px', padding: '0.45rem 0.75rem', boxShadow: '0 1px 2px rgba(0,0,0,0.03)' }}>
-                  <Filter size={15} style={{ color: '#151B54' }} />
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
+                <label style={{ fontSize: '0.725rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Hostel Block</label>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', backgroundColor: '#F8FAFC', border: '1px solid #CBD5E1', borderRadius: '8px', padding: '0 0.75rem', height: '40px', boxShadow: '0 1px 2px rgba(0,0,0,0.02)' }}>
+                  <Filter size={15} style={{ color: '#2563EB', flexShrink: 0 }} />
                   <select
                     value={markingBlock}
                     onChange={(e) => {
                       setMarkingBlock(e.target.value);
                       setMarkingPage(1);
                     }}
-                    style={{ border: 'none', background: 'transparent', outline: 'none', fontSize: '0.875rem', fontWeight: 600, color: '#0F172A', cursor: 'pointer' }}
+                    style={{ border: 'none', background: 'transparent', outline: 'none', fontSize: '0.85rem', fontWeight: 600, color: '#0F172A', cursor: 'pointer', height: '100%' }}
                     aria-label="Filter by Block"
                   >
                     <option value="ALL">🏢 All Blocks</option>
@@ -1042,65 +1041,93 @@ export const MessManagementPage: React.FC<MessManagementPageProps> = () => {
             </div>
 
             {/* Search Box & Quick Batch Action */}
-            <div style={{ display: 'flex', alignItems: 'flex-end', gap: '0.75rem', flexWrap: 'wrap', marginLeft: 'auto' }}>
-              <div className="campusly-search-input-group" style={{ minWidth: '280px' }}>
-                <Search size={18} className="campusly-search-icon" />
-                <input
-                  type="text"
-                  className="campusly-search-input"
-                  placeholder="Search by name, email, or ID..."
-                  value={markingSearch}
-                  onChange={(e) => {
-                    setMarkingSearch(e.target.value);
-                    setMarkingPage(1);
-                  }}
-                  aria-label="Search students by name, email or ID"
-                />
+            <div style={{ display: 'flex', alignItems: 'flex-end', gap: '0.85rem', flexWrap: 'wrap', marginLeft: 'auto' }}>
+              
+              {/* Search Box */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
+                <label style={{ fontSize: '0.725rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Search Resident</label>
+                <div className="campusly-search-input-group" style={{ minWidth: '260px', position: 'relative' }}>
+                  <Search size={16} className="campusly-search-icon" style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: '#64748B', pointerEvents: 'none' }} />
+                  <input
+                    type="text"
+                    className="campusly-search-input"
+                    placeholder="Search by name, email, or ID..."
+                    value={markingSearch}
+                    onChange={(e) => {
+                      setMarkingSearch(e.target.value);
+                      setMarkingPage(1);
+                    }}
+                    style={{ height: '40px', borderRadius: '8px', border: '1px solid #CBD5E1', paddingLeft: '2.4rem', fontSize: '0.85rem' }}
+                    aria-label="Search students by name, email or ID"
+                  />
+                </div>
               </div>
 
-              <button
-                type="button"
-                className="btn-mark-ate"
-                onClick={handleMarkAllIndentedAte}
-                disabled={!markingData || markingData.students.length === 0}
-                style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', padding: '0.5rem 0.85rem', height: '38px', borderRadius: '8px', fontWeight: 700 }}
-              >
-                <Check size={16} />
-                <span>Mark All Indented</span>
-              </button>
+              {/* Batch Action Button */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
+                <label style={{ fontSize: '0.725rem', fontWeight: 700, color: 'transparent', userSelect: 'none' }}>Action</label>
+                <button
+                  type="button"
+                  className="btn-mark-ate"
+                  onClick={handleMarkAllIndentedAte}
+                  disabled={!markingData || markingData.students.length === 0}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '0.4rem',
+                    padding: '0 1rem',
+                    height: '40px',
+                    borderRadius: '8px',
+                    fontWeight: 700,
+                    fontSize: '0.85rem',
+                    backgroundColor: '#10B981',
+                    color: '#FFFFFF',
+                    border: 'none',
+                    cursor: 'pointer',
+                    boxShadow: '0 1px 2px rgba(16, 185, 129, 0.2)',
+                    transition: 'all 0.15s ease'
+                  }}
+                >
+                  <Check size={16} />
+                  <span>Mark All Indented</span>
+                </button>
+              </div>
+
             </div>
           </div>
 
-          {/* Metric Summary Cards (Deep Navy CampusStay Theme #151B54) */}
+          {/* Metric Summary Cards (Modern Clean Light Cards with Vibrant Accents) */}
           {markingData?.summary && (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '1rem', padding: '1rem 1.25rem 0.5rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: '1rem', padding: '0.75rem 0 0.5rem' }}>
               {/* Total Eligible Card */}
               <div
                 onClick={() => { setMarkingIndentFilter('ALL'); setMarkingAttStatusFilter('ALL'); setMarkingPage(1); }}
                 style={{
-                  backgroundColor: '#151B54',
-                  color: 'white',
+                  backgroundColor: '#FFFFFF',
+                  border: '1px solid #E2E8F0',
                   borderRadius: '12px',
                   padding: '1.15rem 1.25rem',
                   display: 'flex',
                   flexDirection: 'column',
-                  gap: '0.35rem',
+                  gap: '0.4rem',
                   cursor: 'pointer',
-                  boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
-                  outline: markingIndentFilter === 'ALL' && markingAttStatusFilter === 'ALL' ? '3px solid #38BDF8' : 'none',
+                  boxShadow: '0 2px 8px rgba(15, 23, 42, 0.05)',
+                  borderTop: '4px solid #0284C7',
+                  outline: markingIndentFilter === 'ALL' && markingAttStatusFilter === 'ALL' ? '2px solid #0284C7' : 'none',
                   transition: 'all 0.15s ease'
                 }}
                 title="Click to view All Students"
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#94A3B8', textTransform: 'uppercase', letterSpacing: '0.04em' }}>TOTAL ELIGIBLE</span>
-                  <Users size={16} style={{ color: '#38BDF8' }} />
+                  <span style={{ fontSize: '0.775rem', fontWeight: 700, color: '#0284C7', textTransform: 'uppercase', letterSpacing: '0.04em' }}>TOTAL ELIGIBLE</span>
+                  <Users size={16} style={{ color: '#0284C7' }} />
                 </div>
-                <span style={{ fontSize: '2.2rem', fontWeight: 800, color: '#FFFFFF', letterSpacing: '-0.02em', lineHeight: 1 }}>{markingData.summary.totalStudents}</span>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', fontWeight: 600, paddingTop: '0.4rem', marginTop: '0.2rem', borderTop: '1px solid rgba(255,255,255,0.12)', gap: '0.25rem', flexWrap: 'wrap' }}>
-                  <span style={{ color: '#38BDF8' }}>✓ Indented: {markingData.summary.indentMarkedCount}</span>
-                  <span style={{ color: '#C084FC' }}>🚫 Skipped: {markingData.summary.indentSkippedCount || 0}</span>
-                  <span style={{ color: '#94A3B8' }}>✗ No Indent: {markingData.summary.noIndentCount}</span>
+                <span style={{ fontSize: '2.2rem', fontWeight: 800, color: '#0F172A', letterSpacing: '-0.02em', lineHeight: 1 }}>{markingData.summary.totalStudents}</span>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', fontWeight: 600, paddingTop: '0.5rem', marginTop: '0.2rem', borderTop: '1px solid #F1F5F9', gap: '0.25rem', flexWrap: 'wrap' }}>
+                  <span style={{ color: '#0284C7' }}>✓ Indented: {markingData.summary.indentMarkedCount}</span>
+                  <span style={{ color: '#7C3AED' }}>🚫 Skipped: {markingData.summary.indentSkippedCount || 0}</span>
+                  <span style={{ color: '#64748B' }}>✗ No Indent: {markingData.summary.noIndentCount}</span>
                 </div>
               </div>
 
@@ -1108,29 +1135,29 @@ export const MessManagementPage: React.FC<MessManagementPageProps> = () => {
               <div
                 onClick={() => { setMarkingAttStatusFilter('ATE'); setMarkingIndentFilter('ALL'); setMarkingPage(1); }}
                 style={{
-                  backgroundColor: '#151B54',
-                  color: 'white',
+                  backgroundColor: '#FFFFFF',
+                  border: '1px solid #E2E8F0',
                   borderRadius: '12px',
                   padding: '1.15rem 1.25rem',
                   display: 'flex',
                   flexDirection: 'column',
-                  gap: '0.35rem',
+                  gap: '0.4rem',
                   cursor: 'pointer',
-                  boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
-                  borderLeft: '4px solid #10B981',
-                  outline: markingAttStatusFilter === 'ATE' ? '3px solid #10B981' : 'none',
+                  boxShadow: '0 2px 8px rgba(15, 23, 42, 0.05)',
+                  borderTop: '4px solid #10B981',
+                  outline: markingAttStatusFilter === 'ATE' ? '2px solid #10B981' : 'none',
                   transition: 'all 0.15s ease'
                 }}
                 title="Click to view Attended (Ate)"
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#A7F3D0', textTransform: 'uppercase', letterSpacing: '0.04em' }}>✓ ATE / ALLOWED</span>
+                  <span style={{ fontSize: '0.775rem', fontWeight: 700, color: '#059669', textTransform: 'uppercase', letterSpacing: '0.04em' }}>✓ ATE / ALLOWED</span>
                   <CheckCircle2 size={16} style={{ color: '#10B981' }} />
                 </div>
-                <span style={{ fontSize: '2.2rem', fontWeight: 800, color: '#10B981', letterSpacing: '-0.02em', lineHeight: 1 }}>{markingData.summary.ateCount}</span>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', fontWeight: 600, paddingTop: '0.4rem', marginTop: '0.2rem', borderTop: '1px solid rgba(255,255,255,0.12)' }}>
-                  <span style={{ color: '#34D399' }}>Consumed</span>
-                  <span style={{ color: '#A7F3D0' }}>
+                <span style={{ fontSize: '2.2rem', fontWeight: 800, color: '#059669', letterSpacing: '-0.02em', lineHeight: 1 }}>{markingData.summary.ateCount}</span>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', fontWeight: 600, paddingTop: '0.5rem', marginTop: '0.2rem', borderTop: '1px solid #F1F5F9' }}>
+                  <span style={{ color: '#059669' }}>Consumed</span>
+                  <span style={{ color: '#047857', fontWeight: 700 }}>
                     {markingData.summary.totalStudents > 0 ? Math.round((markingData.summary.ateCount / markingData.summary.totalStudents) * 100) : 0}%
                   </span>
                 </div>
@@ -1140,29 +1167,29 @@ export const MessManagementPage: React.FC<MessManagementPageProps> = () => {
               <div
                 onClick={() => { setMarkingAttStatusFilter('DID_NOT_EAT'); setMarkingIndentFilter('ALL'); setMarkingPage(1); }}
                 style={{
-                  backgroundColor: '#151B54',
-                  color: 'white',
+                  backgroundColor: '#FFFFFF',
+                  border: '1px solid #E2E8F0',
                   borderRadius: '12px',
                   padding: '1.15rem 1.25rem',
                   display: 'flex',
                   flexDirection: 'column',
-                  gap: '0.35rem',
+                  gap: '0.4rem',
                   cursor: 'pointer',
-                  boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
-                  borderLeft: '4px solid #EF4444',
-                  outline: markingAttStatusFilter === 'DID_NOT_EAT' ? '3px solid #EF4444' : 'none',
+                  boxShadow: '0 2px 8px rgba(15, 23, 42, 0.05)',
+                  borderTop: '4px solid #EF4444',
+                  outline: markingAttStatusFilter === 'DID_NOT_EAT' ? '2px solid #EF4444' : 'none',
                   transition: 'all 0.15s ease'
                 }}
                 title="Click to view Absent (Did Not Eat)"
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#FCA5A5', textTransform: 'uppercase', letterSpacing: '0.04em' }}>✗ ABSENT (NOT EAT)</span>
+                  <span style={{ fontSize: '0.775rem', fontWeight: 700, color: '#DC2626', textTransform: 'uppercase', letterSpacing: '0.04em' }}>✗ ABSENT (NOT EAT)</span>
                   <Slash size={16} style={{ color: '#EF4444' }} />
                 </div>
-                <span style={{ fontSize: '2.2rem', fontWeight: 800, color: '#F87171', letterSpacing: '-0.02em', lineHeight: 1 }}>{markingData.summary.didNotEatCount}</span>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', fontWeight: 600, paddingTop: '0.4rem', marginTop: '0.2rem', borderTop: '1px solid rgba(255,255,255,0.12)' }}>
-                  <span style={{ color: '#F87171' }}>Did Not Eat</span>
-                  <span style={{ color: '#FCA5A5' }}>
+                <span style={{ fontSize: '2.2rem', fontWeight: 800, color: '#DC2626', letterSpacing: '-0.02em', lineHeight: 1 }}>{markingData.summary.didNotEatCount}</span>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', fontWeight: 600, paddingTop: '0.5rem', marginTop: '0.2rem', borderTop: '1px solid #F1F5F9' }}>
+                  <span style={{ color: '#DC2626' }}>Did Not Eat</span>
+                  <span style={{ color: '#B91C1C', fontWeight: 700 }}>
                     {markingData.summary.totalStudents > 0 ? Math.round((markingData.summary.didNotEatCount / markingData.summary.totalStudents) * 100) : 0}%
                   </span>
                 </div>
@@ -1172,29 +1199,29 @@ export const MessManagementPage: React.FC<MessManagementPageProps> = () => {
               <div
                 onClick={() => { setMarkingAttStatusFilter('PENDING'); setMarkingIndentFilter('ALL'); setMarkingPage(1); }}
                 style={{
-                  backgroundColor: '#151B54',
-                  color: 'white',
+                  backgroundColor: '#FFFFFF',
+                  border: '1px solid #E2E8F0',
                   borderRadius: '12px',
                   padding: '1.15rem 1.25rem',
                   display: 'flex',
                   flexDirection: 'column',
-                  gap: '0.35rem',
+                  gap: '0.4rem',
                   cursor: 'pointer',
-                  boxShadow: '0 4px 6px -1px rgba(0, 0, 0, 0.1)',
-                  borderLeft: '4px solid #F59E0B',
-                  outline: markingAttStatusFilter === 'PENDING' ? '3px solid #F59E0B' : 'none',
+                  boxShadow: '0 2px 8px rgba(15, 23, 42, 0.05)',
+                  borderTop: '4px solid #F59E0B',
+                  outline: markingAttStatusFilter === 'PENDING' ? '2px solid #F59E0B' : 'none',
                   transition: 'all 0.15s ease'
                 }}
                 title="Click to view Pending"
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontSize: '0.8rem', fontWeight: 700, color: '#FDE68A', textTransform: 'uppercase', letterSpacing: '0.04em' }}>○ PENDING</span>
+                  <span style={{ fontSize: '0.775rem', fontWeight: 700, color: '#D97706', textTransform: 'uppercase', letterSpacing: '0.04em' }}>○ PENDING</span>
                   <Clock size={16} style={{ color: '#F59E0B' }} />
                 </div>
-                <span style={{ fontSize: '2.2rem', fontWeight: 800, color: '#FBBF24', letterSpacing: '-0.02em', lineHeight: 1 }}>{markingData.summary.pendingCount}</span>
-                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', fontWeight: 600, paddingTop: '0.4rem', marginTop: '0.2rem', borderTop: '1px solid rgba(255,255,255,0.12)' }}>
-                  <span style={{ color: '#FBBF24' }}>Awaiting Action</span>
-                  <span style={{ color: '#FDE68A' }}>
+                <span style={{ fontSize: '2.2rem', fontWeight: 800, color: '#D97706', letterSpacing: '-0.02em', lineHeight: 1 }}>{markingData.summary.pendingCount}</span>
+                <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.75rem', fontWeight: 600, paddingTop: '0.5rem', marginTop: '0.2rem', borderTop: '1px solid #F1F5F9' }}>
+                  <span style={{ color: '#D97706' }}>Awaiting Action</span>
+                  <span style={{ color: '#B45309', fontWeight: 700 }}>
                     {markingData.summary.totalStudents > 0 ? Math.round((markingData.summary.pendingCount / markingData.summary.totalStudents) * 100) : 0}%
                   </span>
                 </div>
@@ -2552,9 +2579,9 @@ export const MessManagementPage: React.FC<MessManagementPageProps> = () => {
               {/* Attendance Log Items */}
               {attendanceData.data.length === 0 ? (
                 <div className="allocation-empty-state">
-                  <Fingerprint size={40} style={{ color: '#94A3B8' }} />
+                  <Users size={40} style={{ color: '#94A3B8' }} />
                   <h3 className="empty-state-title">No attendance records found</h3>
-                  <p className="empty-state-desc">No verification scans matched the current filters or query.</p>
+                  <p className="empty-state-desc">No attendance entries matched the current filters or query.</p>
                 </div>
               ) : (
                 <div className="attendance-logs-list">
@@ -2584,8 +2611,8 @@ export const MessManagementPage: React.FC<MessManagementPageProps> = () => {
                       </div>
 
                       <div className="attendance-log-right">
-                        <span className="badge-biometric">
-                          <Fingerprint size={12} />
+                        <span className="badge-verified" style={{ background: '#F1F5F9', color: '#475569', fontSize: '0.72rem', fontWeight: 600, padding: '3px 8px', borderRadius: '6px', display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
+                          <CheckCircle2 size={12} />
                           <span>{log.badge}</span>
                         </span>
 

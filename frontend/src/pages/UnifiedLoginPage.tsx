@@ -11,6 +11,8 @@ import {
   Sparkles,
   ArrowRight,
   AlertCircle,
+  Key,
+  CheckCircle2,
 } from 'lucide-react';
 
 
@@ -103,7 +105,8 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!identifier.trim()) {
+    const cleanId = identifier.trim();
+    if (!cleanId) {
       setError('Please enter your Username or JNTU No.');
       return;
     }
@@ -125,52 +128,97 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
     };
 
     try {
-      // First attempt authentication via management endpoint (for staff/wardens/admin)
-      let response = await fetch('/api/management/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username: identifier, password }),
-      }).catch(() => null);
+      // Determine target login endpoint (Student vs Management)
+      const isStudentFormat =
+        selectedDemoRole === 'STUDENT' ||
+        /^[0-9]{2}[0-9A-Za-z]{8,10}$/i.test(cleanId) ||
+        (!/^(ADMIN|CW_|WARDEN_|OFFICE_|SUPPORT_)/i.test(cleanId) &&
+          !cleanId.includes('ADMIN') &&
+          !cleanId.includes('WARDEN') &&
+          !cleanId.includes('OFFICE'));
+
+      let response: Response | null = null;
+      let data: any = null;
+
+      if (isStudentFormat) {
+        // Attempt student login first
+        response = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ jntuNo: cleanId, password }),
+        }).catch(() => null);
+
+        data = response ? await safeParseJson(response) : null;
+
+        // Fallback to management if student login fails
+        if (!response?.ok || !data?.success) {
+          const mgmtRes = await fetch('/api/management/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ username: cleanId, password }),
+          }).catch(() => null);
+
+          if (mgmtRes) {
+            const mgmtData = await safeParseJson(mgmtRes);
+            if (mgmtRes.ok && mgmtData?.success) {
+              response = mgmtRes;
+              data = mgmtData;
+            } else if (!response || (!data?.message && mgmtData?.message)) {
+              response = mgmtRes;
+              data = mgmtData;
+            }
+          }
+        }
+      } else {
+        // Attempt management staff login first
+        response = await fetch('/api/management/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: cleanId, password }),
+        }).catch(() => null);
+
+        data = response ? await safeParseJson(response) : null;
+
+        // Fallback to student login if management login fails
+        if (!response?.ok || !data?.success) {
+          const stRes = await fetch('/api/auth/login', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ jntuNo: cleanId, password }),
+          }).catch(() => null);
+
+          if (stRes) {
+            const stData = await safeParseJson(stRes);
+            if (stRes.ok && stData?.success) {
+              response = stRes;
+              data = stData;
+            } else if (!response || (!data?.message && stData?.message)) {
+              response = stRes;
+              data = stData;
+            }
+          }
+        }
+      }
 
       if (!response) {
         throw new Error('Backend server connection failed. Please ensure the backend server is running on port 5001.');
       }
 
-      let data = await safeParseJson(response);
-
-      // If management login returned 403 (student attempting management login) or invalid management response, try student login
-      if (!response.ok || !data || (data.message && (data.message.includes('Student accounts') || data.message.includes('Invalid management')))) {
-        const studentRes = await fetch('/api/auth/login', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ jntuNo: identifier, password }),
-        }).catch(() => null);
-
-        if (studentRes) {
-          const studentData = await safeParseJson(studentRes);
-          if (studentRes.ok && studentData?.success) {
-            response = studentRes;
-            data = studentData;
-          } else if (studentData?.message) {
-            data = studentData;
-            response = studentRes;
-          }
-        }
-      }
-
       if (!response.ok || !data || !data.success) {
-        throw new Error(data?.message || 'Invalid credentials. Please verify your login ID and password.');
+        throw new Error(data?.message || 'Invalid login credentials. Please verify your login ID and password.');
       }
 
       const token = data.token;
       const user = data.user;
       const role = user.role || 'STUDENT';
 
-      // Store authoritative token in appropriate storage key
+      // Store authoritative token in appropriate storage key and purge opposite portal token
       if (role === 'STUDENT') {
         localStorage.setItem('hms_student_auth_token', token);
+        localStorage.removeItem('hms_management_auth_token');
       } else {
         localStorage.setItem('hms_management_auth_token', token);
+        localStorage.removeItem('hms_student_auth_token');
       }
 
       onLoginSuccess(role, token);
@@ -187,7 +235,7 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
       width: '100%',
       minHeight: '100vh',
       background: '#FFFFFF',
-      fontFamily: "'Poppins', sans-serif",
+      fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif",
     }}>
       {/* ─── LEFT: Form Panel ───────────────────────────────────── */}
       <div className="campusstay-form-panel" style={{
@@ -247,6 +295,27 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
             </div>
           )}
 
+          {/* Active Demo Account Info Banner */}
+          {!error && selectedDemoRole && (
+            <div style={{
+              background: '#F0FDF4',
+              border: '1px solid #86EFAC',
+              borderRadius: '10px',
+              padding: '0.65rem 0.9rem',
+              marginBottom: '1.25rem',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.5rem',
+              fontSize: '0.8rem',
+              color: '#166534',
+            }}>
+              <CheckCircle2 size={16} color="#16A34A" style={{ flexShrink: 0 }} />
+              <span>
+                Loaded <strong>{DEMO_CREDENTIALS.find(c => c.roleBadge === selectedDemoRole)?.roleLabel || selectedDemoRole}</strong> credentials. Password: <code style={{ fontFamily: 'monospace', fontWeight: 700, background: '#DCFCE7', padding: '1px 5px', borderRadius: '4px' }}>Password@123</code>
+              </span>
+            </div>
+          )}
+
           {/* Login Form */}
           <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
             <div>
@@ -270,7 +339,7 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
                     background: '#FFFFFF',
                     outline: 'none',
                     transition: 'border-color 0.2s, box-shadow 0.2s',
-                    fontFamily: "'Poppins', sans-serif",
+                    fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif",
                     boxSizing: 'border-box',
                   }}
                   onFocus={(e) => {
@@ -306,7 +375,7 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
                     background: '#FFFFFF',
                     outline: 'none',
                     transition: 'border-color 0.2s, box-shadow 0.2s',
-                    fontFamily: "'Poppins', sans-serif",
+                    fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif",
                     boxSizing: 'border-box',
                   }}
                   onFocus={(e) => {
@@ -357,7 +426,7 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
                 justifyContent: 'center',
                 gap: '0.5rem',
                 transition: 'all 0.2s',
-                fontFamily: "'Poppins', sans-serif",
+                fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif",
                 letterSpacing: '0.01em',
                 marginTop: '0.4rem',
               }}
@@ -376,33 +445,49 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
           {/* Quick Demo Selector Chips */}
           <div style={{ marginTop: '1.5rem', paddingTop: '1.25rem', borderTop: '1px solid #F3F4F6' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.75rem' }}>
-              <Sparkles size={15} color="#5B4FCF" />
-              <span style={{ fontSize: '0.75rem', fontWeight: 600, color: '#5B4FCF', textTransform: 'uppercase', letterSpacing: '0.03em' }}>
-                Quick Demo Accounts
+              <Sparkles size={15} color="#4F46E5" />
+              <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#4F46E5', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                QUICK DEMO ACCOUNTS
               </span>
             </div>
 
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '0.5rem' }}>
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '0.6rem' }}>
               {DEMO_CREDENTIALS.map((cred) => {
-                const isSelected = selectedDemoRole === cred.roleBadge;
+                const IconComponent = cred.icon;
+                const isSelected = selectedDemoRole === cred.roleBadge || identifier === cred.username;
                 return (
                   <button
                     key={cred.roleBadge}
                     type="button"
                     onClick={() => handleSelectDemo(cred)}
                     style={{
-                      padding: '0.5rem 0.75rem',
-                      borderRadius: '8px',
-                      border: isSelected ? '1.5px solid #5B4FCF' : '1px solid #E5E7EB',
-                      background: isSelected ? '#F5F3FF' : '#F9FAFB',
+                      padding: '0.65rem 0.85rem',
+                      borderRadius: '10px',
+                      border: isSelected ? `2px solid ${cred.color}` : '1px solid #E5E7EB',
+                      backgroundColor: isSelected ? cred.bgLight : '#FFFFFF',
                       cursor: 'pointer',
                       textAlign: 'left',
-                      transition: 'all 0.15s ease',
+                      transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
                       fontSize: '0.75rem',
+                      boxShadow: isSelected ? `0 4px 12px ${cred.color}20` : '0 1px 3px rgba(0,0,0,0.03)',
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '0.2rem',
+                      transform: isSelected ? 'translateY(-1px)' : 'none',
                     }}
                   >
-                    <div style={{ fontWeight: 600, color: '#111827' }}>{cred.roleLabel}</div>
-                    <div style={{ color: '#6B7280', fontSize: '0.7rem' }}>{cred.username}</div>
+                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                      <span style={{ fontWeight: 700, color: isSelected ? cred.color : '#1F2937', fontSize: '0.825rem' }}>{cred.roleLabel}</span>
+                      <IconComponent size={15} color={isSelected ? cred.color : '#9CA3AF'} />
+                    </div>
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', marginTop: '3px' }}>
+                      <div style={{ color: isSelected ? cred.color : '#4B5563', fontSize: '0.725rem', fontFamily: 'monospace', fontWeight: 600 }}>
+                        {cred.username}
+                      </div>
+                      <div style={{ color: '#059669', fontSize: '0.7rem', fontFamily: 'monospace', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '3px' }}>
+                        <Key size={11} /> Password@123
+                      </div>
+                    </div>
                   </button>
                 );
               })}

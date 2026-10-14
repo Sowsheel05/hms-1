@@ -8,6 +8,14 @@ import {
 import { complaintEventsService } from '../services/events.service';
 import { monthlyFeeService } from '../services/monthly-fee.service';
 
+import {
+  resolveEffectiveScope,
+  buildBlockScopeCondition,
+  buildRoomScopeCondition,
+  buildRoomAllocationScopeCondition,
+  buildStudentScopeCondition,
+} from '../utils/hostel-scope.utils';
+
 const roomManagementRouter = Router();
 const roomAllocationRouter = Router();
 
@@ -30,22 +38,32 @@ export const formatRoomTypeClean = (roomType?: string | null): string => {
  */
 roomManagementRouter.get('/', async (req: AuthenticatedManagementRequest, res: Response): Promise<void> => {
   try {
-    const { blockId, block, status, occupancy, search, roomNumber } = req.query;
+    const { blockId, block, status, occupancy, search, roomNumber, gender } = req.query;
 
     const whereClause: any = {};
+
+    // Authoritative Hostel Scoping (Boys vs Girls segregation)
+    const effectiveScope = resolveEffectiveScope(req.managementUser?.hostelScope, gender as string);
+    const scopeBlockCond = buildBlockScopeCondition(effectiveScope);
+    if (scopeBlockCond) {
+      whereClause.block = scopeBlockCond;
+    }
 
     // Block filter (by ID or code/name)
     if (typeof blockId === 'string' && blockId.trim()) {
       whereClause.blockId = blockId.trim();
     } else if (typeof block === 'string' && block.trim() && block.trim().toUpperCase() !== 'ALL') {
       const bTerm = block.trim();
-      whereClause.block = {
+      const explicitBlockFilter = {
         OR: [
           { id: bTerm },
           { code: { equals: bTerm, mode: 'insensitive' } },
           { name: { equals: bTerm, mode: 'insensitive' } },
         ],
       };
+      whereClause.block = scopeBlockCond
+        ? { AND: [scopeBlockCond, explicitBlockFilter] }
+        : explicitBlockFilter;
     }
 
     // Status filter
@@ -967,51 +985,55 @@ function decodeAcademicInfo(jntuNo: string) {
  */
 roomAllocationRouter.get('/pending', async (req: AuthenticatedManagementRequest, res: Response): Promise<void> => {
   try {
-    const { search, block, roomType, biometricStatus, branch } = req.query;
+    const { search, block, roomType, biometricStatus, branch, gender } = req.query;
     const page = Math.max(1, parseInt(req.query.page as string, 10) || 1);
     const limit = Math.max(1, Math.min(50, parseInt(req.query.limit as string, 10) || 10));
     const skip = (page - 1) * limit;
 
-    // Total un-filtered pending count from PostgreSQL (includes public student registrations)
+    // Authoritative Hostel Scoping (Boys vs Girls segregation)
+    const effectiveScope = resolveEffectiveScope(req.managementUser?.hostelScope, gender as string);
+    const scopeStudentCond = buildStudentScopeCondition(effectiveScope);
+
+    // Total un-filtered pending count from PostgreSQL within active scope
     const totalPendingCount = await prisma.student.count({
       where: {
         role: 'STUDENT',
         allocationStatus: 'PENDING',
-        isActive: true,
+        ...(scopeStudentCond ? scopeStudentCond : {}),
       },
     });
 
-    const whereClause: any = {
-      role: 'STUDENT',
-      allocationStatus: 'PENDING',
-      isActive: true,
-    };
+    const andConditions: any[] = [];
+    if (scopeStudentCond) {
+      andConditions.push(scopeStudentCond);
+    }
 
     if (typeof search === 'string' && search.trim()) {
       const term = search.trim();
-      whereClause.OR = [
-        { name: { contains: term, mode: 'insensitive' } },
-        { jntuNo: { contains: term, mode: 'insensitive' } },
-        { email: { contains: term, mode: 'insensitive' } },
-        {
-          hostelApplications: {
-            some: {
-              OR: [
-                { applicationNumber: { contains: term, mode: 'insensitive' } },
-                { branch: { contains: term, mode: 'insensitive' } },
-                { guardianName: { contains: term, mode: 'insensitive' } },
-                { phone: { contains: term, mode: 'insensitive' } },
-              ],
+      andConditions.push({
+        OR: [
+          { name: { contains: term, mode: 'insensitive' } },
+          { jntuNo: { contains: term, mode: 'insensitive' } },
+          { email: { contains: term, mode: 'insensitive' } },
+          {
+            hostelApplications: {
+              some: {
+                OR: [
+                  { applicationNumber: { contains: term, mode: 'insensitive' } },
+                  { branch: { contains: term, mode: 'insensitive' } },
+                  { guardianName: { contains: term, mode: 'insensitive' } },
+                  { phone: { contains: term, mode: 'insensitive' } },
+                ],
+              },
             },
           },
-        },
-      ];
+        ],
+      });
     }
 
     if (typeof block === 'string' && block.trim() && block.trim().toUpperCase() !== 'ALL') {
       const bTerm = block.trim();
-      whereClause.OR = [
-        ...(whereClause.OR || []),
+      const blockSubConditions: any[] = [
         { blockName: { contains: bTerm, mode: 'insensitive' } },
         {
           hostelApplications: {
@@ -1021,12 +1043,28 @@ roomAllocationRouter.get('/pending', async (req: AuthenticatedManagementRequest,
           },
         },
       ];
+
+      // Flexible block alias matching (e.g. BH -> Boys, GH -> Girls)
+      if (/bh|boy/i.test(bTerm)) {
+        blockSubConditions.push(
+          { hostelApplications: { some: { preferredBlock: { contains: 'boy', mode: 'insensitive' } } } },
+          { hostelApplications: { some: { gender: { equals: 'Male', mode: 'insensitive' } } } }
+        );
+      } else if (/gh|girl/i.test(bTerm)) {
+        blockSubConditions.push(
+          { hostelApplications: { some: { preferredBlock: { contains: 'girl', mode: 'insensitive' } } } },
+          { hostelApplications: { some: { gender: { equals: 'Female', mode: 'insensitive' } } } }
+        );
+      }
+
+      andConditions.push({ OR: blockSubConditions });
     }
 
     if (typeof roomType === 'string' && roomType.trim() && roomType.trim().toUpperCase() !== 'ALL') {
       const rtTerm = roomType.trim();
-      whereClause.OR = [
-        ...(whereClause.OR || []),
+      const numMatch = rtTerm.match(/\d+/);
+
+      const roomTypeSubConditions: any[] = [
         { roomType: { contains: rtTerm, mode: 'insensitive' } },
         {
           hostelApplications: {
@@ -1036,14 +1074,55 @@ roomAllocationRouter.get('/pending', async (req: AuthenticatedManagementRequest,
           },
         },
       ];
+
+      if (numMatch) {
+        const sharingDigit = numMatch[0];
+        const sharingInt = parseInt(sharingDigit, 10);
+        roomTypeSubConditions.push(
+          { roomCapacity: sharingInt },
+          { roomType: { contains: sharingDigit, mode: 'insensitive' } },
+          {
+            hostelApplications: {
+              some: {
+                preferredRoomType: { contains: sharingDigit, mode: 'insensitive' },
+              },
+            },
+          }
+        );
+      }
+
+      if (/non-ac/i.test(rtTerm)) {
+        roomTypeSubConditions.push(
+          { roomType: { contains: 'non-ac', mode: 'insensitive' } },
+          { hostelApplications: { some: { preferredRoomType: { contains: 'non-ac', mode: 'insensitive' } } } }
+        );
+      } else if (/\bac\b/i.test(rtTerm)) {
+        roomTypeSubConditions.push(
+          { roomType: { contains: 'AC', mode: 'insensitive' } },
+          { hostelApplications: { some: { preferredRoomType: { contains: 'AC', mode: 'insensitive' } } } }
+        );
+      }
+
+      andConditions.push({ OR: roomTypeSubConditions });
     }
 
     if (typeof branch === 'string' && branch.trim() && branch.trim().toUpperCase() !== 'ALL') {
-      whereClause.hostelApplications = {
-        some: {
-          branch: { contains: branch.trim(), mode: 'insensitive' },
+      andConditions.push({
+        hostelApplications: {
+          some: {
+            branch: { contains: branch.trim(), mode: 'insensitive' },
+          },
         },
-      };
+      });
+    }
+
+    const whereClause: any = {
+      role: 'STUDENT',
+      allocationStatus: 'PENDING',
+    };
+
+    if (andConditions.length > 0) {
+      whereClause.AND = andConditions;
     }
 
     const [filteredCount, students] = await Promise.all([
@@ -1500,9 +1579,16 @@ roomAllocationRouter.get('/eligible-students', async (req: AuthenticatedManageme
  */
 roomAllocationRouter.get('/', async (req: AuthenticatedManagementRequest, res: Response): Promise<void> => {
   try {
-    const { roomId, studentId, status, search } = req.query;
+    const { roomId, studentId, status, search, gender } = req.query;
 
     const whereClause: any = {};
+
+    // Authoritative Hostel Scoping (Boys vs Girls segregation)
+    const effectiveScope = resolveEffectiveScope(req.managementUser?.hostelScope, gender as string);
+    const scopeAllocCond = buildRoomAllocationScopeCondition(effectiveScope);
+    if (scopeAllocCond) {
+      whereClause.AND = [scopeAllocCond];
+    }
 
     if (typeof roomId === 'string' && roomId.trim()) {
       whereClause.roomId = roomId.trim();
@@ -1518,12 +1604,15 @@ roomAllocationRouter.get('/', async (req: AuthenticatedManagementRequest, res: R
 
     if (typeof search === 'string' && search.trim()) {
       const term = search.trim();
-      whereClause.OR = [
-        { student: { name: { contains: term, mode: 'insensitive' } } },
-        { student: { jntuNo: { contains: term, mode: 'insensitive' } } },
-        { room: { roomNumber: { contains: term, mode: 'insensitive' } } },
-        { room: { block: { name: { contains: term, mode: 'insensitive' } } } },
-      ];
+      const searchCond = {
+        OR: [
+          { student: { name: { contains: term, mode: 'insensitive' } } },
+          { student: { jntuNo: { contains: term, mode: 'insensitive' } } },
+          { room: { roomNumber: { contains: term, mode: 'insensitive' } } },
+          { room: { block: { name: { contains: term, mode: 'insensitive' } } } },
+        ],
+      };
+      whereClause.AND = [...(whereClause.AND || []), searchCond];
     }
 
     const allocations = await prisma.roomAllocation.findMany({
@@ -1784,6 +1873,19 @@ roomAllocationRouter.post('/', async (req: AuthenticatedManagementRequest, res: 
     });
 
     // 10. Dispatch SSE events
+    complaintEventsService.emitManagementDashboardUpdate({
+      type: 'STUDENT_ALLOCATED',
+      timestamp: new Date().toISOString(),
+      details: {
+        roomId: rId,
+        studentId: sId,
+        allocationId: allocationResult.id,
+        roomNumber: allocationResult.room.roomNumber,
+        blockName: allocationResult.room.block.name,
+        bedNumber: allocationResult.bedNumber,
+      },
+    });
+
     complaintEventsService.emitRoomEventToStudent(sId, {
       type: 'STUDENT_ALLOCATED',
       roomId: rId,
@@ -1910,6 +2012,19 @@ roomAllocationRouter.post('/:id/vacate', async (req: AuthenticatedManagementRequ
     });
 
     // Realtime SSE event
+    complaintEventsService.emitManagementDashboardUpdate({
+      type: 'STUDENT_VACATED',
+      timestamp: new Date().toISOString(),
+      details: {
+        roomId: result.roomId,
+        studentId: result.studentId,
+        allocationId: id,
+        studentName: result.studentName,
+        roomNumber: result.roomNumber,
+        blockName: result.blockName,
+      },
+    });
+
     complaintEventsService.emitRoomEventToStudent(result.studentId, {
       type: 'STUDENT_VACATED',
       roomId: result.roomId,
@@ -2115,6 +2230,21 @@ roomAllocationRouter.post('/:id/reallocate', async (req: AuthenticatedManagement
     });
 
     // Realtime SSE event
+    complaintEventsService.emitManagementDashboardUpdate({
+      type: 'STUDENT_REALLOCATED',
+      timestamp: new Date().toISOString(),
+      details: {
+        roomId: result.targetRoomId,
+        studentId: result.studentId,
+        allocationId: result.newAllocation.id,
+        studentName: result.studentName,
+        oldRoomNumber: result.oldRoomNumber,
+        newRoomNumber: result.newRoomNumber,
+        newBlockName: result.newBlockName,
+        newBedNumber: result.newBedNumber,
+      },
+    });
+
     complaintEventsService.emitRoomEventToStudent(result.studentId, {
       type: 'STUDENT_REALLOCATED',
       roomId: result.targetRoomId,

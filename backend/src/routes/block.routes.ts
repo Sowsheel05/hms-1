@@ -7,6 +7,8 @@ import {
 import { complaintEventsService } from '../services/events.service';
 import { auditService } from '../services/audit.service';
 
+import { resolveEffectiveScope, buildBlockScopeCondition } from '../utils/hostel-scope.utils';
+
 const router = Router();
 
 // All block management routes require authoritative management access
@@ -109,11 +111,18 @@ async function getBlockStatistics(block: { id: string; name: string; code: strin
  */
 router.get('/', async (req: AuthenticatedManagementRequest, res: Response): Promise<void> => {
   try {
-    const { search, status } = req.query;
+    const { search, status, gender } = req.query;
 
     const whereClause: any = {};
     if (req.collegeCode) {
       whereClause.collegeCode = req.collegeCode;
+    }
+
+    // Authoritative Hostel Scoping (Boys vs Girls segregation)
+    const effectiveScope = resolveEffectiveScope(req.managementUser?.hostelScope, gender as string);
+    const scopeCondition = buildBlockScopeCondition(effectiveScope);
+    if (scopeCondition) {
+      whereClause.AND = [...(whereClause.AND || []), scopeCondition];
     }
 
     if (typeof status === 'string' && status.trim()) {

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import {
   Search,
   CheckCircle2,
@@ -22,14 +22,24 @@ import {
   RoomItem,
   RoomOccupant,
 } from '../services/api';
+import { useManagementAuth } from '../context/ManagementAuthContext';
 
 interface ManagementHostelApplicationsPageProps {
   onNavigate?: (path: string) => void;
 }
 
 export const ManagementHostelApplicationsPage: React.FC<ManagementHostelApplicationsPageProps> = ({
-  onNavigate: _onNavigate,
+  onNavigate,
 }) => {
+  const { user } = useManagementAuth();
+  const [adminHostelScope, setAdminHostelScope] = useState<'ALL' | 'BOYS' | 'GIRLS'>('ALL');
+
+  const effectiveHostelScope = useMemo<'ALL' | 'BOYS' | 'GIRLS'>(() => {
+    if (user?.hostelScope === 'GIRLS' || user?.role === 'CHIEF_WARDEN_GIRLS' || user?.role === 'WARDEN_GIRLS') return 'GIRLS';
+    if (user?.hostelScope === 'BOYS' || user?.role === 'CHIEF_WARDEN_BOYS' || user?.role === 'WARDEN_BOYS') return 'BOYS';
+    return adminHostelScope;
+  }, [user?.hostelScope, user?.role, adminHostelScope]);
+
   const [data, setData] = useState<ManagementHostelApplicationsResponse | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -69,6 +79,7 @@ export const ManagementHostelApplicationsPage: React.FC<ManagementHostelApplicat
         status: statusFilter !== 'ALL' ? statusFilter : undefined,
         preferredBlock: blockFilter !== 'ALL' ? blockFilter : undefined,
         search: searchQuery.trim() || undefined,
+        gender: effectiveHostelScope !== 'ALL' ? effectiveHostelScope : undefined,
       });
       setData(res);
       if (res.blocks) {
@@ -80,7 +91,7 @@ export const ManagementHostelApplicationsPage: React.FC<ManagementHostelApplicat
       setIsLoading(false);
       setIsRefreshing(false);
     }
-  }, [statusFilter, blockFilter, searchQuery]);
+  }, [statusFilter, blockFilter, searchQuery, effectiveHostelScope]);
 
   useEffect(() => {
     loadApplications();
@@ -315,6 +326,55 @@ export const ManagementHostelApplicationsPage: React.FC<ManagementHostelApplicat
         </button>
       </div>
 
+      {/* Admissions to Room Allocation Lifecycle Banner */}
+      <div
+        style={{
+          background: '#F0F9FF',
+          border: '1px solid #BAE6FD',
+          borderRadius: '12px',
+          padding: '0.9rem 1.25rem',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: '1rem',
+        }}
+      >
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+          <div style={{ background: '#0284C7', color: '#FFFFFF', borderRadius: '8px', padding: '0.45rem', display: 'flex', alignItems: 'center' }}>
+            <FileText size={18} />
+          </div>
+          <div>
+            <div style={{ fontSize: '0.9rem', fontWeight: 700, color: '#0369A1' }}>
+              Admissions & Student Registration Verification Desk
+            </div>
+            <div style={{ fontSize: '0.8rem', color: '#0284C7' }}>
+              Review student registration criteria, documents, and eligibility. Once approved, allocate beds immediately below or manage via <strong>Room Allocation & Inventory</strong>.
+            </div>
+          </div>
+        </div>
+        {onNavigate && (
+          <button
+            type="button"
+            onClick={() => onNavigate('/management/rooms')}
+            className="btn btn-secondary"
+            style={{
+              fontSize: '0.8rem',
+              padding: '0.45rem 0.85rem',
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.4rem',
+              background: '#FFFFFF',
+              borderColor: '#BAE6FD',
+              color: '#0369A1',
+              fontWeight: 600,
+            }}
+          >
+            Open Room Allocation & Inventory →
+          </button>
+        )}
+      </div>
+
       {/* Metric Cards */}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: '1rem' }}>
         <div className="card" style={{ padding: '1.25rem', background: '#FFFFFF', borderRadius: '10px', border: '1px solid #E2E8F0' }}>
@@ -393,6 +453,32 @@ export const ManagementHostelApplicationsPage: React.FC<ManagementHostelApplicat
             style={{ width: '100%', paddingLeft: '2.25rem', height: '38px', fontSize: '0.875rem' }}
           />
         </div>
+
+        {/* Hostel Scope Badge or Admin Selector */}
+        {user?.hostelScope === 'GIRLS' || user?.role === 'CHIEF_WARDEN_GIRLS' || user?.role === 'WARDEN_GIRLS' ? (
+          <span style={{ fontSize: '0.75rem', fontWeight: 700, padding: '6px 12px', borderRadius: '8px', background: '#FCE7F3', color: '#BE185D', border: '1px solid #FBCFE8' }}>
+            🚺 Girls Hostel Only
+          </span>
+        ) : user?.hostelScope === 'BOYS' || user?.role === 'CHIEF_WARDEN_BOYS' || user?.role === 'WARDEN_BOYS' ? (
+          <span style={{ fontSize: '0.75rem', fontWeight: 700, padding: '6px 12px', borderRadius: '8px', background: '#DBEAFE', color: '#1D4ED8', border: '1px solid #BFDBFE' }}>
+            🚹 Boys Hostel Only
+          </span>
+        ) : (
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+            <Building size={15} color="#64748B" />
+            <select
+              value={adminHostelScope}
+              onChange={(e) => setAdminHostelScope(e.target.value as any)}
+              className="input"
+              style={{ height: '38px', fontSize: '0.875rem', minWidth: '150px' }}
+              title="Filter applications by Girls Hostel or Boys Hostel"
+            >
+              <option value="ALL">All Hostels (Boys & Girls)</option>
+              <option value="BOYS">Boys Hostel Only</option>
+              <option value="GIRLS">Girls Hostel Only</option>
+            </select>
+          </div>
+        )}
 
         {/* Status Filter */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
@@ -508,10 +594,30 @@ export const ManagementHostelApplicationsPage: React.FC<ManagementHostelApplicat
                         <>
                           <button
                             type="button"
+                            onClick={async () => {
+                              try {
+                                await managementApiService.updateHostelApplicationStatus(app.id, {
+                                  status: 'APPROVED',
+                                  remarks: 'Registration criteria verified and approved.',
+                                });
+                                setSuccessToast(`Application ${app.applicationNumber} approved! Ready for bed assignment.`);
+                                loadApplications();
+                              } catch (err: any) {
+                                alert(err.message || 'Failed to approve application.');
+                              }
+                            }}
+                            className="btn btn-secondary"
+                            style={{ padding: '0.35rem 0.65rem', fontSize: '0.78rem', color: '#16A34A', borderColor: '#BBF7D0', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}
+                            title="Verify eligibility & approve application"
+                          >
+                            <CheckCircle2 size={13} /> Verify & Approve
+                          </button>
+
+                          <button
+                            type="button"
                             onClick={() => {
                               setAllocateModalApp(app);
                               if (blocksList.length > 0) {
-                                // Default to preferred block if match found (by name or code)
                                 const pBlock = (app.preferredBlock || '').toLowerCase().trim();
                                 const matched = blocksList.find((b) => {
                                   const bName = b.name.toLowerCase();
@@ -529,9 +635,9 @@ export const ManagementHostelApplicationsPage: React.FC<ManagementHostelApplicat
                             }}
                             className="btn btn-primary"
                             style={{ padding: '0.35rem 0.65rem', fontSize: '0.78rem', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}
-                            title="Approve & Allocate Room"
+                            title="Assign Room & Bed immediately"
                           >
-                            <Check size={13} /> Approve
+                            <Check size={13} /> Allocate Bed
                           </button>
 
                           <button
@@ -546,6 +652,49 @@ export const ManagementHostelApplicationsPage: React.FC<ManagementHostelApplicat
                           >
                             <X size={13} /> Reject
                           </button>
+                        </>
+                      )}
+
+                      {app.status === 'APPROVED' && (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setAllocateModalApp(app);
+                              if (blocksList.length > 0) {
+                                const pBlock = (app.preferredBlock || '').toLowerCase().trim();
+                                const matched = blocksList.find((b) => {
+                                  const bName = b.name.toLowerCase();
+                                  const bCode = b.code.toLowerCase();
+                                  return (
+                                    bName === pBlock ||
+                                    bCode === pBlock ||
+                                    bName.includes(pBlock) ||
+                                    pBlock.includes(bName) ||
+                                    bCode.includes(pBlock)
+                                  );
+                                });
+                                setSelectedBlockId(matched ? matched.id : blocksList[0].id);
+                              }
+                            }}
+                            className="btn btn-primary"
+                            style={{ padding: '0.35rem 0.65rem', fontSize: '0.78rem', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}
+                            title="Assign Room & Bed to approved student"
+                          >
+                            <Check size={13} /> Allocate Bed
+                          </button>
+
+                          {onNavigate && (
+                            <button
+                              type="button"
+                              onClick={() => onNavigate('/management/rooms')}
+                              className="btn btn-secondary"
+                              style={{ padding: '0.35rem 0.65rem', fontSize: '0.78rem', display: 'inline-flex', alignItems: 'center', gap: '0.3rem', color: '#0369A1' }}
+                              title="Manage in Room Allocation & Inventory"
+                            >
+                              Rooms →
+                            </button>
+                          )}
                         </>
                       )}
                     </div>

@@ -501,11 +501,17 @@ export const GuestBillingManagementPage: React.FC<GuestBillingManagementPageProp
       return;
     }
 
+    const ref = (paymentFormData.paymentReference || '').trim();
+    if (!ref) {
+      showToast('error', 'Payment ID / Transaction Reference is required.');
+      return;
+    }
+
     try {
       const res = await managementApiService.recordGuestBillPayment(billToPay.id, {
         amount: amt,
         paymentMethod: paymentFormData.paymentMethod,
-        paymentReference: paymentFormData.paymentReference || undefined,
+        paymentReference: ref,
         notes: paymentFormData.notes || undefined,
       });
       showToast('success', res.message || 'Payment recorded successfully.');
@@ -545,7 +551,43 @@ export const GuestBillingManagementPage: React.FC<GuestBillingManagementPageProp
   };
 
   const handlePrintReceipt = () => {
-    window.print();
+    const printContent = document.getElementById('printable-invoice');
+    if (!printContent) {
+      window.print();
+      return;
+    }
+    const printWindow = window.open('', '_blank', 'width=800,height=900');
+    if (!printWindow) {
+      window.print();
+      return;
+    }
+    printWindow.document.write(`
+      <!DOCTYPE html>
+      <html>
+        <head>
+          <title>Invoice - ${selectedBillDetail?.billNumber || 'Guest-Bill'}</title>
+          <style>
+            @page { size: auto; margin: 15mm; }
+            body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; color: #0F172A; margin: 0; padding: 24px; background: #fff; }
+            table { width: 100%; border-collapse: collapse; margin: 20px 0; }
+            th, td { padding: 10px 12px; border-bottom: 1px solid #E2E8F0; }
+            th { background: #F8FAFC; font-weight: 700; text-align: left; }
+            * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+          </style>
+        </head>
+        <body>
+          ${printContent.innerHTML}
+          <script>
+            window.onload = function() {
+              window.focus();
+              window.print();
+              setTimeout(function() { window.close(); }, 500);
+            };
+          </script>
+        </body>
+      </html>
+    `);
+    printWindow.document.close();
   };
 
   // Helper for status badge styling
@@ -1580,7 +1622,7 @@ export const GuestBillingManagementPage: React.FC<GuestBillingManagementPageProp
             ) : (
               <div style={{ padding: '1.75rem', maxHeight: '75vh', overflowY: 'auto' }}>
                 {/* Printable Invoice Container */}
-                <div id="printable-invoice">
+                <div id="printable-invoice" className="printable-guest-invoice">
                   <div style={{ display: 'flex', justifyContent: 'space-between', borderBottom: '2px solid #E2E8F0', paddingBottom: '1rem', marginBottom: '1.25rem' }}>
                     <div>
                       <h2 style={{ fontSize: '1.25rem', fontWeight: 800, color: '#4F46E5', margin: 0 }}>
@@ -1710,12 +1752,15 @@ export const GuestBillingManagementPage: React.FC<GuestBillingManagementPageProp
               </div>
 
               <div>
-                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: '#334155', marginBottom: '0.35rem' }}>Transaction / UPI Reference Number</label>
+                <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: '#334155', marginBottom: '0.35rem' }}>
+                  Payment ID / Transaction Reference *
+                </label>
                 <input
                   type="text"
+                  required
                   value={paymentFormData.paymentReference}
                   onChange={(e) => setPaymentFormData({ ...paymentFormData, paymentReference: e.target.value })}
-                  placeholder="e.g. UPI-9988776655"
+                  placeholder="e.g. UPI-9988776655 or CASH-REC-01"
                   style={{ width: '100%', padding: '0.65rem', borderRadius: '8px', border: '1px solid #CBD5E1', fontSize: '0.9rem', outline: 'none', boxSizing: 'border-box' }}
                 />
               </div>

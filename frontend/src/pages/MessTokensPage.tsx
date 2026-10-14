@@ -115,7 +115,7 @@ export const MessTokensPage: React.FC = () => {
       slot.status === 'USED' ||
       (slot as any).alreadyMarked ||
       slot.indent?.status === 'MARKED' ||
-      slot.indent?.status === 'SKIPPED';
+      (slot.indent?.status as string) === 'SKIPPED';
 
     if (isAlreadyMarked) {
       setActiveDetailsSlot(slot);
@@ -466,7 +466,7 @@ export const MessTokensPage: React.FC = () => {
               isSkipped ||
               Boolean((slot as any).alreadyMarked) ||
               slot.indent?.status === 'MARKED' ||
-              slot.indent?.status === 'SKIPPED';
+              (slot.indent?.status as string) === 'SKIPPED';
 
             return (
               <div
@@ -987,7 +987,7 @@ export const MessTokensPage: React.FC = () => {
                 const isSkippedChoice =
                   activeDetailsSlot.status === 'SKIPPED' ||
                   activeDetailsSlot.attendanceIntent === 'SKIPPED' ||
-                  activeDetailsSlot.indent?.status === 'SKIPPED';
+                  (activeDetailsSlot.indent?.status as string) === 'SKIPPED';
 
                 return (
                   <div

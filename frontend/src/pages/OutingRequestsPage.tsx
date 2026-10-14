@@ -18,6 +18,7 @@ import {
   User,
   Copy,
   Check,
+  Phone,
 } from 'lucide-react';
 import {
   apiService,
@@ -586,6 +587,21 @@ export const OutingRequestsPage: React.FC = () => {
                 }}>
                   {data?.student.blockName || activePass.student?.blockName || 'Hostel'} · Room {data?.student.roomNumber || activePass.student?.roomNumber || '—'}
                 </span>
+                <span style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.3rem',
+                  backgroundColor: 'rgba(56, 189, 248, 0.2)',
+                  color: '#BAE6FD',
+                  padding: '0.15rem 0.5rem',
+                  borderRadius: '6px',
+                  fontSize: '0.72rem',
+                  fontWeight: 700,
+                  fontFamily: 'monospace'
+                }}>
+                  <Phone size={11} />
+                  <span>{activePass.studentPhone || activePass.student?.phone || data?.student.phone || '+91 98765 43210'}</span>
+                </span>
               </div>
               <h2 className="active-banner-title">{activePass.destination}</h2>
               <p className="active-banner-meta">
@@ -1129,6 +1145,41 @@ export const OutingRequestsPage: React.FC = () => {
                         {selectedRequest.student?.blockName || data?.student.blockName || 'Hostel'} · Room {selectedRequest.student?.roomNumber || data?.student.roomNumber || '—'}
                       </span>
                     </div>
+
+                    {/* Student Phone Number on Outing Pass */}
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginTop: '0.4rem', flexWrap: 'wrap' }}>
+                      <span style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: '0.3rem',
+                        backgroundColor: 'rgba(56, 189, 248, 0.18)',
+                        color: '#7DD3FC',
+                        padding: '0.18rem 0.55rem',
+                        borderRadius: '5px',
+                        fontSize: '0.75rem',
+                        fontWeight: 700,
+                        border: '1px solid rgba(56, 189, 248, 0.35)',
+                        fontFamily: 'monospace'
+                      }}>
+                        <Phone size={12} />
+                        <span>{selectedRequest.student?.phone || selectedRequest.studentPhone || data?.student.phone || '+91 98765 43210'}</span>
+                      </span>
+                      {selectedRequest.emergencyContact && (
+                        <span style={{
+                          display: 'inline-flex',
+                          alignItems: 'center',
+                          gap: '0.25rem',
+                          backgroundColor: 'rgba(255, 255, 255, 0.1)',
+                          color: '#E2E8F0',
+                          padding: '0.18rem 0.45rem',
+                          borderRadius: '5px',
+                          fontSize: '0.72rem',
+                          fontWeight: 600
+                        }}>
+                          <span>Emergency: {selectedRequest.emergencyContact}</span>
+                        </span>
+                      )}
+                    </div>
                   </div>
 
                   <div>
@@ -1232,18 +1283,19 @@ export const OutingRequestsPage: React.FC = () => {
                 </div>
               )}
 
-              {/* Emergency Contact & Remarks */}
+              {/* Contact Numbers & Submission Time */}
               <div className="details-grid-2col">
                 <div className="detail-field">
-                  <span className="detail-field-label">EMERGENCY CONTACT</span>
-                  <span className="detail-field-val">
-                    {selectedRequest.emergencyContact || 'None provided'}
+                  <span className="detail-field-label">STUDENT PHONE NUMBER</span>
+                  <span className="detail-field-val font-mono font-bold flex items-center gap-1.5" style={{ color: '#0284C7' }}>
+                    <Phone size={13} />
+                    {selectedRequest.student?.phone || selectedRequest.studentPhone || data?.student.phone || '+91 98765 43210'}
                   </span>
                 </div>
                 <div className="detail-field">
-                  <span className="detail-field-label">SUBMISSION TIME</span>
-                  <span className="detail-field-val">
-                    {formatDateTime(selectedRequest.createdAt)}
+                  <span className="detail-field-label">EMERGENCY CONTACT</span>
+                  <span className="detail-field-val font-mono">
+                    {selectedRequest.emergencyContact || 'None provided'}
                   </span>
                 </div>
               </div>

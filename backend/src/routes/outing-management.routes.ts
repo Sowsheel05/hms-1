@@ -7,6 +7,10 @@ import {
 import { complaintEventsService } from '../services/events.service';
 import { notificationService } from '../services/notification.service';
 import { decodeAcademicInfo } from './mess-management.routes';
+import {
+  resolveEffectiveScope,
+  buildStudentScopeCondition,
+} from '../utils/hostel-scope.utils';
 
 const router = Router();
 
@@ -22,6 +26,11 @@ router.get('/stats', async (req: AuthenticatedManagementRequest, res: Response):
     const now = new Date();
     const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0);
     const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
+    const { gender } = req.query;
+
+    const effectiveScope = resolveEffectiveScope(req.managementUser?.hostelScope, gender as string);
+    const scopeStudentCond = buildStudentScopeCondition(effectiveScope);
+    const scopeWhere = scopeStudentCond ? { student: scopeStudentCond } : {};
 
     const [
       total,
@@ -33,14 +42,15 @@ router.get('/stats', async (req: AuthenticatedManagementRequest, res: Response):
       todayOutgoing,
       todayIncoming,
     ] = await Promise.all([
-      prisma.outingRequest.count(),
-      prisma.outingRequest.count({ where: { status: 'PENDING' } }),
-      prisma.outingRequest.count({ where: { status: 'APPROVED' } }),
-      prisma.outingRequest.count({ where: { status: { in: ['OUT', 'ACTIVE'] } } }),
-      prisma.outingRequest.count({ where: { status: 'RETURNED' } }),
-      prisma.outingRequest.count({ where: { status: 'REJECTED' } }),
+      prisma.outingRequest.count({ where: scopeWhere }),
+      prisma.outingRequest.count({ where: { ...scopeWhere, status: 'PENDING' } }),
+      prisma.outingRequest.count({ where: { ...scopeWhere, status: 'APPROVED' } }),
+      prisma.outingRequest.count({ where: { ...scopeWhere, status: { in: ['OUT', 'ACTIVE'] } } }),
+      prisma.outingRequest.count({ where: { ...scopeWhere, status: 'RETURNED' } }),
+      prisma.outingRequest.count({ where: { ...scopeWhere, status: 'REJECTED' } }),
       prisma.outingRequest.count({
         where: {
+          ...scopeWhere,
           outDate: {
             gte: startOfToday,
             lte: endOfToday,
@@ -49,6 +59,7 @@ router.get('/stats', async (req: AuthenticatedManagementRequest, res: Response):
       }),
       prisma.outingRequest.count({
         where: {
+          ...scopeWhere,
           returnDate: {
             gte: startOfToday,
             lte: endOfToday,
@@ -153,10 +164,19 @@ router.get('/', async (req: AuthenticatedManagementRequest, res: Response): Prom
       }
     }
 
+    // Student composite conditions (Block, Gender, Academic Year)
+    const studentConditions: any[] = [];
+
+    // Authoritative Hostel Scoping (Boys vs Girls segregation)
+    const effectiveScope = resolveEffectiveScope(req.managementUser?.hostelScope, gender as string);
+    const scopeStudentCond = buildStudentScopeCondition(effectiveScope);
+    if (scopeStudentCond) {
+      studentConditions.push(scopeStudentCond);
+    }
+
     // Block ID filter
     if (blockId && blockId !== 'ALL') {
-      where.student = {
-        ...(where.student || {}),
+      studentConditions.push({
         roomAllocations: {
           some: {
             status: 'ACTIVE',
@@ -165,31 +185,7 @@ router.get('/', async (req: AuthenticatedManagementRequest, res: Response): Prom
             },
           },
         },
-      };
-    }
-
-    // Gender / Hostel filter
-    if (gender && gender !== 'ALL') {
-      const g = gender.toUpperCase();
-      const pattern = (g === 'GIRLS' || g === 'FEMALE') ? 'girl' : 'boy';
-      where.student = {
-        ...(where.student || {}),
-        OR: [
-          { blockName: { contains: pattern, mode: 'insensitive' } },
-          {
-            roomAllocations: {
-              some: {
-                status: 'ACTIVE',
-                room: {
-                  block: {
-                    name: { contains: pattern, mode: 'insensitive' },
-                  },
-                },
-              },
-            },
-          },
-        ],
-      };
+      });
     }
 
     // Academic Year filter
@@ -201,11 +197,16 @@ router.get('/', async (req: AuthenticatedManagementRequest, res: Response): Prom
       else if (year.includes('4')) prefix = '21';
 
       if (prefix) {
-        where.student = {
-          ...(where.student || {}),
+        studentConditions.push({
           jntuNo: { startsWith: prefix, mode: 'insensitive' },
-        };
+        });
       }
+    }
+
+    if (studentConditions.length > 0) {
+      where.student = {
+        AND: studentConditions,
+      };
     }
 
     const [totalCount, outings] = await Promise.all([
@@ -263,7 +264,7 @@ router.get('/', async (req: AuthenticatedManagementRequest, res: Response): Prom
       const parentPhone = app?.guardianPhone || outing.emergencyContact || '+91 98765 43210';
       const emergencyContact = outing.emergencyContact || app?.emergencyContact || app?.guardianPhone || '+91 98765 43210';
       const guardianAddress = app?.address || null;
-      const studentPhone = app?.phone || null;
+      const studentPhone = outing.student?.phone || outing.studentPhone || app?.phone || null;
       const section = app?.section || 'A';
 
       return {
@@ -418,7 +419,7 @@ router.get('/:id', async (req: AuthenticatedManagementRequest, res: Response): P
     const parentPhone = app?.guardianPhone || outing.emergencyContact || '+91 98765 43210';
     const emergencyContact = outing.emergencyContact || app?.emergencyContact || app?.guardianPhone || '+91 98765 43210';
     const guardianAddress = app?.address || null;
-    const studentPhone = app?.phone || null;
+    const studentPhone = outing.student?.phone || outing.studentPhone || app?.phone || null;
     const section = app?.section || 'A';
     const academic = decodeAcademicInfo(outing.student?.jntuNo || '');
 

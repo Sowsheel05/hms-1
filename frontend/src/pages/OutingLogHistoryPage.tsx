@@ -18,8 +18,8 @@ interface GateLogEntry {
 export const OutingLogHistoryPage: React.FC<OutingLogHistoryPageProps> = () => {
   const [activeTab, setActiveTab] = useState<'all' | 'violations'>('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [fromDate, setFromDate] = useState('2026-09-09T17:34');
-  const [toDate, setToDate] = useState('2026-09-10T17:34');
+  const [fromDate, setFromDate] = useState('');
+  const [toDate, setToDate] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [isLoading, setIsLoading] = useState(false);
   const [logs, setLogs] = useState<GateLogEntry[]>([]);
@@ -27,7 +27,17 @@ export const OutingLogHistoryPage: React.FC<OutingLogHistoryPageProps> = () => {
   const fetchGateLogs = useCallback(async () => {
     setIsLoading(true);
     try {
-      const historyRes = await managementApiService.getOutingLogHistory({ pageSize: 50 }).catch(() => null);
+      const isValidYear = (dStr: string) => {
+        if (!dStr) return false;
+        const yr = parseInt(dStr.slice(0, 4), 10);
+        return !isNaN(yr) && yr >= 1900 && yr <= 2100;
+      };
+
+      const params: any = { pageSize: 50 };
+      if (isValidYear(fromDate)) params.from = fromDate;
+      if (isValidYear(toDate)) params.to = toDate;
+
+      const historyRes = await managementApiService.getOutingLogHistory(params).catch(() => null);
       if (historyRes && historyRes.success && historyRes.records && historyRes.records.length > 0) {
         const mapped: GateLogEntry[] = historyRes.records.map((r: any) => ({
           id: r.id,
@@ -60,7 +70,7 @@ export const OutingLogHistoryPage: React.FC<OutingLogHistoryPageProps> = () => {
     } finally {
       setIsLoading(false);
     }
-  }, []);
+  }, [fromDate, toDate]);
 
   useEffect(() => {
     fetchGateLogs();
@@ -72,10 +82,12 @@ export const OutingLogHistoryPage: React.FC<OutingLogHistoryPageProps> = () => {
     }
     if (searchQuery.trim()) {
       const q = searchQuery.toLowerCase();
-      return (
-        log.studentName.toLowerCase().includes(q) ||
-        log.studentId.toLowerCase().includes(q)
-      );
+      if (
+        !log.studentName.toLowerCase().includes(q) &&
+        !log.studentId.toLowerCase().includes(q)
+      ) {
+        return false;
+      }
     }
     return true;
   });

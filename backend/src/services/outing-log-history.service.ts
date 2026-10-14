@@ -103,14 +103,20 @@ export class OutingLogHistoryService {
 
     // Date range filters
     if (query.from || query.to) {
+      const isValidYearStr = (s?: string) => {
+        if (!s) return false;
+        const yr = parseInt(s.slice(0, 4), 10);
+        return !isNaN(yr) && yr >= 1900 && yr <= 2100;
+      };
+
       where.createdAt = {};
-      if (query.from) {
+      if (query.from && isValidYearStr(query.from)) {
         const fromDate = new Date(query.from);
         if (!isNaN(fromDate.getTime())) {
           where.createdAt.gte = fromDate;
         }
       }
-      if (query.to) {
+      if (query.to && isValidYearStr(query.to)) {
         const toDate = new Date(query.to);
         if (!isNaN(toDate.getTime())) {
           if (query.to.length <= 10) {
@@ -118,6 +124,9 @@ export class OutingLogHistoryService {
           }
           where.createdAt.lte = toDate;
         }
+      }
+      if (!where.createdAt.gte && !where.createdAt.lte) {
+        delete where.createdAt;
       }
     }
 
@@ -230,10 +239,13 @@ export class OutingLogHistoryService {
           name: req.student?.name || 'Unknown Student',
           jntuNo: req.student?.jntuNo || 'N/A',
           email: req.student?.email || 'N/A',
+          phone: req.student?.phone || (req as any).studentPhone || null,
           blockName,
           roomNumber,
           bedNumber,
         },
+        emergencyContact: (req as any).emergencyContact || null,
+        studentPhone: (req as any).studentPhone || req.student?.phone || null,
         passType: req.passType,
         destination: req.destination,
         purpose: req.purpose,
@@ -442,6 +454,7 @@ export class OutingLogHistoryService {
         destination: outing.destination,
         purpose: outing.purpose,
         emergencyContact: outing.emergencyContact,
+        studentPhone: (outing as any).studentPhone || outing.student?.phone || null,
         remarks: outing.remarks,
         outDate: outing.outDate.toISOString(),
         returnDate: outing.returnDate.toISOString(),
@@ -463,6 +476,7 @@ export class OutingLogHistoryService {
             name: outing.student.name,
             jntuNo: outing.student.jntuNo,
             email: outing.student.email,
+            phone: outing.student.phone || (outing as any).studentPhone || null,
             blockName: activeAlloc?.room?.block?.name || outing.student.blockName || null,
             roomNumber: activeAlloc?.room?.roomNumber || outing.student.roomNumber || null,
             bedNumber: activeAlloc?.bedNumber || outing.student.bedNumber || null,

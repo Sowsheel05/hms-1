@@ -66,7 +66,6 @@ export const ManagementUserManagementPage: React.FC<ManagementUserManagementPage
 
   // Real-time Connection State
   const [isLiveConnected, setIsLiveConnected] = useState<boolean>(false);
-  const [isManualRefreshing, setIsManualRefreshing] = useState<boolean>(false);
 
   // Modals
   const [selectedUser, setSelectedUser] = useState<UserAccountItem | null>(null);
@@ -216,12 +215,15 @@ export const ManagementUserManagementPage: React.FC<ManagementUserManagementPage
     return () => unsubscribe();
   }, []);
 
-  // Manual Refresh Handler
-  const handleManualRefresh = async () => {
-    setIsManualRefreshing(true);
-    await Promise.all([fetchUsers(pagination.page), fetchSummary(), fetchRoles()]);
-    setIsManualRefreshing(false);
-  };
+
+  // Auto-apply filters on selection change
+  useEffect(() => {
+    setAppliedFilters({
+      search: searchQuery.trim(),
+      role: selectedRole,
+      status: selectedStatus,
+    });
+  }, [searchQuery, selectedRole, selectedStatus]);
 
   // Filter Trigger
   const handleApplyFilters = () => {

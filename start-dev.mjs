@@ -45,7 +45,7 @@ console.log('\x1b[36m=== Launching HMS Application (Backend & Frontend) ===\x1b[
 
 // Clean up any stale instances holding the ports before starting
 freePort(5001);
-freePort(5173);
+freePort(3000);
 
 function startProcess(name, cmd, args, cwd, color) {
   const proc = spawn(cmd, args, {
@@ -77,7 +77,7 @@ const shutdown = () => {
   terminateTree(backend);
   terminateTree(frontend);
   freePort(5001);
-  freePort(5173);
+  freePort(3000);
   process.exit(0);
 };
 

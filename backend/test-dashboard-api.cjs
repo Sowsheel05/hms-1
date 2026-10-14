@@ -1,7 +1,35 @@
 const assert = require('assert');
+const { PrismaClient } = require('@prisma/client');
+const prisma = new PrismaClient();
 
 async function testDashboardApi() {
   console.log('=== Running Student Hostel Dashboard API Tests ===\n');
+
+  // Ensure 4 booked mess tokens exist for today for Manasvi
+  const todayStr = new Date().toISOString().split('T')[0];
+  const dateTag = todayStr.replace(/-/g, '');
+  const manasvi = await prisma.student.findUnique({ where: { jntuNo: '25331A05H7' } });
+  if (manasvi) {
+    for (const meal of ['BREAKFAST', 'LUNCH', 'SNACKS', 'DINNER']) {
+      await prisma.messToken.upsert({
+        where: {
+          studentId_date_mealType: {
+            studentId: manasvi.id,
+            date: todayStr,
+            mealType: meal,
+          },
+        },
+        update: { status: 'BOOKED' },
+        create: {
+          studentId: manasvi.id,
+          tokenNumber: `MT-${dateTag}-${meal.slice(0, 3)}-${Math.floor(100 + Math.random() * 900)}`,
+          date: todayStr,
+          mealType: meal,
+          status: 'BOOKED',
+        },
+      });
+    }
+  }
 
   // 1. Authenticate as MANI MANASVI GAVARA
   const loginRes = await fetch('http://localhost:5001/api/auth/login', {

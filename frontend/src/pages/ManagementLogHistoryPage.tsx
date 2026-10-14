@@ -66,8 +66,7 @@ export const ManagementLogHistoryPage: React.FC<ManagementLogHistoryPageProps> =
 
   // Realtime Connection State
   const [isLiveConnected, setIsLiveConnected] = useState<boolean>(false);
-  const [isManualRefreshing, setIsManualRefreshing] = useState<boolean>(false);
-
+ 
   // Detail Modal State
   const [selectedLog, setSelectedLog] = useState<ActivityLogItem | null>(null);
   const [isDetailModalOpen, setIsDetailModalOpen] = useState<boolean>(false);
@@ -126,14 +125,6 @@ export const ManagementLogHistoryPage: React.FC<ManagementLogHistoryPageProps> =
     }
   }, []);
 
-  const refreshAll = useCallback(async () => {
-    setIsManualRefreshing(true);
-    try {
-      await Promise.all([fetchLogs(), fetchSummary()]);
-    } finally {
-      setIsManualRefreshing(false);
-    }
-  }, [fetchLogs, fetchSummary]);
 
   // Initial load
   useEffect(() => {
@@ -173,6 +164,26 @@ export const ManagementLogHistoryPage: React.FC<ManagementLogHistoryPageProps> =
 
     return () => unsubscribe();
   }, []);
+
+  // Auto-apply filters when inputs change
+  useEffect(() => {
+    const isValidYearOrEmpty = (dStr: string) => {
+      if (!dStr || dStr.trim() === '') return true;
+      const yr = parseInt(dStr.slice(0, 4), 10);
+      return !isNaN(yr) && yr >= 1900 && yr <= 2100;
+    };
+
+    if (isValidYearOrEmpty(fromDate) && isValidYearOrEmpty(toDate)) {
+      setAppliedFilters({
+        search: searchQuery.trim(),
+        action: selectedAction,
+        entity: selectedEntity,
+        actorRole: selectedRole,
+        from: fromDate,
+        to: toDate,
+      });
+    }
+  }, [searchQuery, selectedAction, selectedEntity, selectedRole, fromDate, toDate]);
 
   // -----------------------------------------------------------------
   // FILTER HANDLERS
@@ -393,7 +404,7 @@ export const ManagementLogHistoryPage: React.FC<ManagementLogHistoryPageProps> =
           <div className="log-kpi-val" style={{ color: '#D97706' }}>
             {isSummaryLoading ? '—' : (summary?.securityLogs ?? 0).toLocaleString()}
           </div>
-          <div className="log-kpi-sub">Sessions, biometrics & gate</div>
+          <div className="log-kpi-sub">Sessions, security activity & gate</div>
         </div>
 
         <div
@@ -482,7 +493,6 @@ export const ManagementLogHistoryPage: React.FC<ManagementLogHistoryPageProps> =
                 <option value="GuestVisit">GuestVisit</option>
                 <option value="GuestBill">GuestBill</option>
                 <option value="Session">Session</option>
-                <option value="BiometricEvent">BiometricEvent</option>
                 <option value="MessToken">MessToken</option>
               </select>
             </div>

@@ -34,12 +34,18 @@ import {
   ManagementOutingDetail,
   Block,
 } from '../services/api';
+import { useManagementAuth } from '../context/ManagementAuthContext';
 
 interface OutingApprovalsPageProps {
   onNavigate?: (path: string) => void;
 }
 
 export const OutingApprovalsPage: React.FC<OutingApprovalsPageProps> = () => {
+  const { user } = useManagementAuth();
+  const isGirlsWarden = user?.hostelScope === 'GIRLS' || user?.role === 'CHIEF_WARDEN_GIRLS' || user?.role === 'WARDEN_GIRLS';
+  const isBoysWarden = user?.hostelScope === 'BOYS' || user?.role === 'CHIEF_WARDEN_BOYS' || user?.role === 'WARDEN_BOYS';
+  const initialGender = isGirlsWarden ? 'GIRLS' : isBoysWarden ? 'BOYS' : 'ALL';
+
   // Statistics State
   const [stats, setStats] = useState<OutingStats | null>(null);
   const [isStatsLoading, setIsStatsLoading] = useState<boolean>(true);
@@ -57,7 +63,7 @@ export const OutingApprovalsPage: React.FC<OutingApprovalsPageProps> = () => {
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [passTypeFilter, setPassTypeFilter] = useState<string>('ALL');
   const [blockFilter, setBlockFilter] = useState<string>('ALL');
-  const [genderFilter, setGenderFilter] = useState<string>('ALL');
+  const [genderFilter, setGenderFilter] = useState<string>(initialGender);
   const [dateFilter, setDateFilter] = useState<string>('');
 
   // Residential Blocks for Filter
@@ -117,7 +123,8 @@ export const OutingApprovalsPage: React.FC<OutingApprovalsPageProps> = () => {
   const fetchStats = useCallback(async (silent = false) => {
     if (!silent) setIsStatsLoading(true);
     try {
-      const res = await managementApiService.getOutingStats();
+      const scopeGender = isGirlsWarden ? 'GIRLS' : isBoysWarden ? 'BOYS' : (genderFilter !== 'ALL' ? genderFilter : undefined);
+      const res = await managementApiService.getOutingStats({ gender: scopeGender });
       if (res.success && res.data) {
         setStats(res.data);
       }
@@ -126,19 +133,26 @@ export const OutingApprovalsPage: React.FC<OutingApprovalsPageProps> = () => {
     } finally {
       if (!silent) setIsStatsLoading(false);
     }
-  }, []);
+  }, [isGirlsWarden, isBoysWarden, genderFilter]);
 
   // Fetch Outing Requests with Filters
   const fetchOutings = useCallback(
     async (pageToLoad = 1, silent = false) => {
       if (!silent) setIsListLoading(true);
       try {
+        const isValidDateStr = (dStr: string) => {
+          if (!dStr) return false;
+          const yr = parseInt(dStr.slice(0, 4), 10);
+          return !isNaN(yr) && yr >= 1900 && yr <= 2100;
+        };
+
         const res = await managementApiService.getOutings({
           status: statusFilter !== 'ALL' ? statusFilter : undefined,
           search: searchTerm.trim() || undefined,
           passType: passTypeFilter !== 'ALL' ? passTypeFilter : undefined,
           blockId: blockFilter !== 'ALL' ? blockFilter : undefined,
-          date: dateFilter || undefined,
+          gender: genderFilter !== 'ALL' ? genderFilter : undefined,
+          date: isValidDateStr(dateFilter) ? dateFilter : undefined,
           page: pageToLoad,
           limit: 10,
         });
@@ -161,7 +175,7 @@ export const OutingApprovalsPage: React.FC<OutingApprovalsPageProps> = () => {
         if (!silent) setIsListLoading(false);
       }
     },
-    [statusFilter, searchTerm, passTypeFilter, blockFilter, dateFilter]
+    [statusFilter, searchTerm, passTypeFilter, blockFilter, genderFilter, dateFilter]
   );
 
   // Initial Load
@@ -634,19 +648,29 @@ export const OutingApprovalsPage: React.FC<OutingApprovalsPageProps> = () => {
               </select>
             </div>
 
-            <div className="select-wrapper">
-              <label htmlFor="outing-gender-filter" className="sr-only">Hostel Scope</label>
-              <select
-                id="outing-gender-filter"
-                value={genderFilter}
-                onChange={(e) => setGenderFilter(e.target.value)}
-                className="filter-select"
-              >
-                <option value="ALL">All Hostels</option>
-                <option value="BOYS">Boys Hostel</option>
-                <option value="GIRLS">Girls Hostel</option>
-              </select>
-            </div>
+            {isGirlsWarden ? (
+              <span style={{ fontSize: '0.8rem', fontWeight: 700, padding: '6px 12px', borderRadius: '8px', background: '#FCE7F3', color: '#BE185D', border: '1px solid #FBCFE8', whiteSpace: 'nowrap' }}>
+                🚺 Girls Hostel Only
+              </span>
+            ) : isBoysWarden ? (
+              <span style={{ fontSize: '0.8rem', fontWeight: 700, padding: '6px 12px', borderRadius: '8px', background: '#DBEAFE', color: '#1D4ED8', border: '1px solid #BFDBFE', whiteSpace: 'nowrap' }}>
+                🚹 Boys Hostel Only
+              </span>
+            ) : (
+              <div className="select-wrapper">
+                <label htmlFor="outing-gender-filter" className="sr-only">Hostel Scope</label>
+                <select
+                  id="outing-gender-filter"
+                  value={genderFilter}
+                  onChange={(e) => setGenderFilter(e.target.value)}
+                  className="filter-select"
+                >
+                  <option value="ALL">All Hostels</option>
+                  <option value="BOYS">Boys Hostel</option>
+                  <option value="GIRLS">Girls Hostel</option>
+                </select>
+              </div>
+            )}
 
             <div className="date-input-wrapper">
               <label htmlFor="outing-date-filter" className="sr-only">Filter by Date</label>
@@ -819,9 +843,15 @@ export const OutingApprovalsPage: React.FC<OutingApprovalsPageProps> = () => {
                         <div className="info-block">
                           <span className="block-label">Contact Information</span>
                           <div className="contact-item">
-                            <Phone size={13} className="val-icon" />
-                            <span>{item.emergencyContact || 'No emergency contact'}</span>
+                            <Phone size={13} className="val-icon" style={{ color: '#0284C7' }} />
+                            <span style={{ fontWeight: 600 }}>{item.student?.phone || '+91 98765 43210'}</span>
                           </div>
+                          {item.emergencyContact && (
+                            <div className="contact-item">
+                              <Phone size={13} className="val-icon" style={{ color: '#F43F5E' }} />
+                              <span>Parent: {item.emergencyContact}</span>
+                            </div>
+                          )}
                           <div className="contact-item">
                             <Mail size={13} className="val-icon" />
                             <span className="email-text">{item.student?.email || '—'}</span>

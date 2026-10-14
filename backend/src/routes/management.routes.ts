@@ -61,8 +61,9 @@ router.use('/complaints', complaintManagementRouter);
  */
 router.post('/auth/login', loginRateLimiter, async (req, res): Promise<void> => {
   try {
-    const { username, jntuNo, password } = req.body;
-    const identifier = (username || jntuNo || '').trim().toUpperCase();
+    const { username, jntuNo, email, identifier: rawId, password } = req.body;
+    const rawInput = (username || jntuNo || email || rawId || '').trim();
+    const identifier = rawInput.toUpperCase();
 
     if (!identifier) {
       res.status(400).json({
@@ -80,12 +81,14 @@ router.post('/auth/login', loginRateLimiter, async (req, res): Promise<void> => 
       return;
     }
 
-    // Lookup user by JNTU / Staff ID or email
+    // Lookup user by JNTU / Staff ID or email (supporting convenient role aliases)
     const user = await prisma.student.findFirst({
       where: {
         OR: [
           { jntuNo: identifier },
           { email: identifier.toLowerCase() },
+          ...(identifier === 'ADMIN_MAIN' || identifier === 'ADMIN' ? [{ jntuNo: 'ADMIN01' }] : []),
+          ...(identifier === 'STAFF' || identifier === 'OFFICE' ? [{ jntuNo: 'OFFICE_STAFF' }] : []),
         ],
       },
     });

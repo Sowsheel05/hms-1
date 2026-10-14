@@ -279,9 +279,17 @@ async function runTests() {
       where: { status: 'ACTIVE' },
       include: { block: true, allocations: { where: { status: 'ACTIVE' } } },
     });
-    const room101 = candidateRooms.find((r) => r.roomNumber === '101' && r.allocations.length < r.capacity) ||
-      candidateRooms.find((r) => r.allocations.length < r.capacity);
+    const room101 = candidateRooms.find((r) => r.allocations.length < r.capacity);
     assert.ok(room101, 'An active room with available capacity must exist');
+
+    const occupiedBedSet = new Set(room101.allocations.map((a) => a.bedNumber));
+    let availableBed = 'Bed-1';
+    for (let i = 1; i <= room101.capacity; i++) {
+      if (!occupiedBedSet.has(`Bed-${i}`)) {
+        availableBed = `Bed-${i}`;
+        break;
+      }
+    }
 
     const res = await fetch(`${API_BASE}/management/room-allocations`, {
       method: 'POST',
@@ -292,7 +300,7 @@ async function runTests() {
       body: JSON.stringify({
         roomId: room101.id,
         studentId: student.id,
-        bedNumber: 'Bed-1',
+        bedNumber: availableBed,
       }),
     });
     const data = await res.json();
@@ -304,7 +312,7 @@ async function runTests() {
     // Verify DB state
     const updatedStudent = await prisma.student.findUnique({ where: { id: student.id } });
     assert.strictEqual(updatedStudent.allocationStatus, 'ALLOCATED');
-    assert.strictEqual(updatedStudent.bedNumber, 'Bed-1');
+    assert.strictEqual(updatedStudent.bedNumber, availableBed);
 
     // Verify ActivityLog was created
     const log = await prisma.activityLog.findFirst({

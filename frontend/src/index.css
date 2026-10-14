@@ -41,7 +41,7 @@
   --radius-lg: 18px;
   --radius-xl: 24px;
   
-  --font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   --transition-fast: 150ms cubic-bezier(0.4, 0, 0.2, 1);
   --transition-normal: 250ms cubic-bezier(0.4, 0, 0.2, 1);
 }
@@ -4933,6 +4933,7 @@ select option:disabled {
   color: var(--text-muted);
   line-height: 1.5;
   display: -webkit-box;
+  line-clamp: 2;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
@@ -15605,6 +15606,7 @@ input[type="checkbox"] {
   font-size: 0.8rem;
   color: #64748B;
   display: -webkit-box;
+  line-clamp: 2;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
@@ -20525,11 +20527,17 @@ input[type="checkbox"] {
 
 .mess-header-section {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  margin-bottom: 1.25rem;
+  align-items: center;
+  justify-content: flex-end;
+  margin-bottom: 0.75rem;
   gap: 1rem;
   flex-wrap: wrap;
+}
+
+.management-content-body .mess-header-title-block,
+.management-content-body .mess-main-title,
+.management-content-body .mess-sub-title {
+  display: none !important;
 }
 
 .mess-header-title-block {
@@ -20575,13 +20583,13 @@ input[type="checkbox"] {
   color: #059669;
 }
 
-/* 4 Navigation Tabs with Navy Underline */
+/* 4 Navigation Tabs with Accent Underline */
 .mess-nav-tabs {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  border-bottom: 1px solid #E2E8F0;
-  margin-bottom: 1.5rem;
+  border-bottom: 2px solid #E2E8F0;
+  margin-bottom: 1.25rem;
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -20594,23 +20602,25 @@ input[type="checkbox"] {
   background: none;
   border: none;
   padding: 0.75rem 1.25rem;
-  font-size: 0.925rem;
+  font-size: 0.9rem;
   font-weight: 500;
   color: #64748B;
   cursor: pointer;
   position: relative;
   transition: all 0.2s ease;
   white-space: nowrap;
+  border-bottom: 3px solid transparent;
+  margin-bottom: -2px;
 }
 
 .mess-nav-tab-btn:hover {
-  color: #151B54;
+  color: #1E293B;
 }
 
 .mess-nav-tab-btn.active {
-  color: #151B54;
-  font-weight: 600;
-  border-bottom: 3px solid #151B54;
+  color: #2563EB;
+  font-weight: 700;
+  border-bottom: 3px solid #2563EB;
 }
 
 /* Tab Panel Common */
@@ -21925,6 +21935,7 @@ input[type="checkbox"] {
   color: #475569;
   line-height: 1.35;
   display: -webkit-box;
+  line-clamp: 2;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
@@ -23270,7 +23281,7 @@ input[type="checkbox"] {
   border-radius: 9999px;
   font-size: 0.875rem;
   color: #111827;
-  font-family: 'Poppins', sans-serif;
+  font-family: var(--font-family);
   outline: none;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
@@ -23319,7 +23330,7 @@ input[type="checkbox"] {
   border-radius: 30px;
   font-size: 0.83rem;
   font-weight: 600;
-  font-family: 'Poppins', sans-serif;
+  font-family: var(--font-family);
   cursor: pointer;
   box-shadow: 0 4px 12px rgba(16, 185, 129, 0.25);
   transition: all 0.2s ease;
@@ -23344,7 +23355,7 @@ input[type="checkbox"] {
   border-radius: 30px;
   font-size: 0.83rem;
   font-weight: 600;
-  font-family: 'Poppins', sans-serif;
+  font-family: var(--font-family);
   cursor: pointer;
   box-shadow: 0 4px 12px rgba(244, 63, 94, 0.25);
   transition: all 0.2s ease;
@@ -23369,7 +23380,7 @@ input[type="checkbox"] {
   border-radius: 30px;
   font-size: 0.83rem;
   font-weight: 600;
-  font-family: 'Poppins', sans-serif;
+  font-family: var(--font-family);
   cursor: pointer;
   box-shadow: 0 4px 12px rgba(30, 27, 75, 0.25);
   transition: all 0.2s ease;
@@ -23491,7 +23502,7 @@ input.search-input {
   border-radius: 9999px !important;
   font-size: 0.875rem !important;
   color: #111827 !important;
-  font-family: 'Poppins', sans-serif !important;
+  font-family: var(--font-family) !important;
   outline: none !important;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.04) !important;
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
@@ -23590,7 +23601,7 @@ input.search-input:focus {
   border-radius: 30px !important;
   font-size: 0.83rem !important;
   font-weight: 600 !important;
-  font-family: 'Poppins', sans-serif !important;
+  font-family: var(--font-family) !important;
   cursor: pointer;
   box-shadow: 0 4px 12px rgba(16, 185, 129, 0.25) !important;
   transition: all 0.2s ease !important;
@@ -23609,7 +23620,7 @@ input.search-input:focus {
   border-radius: 30px !important;
   font-size: 0.83rem !important;
   font-weight: 600 !important;
-  font-family: 'Poppins', sans-serif !important;
+  font-family: var(--font-family) !important;
   cursor: pointer;
   box-shadow: 0 4px 12px rgba(244, 63, 94, 0.25) !important;
   transition: all 0.2s ease !important;
@@ -23629,7 +23640,7 @@ input.search-input:focus {
   border-radius: 30px !important;
   font-size: 0.83rem !important;
   font-weight: 600 !important;
-  font-family: 'Poppins', sans-serif !important;
+  font-family: var(--font-family) !important;
   cursor: pointer;
   box-shadow: 0 4px 12px rgba(30, 27, 75, 0.25) !important;
   transition: all 0.2s ease !important;
@@ -23663,7 +23674,7 @@ input.search-input:focus {
   color: #64748B;
   font-size: 0.88rem;
   font-weight: 600;
-  font-family: 'Poppins', sans-serif;
+  font-family: var(--font-family);
   cursor: pointer;
   transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
@@ -23718,7 +23729,7 @@ input.search-input:focus {
   font-weight: 800;
   color: #111827;
   margin: 0;
-  font-family: 'Poppins', sans-serif;
+  font-family: var(--font-family);
   letter-spacing: -0.01em;
 }
 
@@ -23770,7 +23781,7 @@ input.search-input:focus {
   border-radius: 30px;
   font-size: 0.83rem;
   font-weight: 600;
-  font-family: 'Poppins', sans-serif;
+  font-family: var(--font-family);
   cursor: pointer;
   box-shadow: 0 4px 12px rgba(30, 27, 75, 0.25);
   transition: all 0.2s ease;
@@ -23794,7 +23805,7 @@ input.search-input:focus {
   border-radius: 30px;
   font-size: 0.83rem;
   font-weight: 600;
-  font-family: 'Poppins', sans-serif;
+  font-family: var(--font-family);
   cursor: pointer;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03);
   transition: all 0.2s ease;
@@ -23989,7 +24000,7 @@ input.search-input:focus {
 }
 
 .btn-card-action {
-  font-family: 'Poppins', sans-serif;
+  font-family: var(--font-family);
   font-size: 0.83rem;
   font-weight: 600;
   padding: 0.6rem 1.3rem;
@@ -24097,7 +24108,7 @@ input.search-input:focus {
   font-size: 0.83rem;
   color: #374151;
   background: #FFFFFF;
-  font-family: 'Poppins', sans-serif;
+  font-family: var(--font-family);
   font-weight: 500;
   outline: none;
   cursor: pointer;

@@ -142,23 +142,27 @@ export class ManagementService {
       },
     });
 
-    // 2. Fetch Active Suspensions
+    // 2. Fetch Active Suspensions within scope
+    const scopeStudentWhere = (hostelScope === 'BOYS' || hostelScope === 'GIRLS') ? { student: studentWhere } : {};
+
     const activeSuspensionRecords = await prisma.suspension.findMany({
       where: {
         status: 'ACTIVE',
         endDate: { gte: now },
+        ...scopeStudentWhere,
       },
     });
     const suspendedStudentIds = new Set(activeSuspensionRecords.map((s) => s.studentId));
     const suspended = suspendedStudentIds.size;
 
-    // 3. Fetch Active Leaves
+    // 3. Fetch Active Leaves within scope
     // Status === 'APPROVED' and now is within [startDate, endDate]
     const activeLeaveRecords = await prisma.leaveRequest.findMany({
       where: {
         status: 'APPROVED',
         startDate: { lte: now },
         endDate: { gte: now },
+        ...scopeStudentWhere,
       },
     });
     const onLeaveStudentIds = new Set(activeLeaveRecords.map((l) => l.studentId));
@@ -331,7 +335,7 @@ export class ManagementService {
     const occupancyPercentage =
       totalCapacity > 0 ? Math.round((allocatedBeds / totalCapacity) * 100) : 0;
 
-    // 7. Request Pipeline Metrics
+    // 7. Request Pipeline Metrics (Scoped)
     const [
       pendingOutings,
       approvedOutings,
@@ -343,21 +347,22 @@ export class ManagementService {
       inProgressComplaints,
       resolvedComplaints,
     ] = await Promise.all([
-      prisma.outingRequest.count({ where: { status: 'PENDING' } }),
-      prisma.outingRequest.count({ where: { status: 'APPROVED' } }),
-      prisma.outingRequest.count({ where: { status: 'OUT' } }),
-      prisma.leaveRequest.count({ where: { status: 'PENDING' } }),
+      prisma.outingRequest.count({ where: { ...scopeStudentWhere, status: 'PENDING' } }),
+      prisma.outingRequest.count({ where: { ...scopeStudentWhere, status: 'APPROVED' } }),
+      prisma.outingRequest.count({ where: { ...scopeStudentWhere, status: 'OUT' } }),
+      prisma.leaveRequest.count({ where: { ...scopeStudentWhere, status: 'PENDING' } }),
       prisma.leaveRequest.count({
         where: {
+          ...scopeStudentWhere,
           status: 'APPROVED',
           startDate: { lte: now },
           endDate: { gte: now },
         },
       }),
-      prisma.suspension.count({ where: { status: 'ACTIVE' } }),
-      prisma.complaint.count({ where: { status: 'OPEN' } }),
-      prisma.complaint.count({ where: { status: 'IN_PROGRESS' } }),
-      prisma.complaint.count({ where: { status: { in: ['RESOLVED', 'CLOSED'] } } }),
+      prisma.suspension.count({ where: { ...scopeStudentWhere, status: 'ACTIVE' } }),
+      prisma.complaint.count({ where: { ...scopeStudentWhere, status: 'OPEN' } }),
+      prisma.complaint.count({ where: { ...scopeStudentWhere, status: 'IN_PROGRESS' } }),
+      prisma.complaint.count({ where: { ...scopeStudentWhere, status: { in: ['RESOLVED', 'CLOSED'] } } }),
     ]);
 
     const actionableTotal = pendingOutings + pendingLeaves + openComplaints;

@@ -10,6 +10,7 @@ export type PrismaTransaction = Omit<
 export interface CreateAuditLogParams {
   actorId: string;
   actorRole?: string | null;
+  studentId?: string | null;
   action: string;
   actionType?: string;
   entity: string;
@@ -140,33 +141,78 @@ class AuditService {
     const actionTypeVal = params.actionType || params.action || 'SYSTEM';
 
     let effectiveActorId = params.actorId;
-    if (!effectiveActorId || effectiveActorId === 'SYSTEM') {
-      const adminUser = await prisma.student.findFirst({
-        where: { role: 'ADMIN' },
-        select: { id: true },
-      });
-      if (adminUser) {
-        effectiveActorId = adminUser.id;
+    let studentFound = false;
+
+    if (effectiveActorId && effectiveActorId !== 'SYSTEM') {
+      try {
+        const directStudent = await client.student.findUnique({
+          where: { id: effectiveActorId },
+          select: { id: true },
+        });
+        if (directStudent) {
+          studentFound = true;
+        }
+      } catch {
+        studentFound = false;
       }
     }
 
-    const logEntry = await client.activityLog.create({
-      data: {
-        studentId: effectiveActorId,
-        actionType: actionTypeVal,
-        action: params.action,
-        actorRole: resolvedRole || 'UNKNOWN',
-        entity: params.entity,
-        entityId: params.entityId || null,
-        previousState: previousStateStr,
-        newState: newStateStr,
-        description: params.description,
-        metadata: metadataStr,
-        ipAddress: params.ipAddress || null,
-      },
-    });
+    if (!studentFound && params.studentId) {
+      try {
+        const targetStudent = await client.student.findUnique({
+          where: { id: params.studentId },
+          select: { id: true },
+        });
+        if (targetStudent) {
+          effectiveActorId = targetStudent.id;
+          studentFound = true;
+        }
+      } catch {
+        studentFound = false;
+      }
+    }
 
-    if (emitRealtime && !tx) {
+    if (!studentFound) {
+      try {
+        const adminUser = await client.student.findFirst({
+          where: { role: 'ADMIN' },
+          select: { id: true },
+        });
+        if (adminUser) {
+          effectiveActorId = adminUser.id;
+          studentFound = true;
+        } else {
+          const anyStudent = await client.student.findFirst({ select: { id: true } });
+          if (anyStudent) {
+            effectiveActorId = anyStudent.id;
+            studentFound = true;
+          }
+        }
+      } catch {}
+    }
+
+    let logEntry: any = null;
+    try {
+      logEntry = await client.activityLog.create({
+        data: {
+          studentId: effectiveActorId,
+          actionType: actionTypeVal,
+          action: params.action,
+          actorRole: resolvedRole || 'UNKNOWN',
+          entity: params.entity,
+          entityId: params.entityId || null,
+          previousState: previousStateStr,
+          newState: newStateStr,
+          description: params.description,
+          metadata: metadataStr,
+          ipAddress: params.ipAddress || null,
+        },
+      });
+    } catch (createErr) {
+      console.warn('[AuditService] Failed to record activity log entry (non-fatal):', createErr);
+    }
+
+    if (logEntry && emitRealtime && !tx) {
       this.emitAuditEvent(logEntry);
     }
 
