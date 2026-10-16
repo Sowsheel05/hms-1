@@ -72,7 +72,7 @@ jobs:
 
             echo "==> Syncing production backend environment..."
             cat << 'EOF' > backend/.env
-            PORT=${{ secrets.PORT || 5001 }}
+            PORT=5025
             DATABASE_URL="${{ secrets.DATABASE_URL }}"
             JWT_SECRET="${{ secrets.JWT_SECRET }}"
             JWT_EXPIRES_IN="${{ secrets.JWT_EXPIRES_IN || '7d' }}"
@@ -110,7 +110,7 @@ jobs:
 
             echo "==> Verifying backend health..."
             sleep 3
-            APP_PORT="${{ secrets.PORT || 5001 }}"
+            APP_PORT="5025"
             curl -f -s "http://127.0.0.1:$APP_PORT/api/health" || (echo "Health check failed on port $APP_PORT!" && exit 1)
 
             echo "=========================================="

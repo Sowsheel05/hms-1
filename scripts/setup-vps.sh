@@ -8,7 +8,7 @@ set -euo pipefail
 
 DOMAIN="campusly.thehps.in"
 APP_DIR="/var/www/campusly.thehps.in"
-APP_PORT="5001"
+APP_PORT="5025"
 DB_NAME="campusly_production"
 DB_USER="campusly_user"
 DB_PASS="ac7db7651502154e37126516c449e81f"
@@ -144,7 +144,7 @@ server {
 
     # Backend API Reverse Proxy
     location /api/ {
-        proxy_pass http://127.0.0.1:5001;
+        proxy_pass http://127.0.0.1:5025;
         proxy_http_version 1.1;
         proxy_set_header Upgrade $http_upgrade;
         proxy_set_header Connection 'upgrade';
@@ -157,7 +157,7 @@ server {
 
     # Server-Sent Events (SSE) streaming support
     location ~ ^/api/(student/events|management/events-stream) {
-        proxy_pass http://127.0.0.1:5001;
+        proxy_pass http://127.0.0.1:5025;
         proxy_http_version 1.1;
         proxy_set_header Connection '';
         proxy_set_header Host $host;
