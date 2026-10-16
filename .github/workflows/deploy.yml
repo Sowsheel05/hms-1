@@ -36,7 +36,7 @@ jobs:
 
       - name: Package Code Archive for Deployment
         run: |
-          tar -czf app.tar.gz \
+          tar -czf /tmp/app.tar.gz \
             --exclude='.git' \
             --exclude='node_modules' \
             --exclude='backend/node_modules' \
@@ -54,7 +54,7 @@ jobs:
 
       - name: Transfer Archive to VPS
         run: |
-          scp -i ~/.ssh/id_deploy -P ${{ secrets.VPS_PORT || 22 }} app.tar.gz ${{ secrets.VPS_USERNAME }}@${{ secrets.VPS_HOST }}:/var/www/campusly.thehps.in/app.tar.gz
+          scp -i ~/.ssh/id_deploy -P ${{ secrets.VPS_PORT || 22 }} /tmp/app.tar.gz ${{ secrets.VPS_USERNAME }}@${{ secrets.VPS_HOST }}:/var/www/campusly.thehps.in/app.tar.gz
 
       - name: Execute Zero-Downtime Deployment on VPS
         run: |
