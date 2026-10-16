@@ -79,7 +79,7 @@ jobs:
 
             echo "==> Syncing production backend environment..."
             cat << 'EOF' > backend/.env
-            PORT=5025
+            PORT=${{ secrets.PORT || 5025 }}
             DATABASE_URL=${{ secrets.DATABASE_URL }}
             JWT_SECRET=${{ secrets.JWT_SECRET }}
             JWT_EXPIRES_IN=${{ secrets.JWT_EXPIRES_IN || '7d' }}
@@ -96,6 +96,8 @@ jobs:
             echo "==> Applying Prisma schema updates..."
             npm --prefix backend run prisma:generate
             npm --prefix backend run prisma:push
+            npm --prefix backend run prisma:seed || true
+            node backend/ensure-demo-student.cjs || true
 
             echo "==> Building backend and frontend production bundles..."
             npm --prefix backend run build
@@ -117,7 +119,7 @@ jobs:
 
             echo "==> Verifying backend health..."
             sleep 3
-            curl -f -s "http://127.0.0.1:5025/api/health" || (echo "Health check failed!" && exit 1)
+            curl -f -s "http://127.0.0.1:${{ secrets.PORT || 5025 }}/api/health" || (echo "Health check failed!" && exit 1)
 
             echo "=========================================="
             echo " Campusly Deployed Successfully!"
