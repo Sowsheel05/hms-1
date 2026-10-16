@@ -19,7 +19,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: 'npm'
 
       - name: Install Monorepo Dependencies
         run: |
@@ -46,25 +45,20 @@ jobs:
             --exclude='frontend/dist' \
             .
 
+      - name: Setup SSH Deploy Key
+        run: |
+          mkdir -p ~/.ssh
+          echo "${{ secrets.VPS_SSH_KEY }}" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -p ${{ secrets.VPS_PORT || 22 }} ${{ secrets.VPS_HOST }} >> ~/.ssh/known_hosts
+
       - name: Transfer Archive to VPS
-        uses: appleboy/scp-action@v0.1.7
-        with:
-          host: ${{ secrets.VPS_HOST }}
-          username: ${{ secrets.VPS_USERNAME }}
-          key: ${{ secrets.VPS_SSH_KEY }}
-          port: ${{ secrets.VPS_PORT || 22 }}
-          source: 'app.tar.gz'
-          target: '/var/www/campusly.thehps.in'
+        run: |
+          scp -i ~/.ssh/id_deploy -P ${{ secrets.VPS_PORT || 22 }} app.tar.gz ${{ secrets.VPS_USERNAME }}@${{ secrets.VPS_HOST }}:/var/www/campusly.thehps.in/app.tar.gz
 
       - name: Execute Zero-Downtime Deployment on VPS
-        uses: appleboy/ssh-action@v1.0.3
-        with:
-          host: ${{ secrets.VPS_HOST }}
-          username: ${{ secrets.VPS_USERNAME }}
-          key: ${{ secrets.VPS_SSH_KEY }}
-          port: ${{ secrets.VPS_PORT || 22 }}
-          script_stop: true
-          script: |
+        run: |
+          ssh -i ~/.ssh/id_deploy -p ${{ secrets.VPS_PORT || 22 }} ${{ secrets.VPS_USERNAME }}@${{ secrets.VPS_HOST }} '
             echo "=========================================="
             echo " Starting Campusly Deployment on VPS"
             echo "=========================================="
@@ -78,12 +72,12 @@ jobs:
             rm -f app.tar.gz
 
             echo "==> Syncing production backend environment..."
-            cat << 'EOF' > backend/.env
+            cat << "EOF" > backend/.env
             PORT=${{ secrets.PORT || 5025 }}
             DATABASE_URL=${{ secrets.DATABASE_URL }}
             JWT_SECRET=${{ secrets.JWT_SECRET }}
-            JWT_EXPIRES_IN=${{ secrets.JWT_EXPIRES_IN || '7d' }}
-            CORS_ORIGIN=${{ secrets.CORS_ORIGIN || 'https://campusly.thehps.in,http://campusly.thehps.in' }}
+            JWT_EXPIRES_IN=${{ secrets.JWT_EXPIRES_IN || 7d }}
+            CORS_ORIGIN=${{ secrets.CORS_ORIGIN || https://campusly.thehps.in,http://campusly.thehps.in }}
             EOF
 
             echo "==> Creating persistent storage directories..."
@@ -124,3 +118,4 @@ jobs:
             echo "=========================================="
             echo " Campusly Deployed Successfully!"
             echo "=========================================="
+          '
