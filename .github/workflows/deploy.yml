@@ -52,10 +52,17 @@ jobs:
           chmod 600 ~/.ssh/id_deploy
           ssh-keyscan -p ${{ secrets.VPS_PORT || 22 }} ${{ secrets.VPS_HOST }} >> ~/.ssh/known_hosts
 
-      - name: Transfer Archive to VPS
+      - name: Stream Archive and Unpack on VPS
         run: |
-          scp -i ~/.ssh/id_deploy -P ${{ secrets.VPS_PORT || 22 }} /tmp/app.tar.gz ${{ secrets.VPS_USERNAME }}@${{ secrets.VPS_HOST }}:/var/www/campusly.thehps.in/app.tar.gz
+          ssh -i ~/.ssh/id_deploy -p ${{ secrets.VPS_PORT || 22 }} ${{ secrets.VPS_USERNAME }}@${{ secrets.VPS_HOST }} "mkdir -p /var/www/campusly.thehps.in"
+          cat /tmp/app.tar.gz | ssh -i ~/.ssh/id_deploy -p ${{ secrets.VPS_PORT || 22 }} ${{ secrets.VPS_USERNAME }}@${{ secrets.VPS_HOST }} "tar -xzf - -C /var/www/campusly.thehps.in"
 
       - name: Execute Zero-Downtime Deployment on VPS
+        env:
+          TARGET_PORT: ${{ secrets.PORT || '5025' }}
+          DB_URL: ${{ secrets.DATABASE_URL }}
+          JWT_SEC: ${{ secrets.JWT_SECRET }}
+          JWT_EXP: ${{ secrets.JWT_EXPIRES_IN || '7d' }}
+          CORS_ORG: ${{ secrets.CORS_ORIGIN || 'https://campusly.thehps.in,http://campusly.thehps.in' }}
         run: |
-          ssh -i ~/.ssh/id_deploy -p ${{ secrets.VPS_PORT || 22 }} ${{ secrets.VPS_USERNAME }}@${{ secrets.VPS_HOST }} "PORT='${{ secrets.PORT }}' DATABASE_URL='${{ secrets.DATABASE_URL }}' JWT_SECRET='${{ secrets.JWT_SECRET }}' JWT_EXPIRES_IN='${{ secrets.JWT_EXPIRES_IN }}' CORS_ORIGIN='${{ secrets.CORS_ORIGIN }}' bash -s" < scripts/deploy-remote.sh
+          ssh -i ~/.ssh/id_deploy -p ${{ secrets.VPS_PORT || 22 }} ${{ secrets.VPS_USERNAME }}@${{ secrets.VPS_HOST }} "PORT='$TARGET_PORT' DATABASE_URL='$DB_URL' JWT_SECRET='$JWT_SEC' JWT_EXPIRES_IN='$JWT_EXP' CORS_ORIGIN='$CORS_ORG' bash -s" < scripts/deploy-remote.sh

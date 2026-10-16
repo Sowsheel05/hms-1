@@ -8,10 +8,6 @@ echo "=========================================="
 APP_DIR="/var/www/campusly.thehps.in"
 cd "$APP_DIR"
 
-echo "==> Unpacking deployment bundle..."
-tar -xzf app.tar.gz
-rm -f app.tar.gz
-
 echo "==> Syncing production backend environment..."
 cat << EOF > backend/.env
 PORT=${PORT:-5025}
