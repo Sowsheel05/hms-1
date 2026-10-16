@@ -1,0 +1,62 @@
+#!/usr/bin/env bash
+set -e
+
+echo "=========================================="
+echo " Starting Campusly Deployment on VPS"
+echo "=========================================="
+
+APP_DIR="/var/www/campusly.thehps.in"
+cd "$APP_DIR"
+
+echo "==> Unpacking deployment bundle..."
+tar -xzf app.tar.gz
+rm -f app.tar.gz
+
+echo "==> Syncing production backend environment..."
+cat << EOF > backend/.env
+PORT=${PORT:-5025}
+DATABASE_URL=${DATABASE_URL}
+JWT_SECRET=${JWT_SECRET}
+JWT_EXPIRES_IN=${JWT_EXPIRES_IN:-7d}
+CORS_ORIGIN=${CORS_ORIGIN:-https://campusly.thehps.in,http://campusly.thehps.in}
+EOF
+
+echo "==> Creating persistent storage directories..."
+mkdir -p backend/uploads/complaints
+
+echo "==> Installing production dependencies..."
+npm --prefix backend install
+npm --prefix frontend install
+
+echo "==> Applying Prisma schema updates..."
+npm --prefix backend run prisma:generate
+npm --prefix backend run prisma:push
+npm --prefix backend run prisma:seed || true
+node backend/ensure-demo-student.cjs || true
+
+echo "==> Building backend and frontend production bundles..."
+npm --prefix backend run build
+npm --prefix frontend run build
+
+echo "==> Reloading isolated PM2 process (campusly-backend)..."
+if pm2 describe campusly-backend > /dev/null 2>&1; then
+  pm2 reload campusly-backend --update-env
+else
+  pm2 start ecosystem.config.cjs --only campusly-backend
+fi
+pm2 save
+
+echo "==> Ensuring Nginx virtual host is active..."
+if [ -f "/etc/nginx/sites-available/campusly.thehps.in.conf" ]; then
+  ln -sf /etc/nginx/sites-available/campusly.thehps.in.conf /etc/nginx/sites-enabled/
+  nginx -t && systemctl reload nginx
+fi
+
+echo "==> Verifying backend health..."
+sleep 3
+TARGET_PORT="${PORT:-5025}"
+curl -f -s "http://127.0.0.1:$TARGET_PORT/api/health" || (echo "Health check failed!" && exit 1)
+
+echo "=========================================="
+echo " Campusly Deployed Successfully!"
+echo "=========================================="
