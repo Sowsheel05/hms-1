@@ -612,7 +612,7 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
           fontWeight: 500,
         }}>
           <span>Campusly Platform v2.0</span>
-          <span>Technical Edu Space</span>
+          <span>Technical Education</span>
         </div>
       </div>
     </div>
