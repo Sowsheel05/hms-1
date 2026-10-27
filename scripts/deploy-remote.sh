@@ -36,7 +36,7 @@ npm --prefix frontend run build
 
 echo "==> Reloading isolated PM2 process (campusly-backend)..."
 if pm2 describe campusly-backend > /dev/null 2>&1; then
-  pm2 reload campusly-backend --update-env
+  pm2 reload campusly-backend --update-env --force
 else
   pm2 start ecosystem.config.cjs --only campusly-backend
 fi
