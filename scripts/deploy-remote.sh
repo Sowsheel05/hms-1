@@ -43,15 +43,23 @@ fi
 pm2 save
 
 echo "==> Ensuring Nginx virtual host is active..."
-if [ -f "/etc/nginx/sites-available/campusly.thehps.in.conf" ]; then
-  ln -sf /etc/nginx/sites-available/campusly.thehps.in.conf /etc/nginx/sites-enabled/
-  nginx -t
+# Always deploy the latest config from the repo
+cp "$APP_DIR/scripts/campusly.thehps.in.conf" /etc/nginx/sites-available/campusly.thehps.in.conf
+ln -sf /etc/nginx/sites-available/campusly.thehps.in.conf /etc/nginx/sites-enabled/campusly.thehps.in.conf
+
+if nginx -t 2>&1; then
   if systemctl is-active --quiet nginx; then
     systemctl reload nginx
   else
-    echo "Nginx is not running. Starting nginx service..."
-    systemctl restart nginx || systemctl start nginx
+    echo "Nginx is not running. Freeing port 80 if held, then starting..."
+    # Kill any non-nginx process holding port 80 (e.g. apache2, caddy)
+    fuser -k 80/tcp 2>/dev/null || true
+    fuser -k 443/tcp 2>/dev/null || true
+    sleep 1
+    systemctl restart nginx || systemctl start nginx || echo "[WARN] Nginx failed to start — check 'systemctl status nginx' on the VPS. Backend is still running."
   fi
+else
+  echo "[WARN] Nginx config test failed — skipping nginx reload. Check config on the VPS."
 fi
 
 echo "==> Verifying backend health..."
