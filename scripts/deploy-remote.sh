@@ -45,7 +45,13 @@ pm2 save
 echo "==> Ensuring Nginx virtual host is active..."
 if [ -f "/etc/nginx/sites-available/campusly.thehps.in.conf" ]; then
   ln -sf /etc/nginx/sites-available/campusly.thehps.in.conf /etc/nginx/sites-enabled/
-  nginx -t && systemctl reload nginx
+  nginx -t
+  if systemctl is-active --quiet nginx; then
+    systemctl reload nginx
+  else
+    echo "Nginx is not running. Starting nginx service..."
+    systemctl restart nginx || systemctl start nginx
+  fi
 fi
 
 echo "==> Verifying backend health..."
