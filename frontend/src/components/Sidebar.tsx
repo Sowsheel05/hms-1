@@ -159,10 +159,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
             type="button"
             onClick={onLogout}
             className="sidebar-logout-btn"
-            aria-label="Log out"
+            aria-label="Sign out"
           >
             <LogOut size={18} aria-hidden="true" />
-            <span>Logout</span>
+            <span>Sign Out</span>
           </button>
         </div>
       </aside>

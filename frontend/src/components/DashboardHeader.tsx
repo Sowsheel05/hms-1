@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Menu, Bell, LogOut, ChevronDown } from 'lucide-react';
+import { Menu, Bell, LogOut, ChevronDown, LayoutDashboard } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 interface DashboardHeaderProps {
@@ -42,6 +42,12 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
     return name.slice(0, 2).toUpperCase();
   };
 
+  const handleProfileClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    onNavigate('/dashboard');
+    setProfileOpen(false);
+  };
+
   return (
     <header className="main-header" aria-label="Dashboard Top Bar">
       <div className="header-left-section">
@@ -74,13 +80,19 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
 
         {/* Profile Avatar & Dropdown */}
         <div className="profile-dropdown-wrapper" ref={profileMenuRef}>
-          <button
-            type="button"
-            onClick={() => setProfileOpen((prev) => !prev)}
+          <div
             className="profile-trigger-btn"
-            aria-expanded={profileOpen}
-            aria-haspopup="true"
-            aria-label="Open user profile menu"
+            onClick={handleProfileClick}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                handleProfileClick(e as any);
+              }
+            }}
+            aria-label="Navigate to Student Home Dashboard"
+            title="Click to go to Student Dashboard"
+            style={{ cursor: 'pointer', display: 'flex', alignItems: 'center' }}
           >
             <div className="avatar-circle">
               {getInitials(user?.name)}
@@ -89,12 +101,39 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
               <span className="profile-name">{user?.name || 'Student'}</span>
               <span className="profile-roll">{user?.jntuNo}</span>
             </div>
-            <ChevronDown size={14} className="profile-chevron" />
-          </button>
+            <button
+              type="button"
+              className="profile-chevron-btn"
+              onClick={(e) => {
+                e.stopPropagation();
+                setProfileOpen((prev) => !prev);
+              }}
+              aria-expanded={profileOpen}
+              aria-haspopup="true"
+              aria-label="Open user profile menu"
+              style={{
+                background: 'transparent',
+                border: 'none',
+                cursor: 'pointer',
+                display: 'inline-flex',
+                alignItems: 'center',
+                padding: '4px',
+                marginLeft: '2px',
+                color: 'inherit',
+              }}
+            >
+              <ChevronDown size={14} className="profile-chevron" />
+            </button>
+          </div>
 
           {profileOpen && (
             <div className="profile-dropdown-menu" role="menu">
-              <div className="dropdown-user-info">
+              <div
+                className="dropdown-user-info"
+                onClick={handleProfileClick}
+                style={{ cursor: 'pointer' }}
+                title="Go to Student Dashboard"
+              >
                 <div className="dropdown-user-name">{user?.name}</div>
                 <div className="dropdown-user-email">{user?.email || user?.jntuNo}</div>
                 <div className="dropdown-user-badge">Role: {user?.role || 'STUDENT'}</div>
@@ -110,6 +149,17 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
               <button
                 type="button"
                 role="menuitem"
+                onClick={handleProfileClick}
+                className="dropdown-signout-btn"
+                style={{ color: '#2563EB', marginBottom: '4px' }}
+              >
+                <LayoutDashboard size={16} />
+                <span>Student Dashboard</span>
+              </button>
+
+              <button
+                type="button"
+                role="menuitem"
                 onClick={() => {
                   setProfileOpen(false);
                   onLogout();
@@ -117,7 +167,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
                 className="dropdown-signout-btn"
               >
                 <LogOut size={16} />
-                <span>Sign out</span>
+                <span>Sign Out</span>
               </button>
             </div>
           )}

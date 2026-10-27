@@ -24540,6 +24540,47 @@ input.search-input:focus {
   background: #E2E8F0;
 }
 
+/* Layout View Mode Toggle Component (Outings & Leaves) */
+.view-mode-toggle {
+  display: inline-flex;
+  align-items: center;
+  background-color: #F1F5F9;
+  border: 1px solid #CBD5E1;
+  border-radius: 8px;
+  padding: 3px;
+  gap: 3px;
+  user-select: none;
+}
+
+.view-mode-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 6px 12px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: #64748B;
+  cursor: pointer;
+  transition: all 0.15s ease-in-out;
+}
+
+.view-mode-btn:hover {
+  background: #E2E8F0;
+  color: #1E293B;
+}
+
+.view-mode-btn.active {
+  background: #151B54;
+  color: #FFFFFF;
+  font-weight: 700;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+
+
 
 
 

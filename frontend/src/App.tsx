@@ -373,7 +373,7 @@ const AppContent: React.FC = () => {
       if (isStudentLoading) return;
 
       if (isStudentAuth) {
-        if (currentPath === '/login' || currentPath === '/') {
+        if (currentPath === '/login' || currentPath === '/' || currentPath === '/profile') {
           navigateTo('/dashboard');
         }
       } else {

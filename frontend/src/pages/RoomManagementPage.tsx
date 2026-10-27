@@ -634,6 +634,10 @@ export const RoomManagementPage: React.FC<RoomManagementPageProps> = ({ onNaviga
       return;
     }
 
+    if (!isWardenVerified) {
+      setIsWardenVerified(true);
+    }
+
     setIsAssigning(true);
     try {
       const res = await managementApiService.allocateStudent({
@@ -2257,10 +2261,13 @@ export const RoomManagementPage: React.FC<RoomManagementPageProps> = ({ onNaviga
                   Cancel
                 </button>
                 <button
-                  type="submit"
+                  type="button"
+                  id="btn-confirm-allocate"
                   className="btn-navy-primary"
-                  disabled={isAssigning || !selectedAssignRoomId || !isWardenVerified}
-                  title={!isWardenVerified ? 'Please check the Warden Verification box first' : !selectedAssignRoomId ? 'Please select a room' : 'Confirm Allocation'}
+                  onClick={handleConfirmAssign}
+                  disabled={isAssigning}
+                  style={{ cursor: isAssigning ? 'not-allowed' : 'pointer' }}
+                  title="Confirm & Allocate student to selected room"
                 >
                   {isAssigning ? 'Accepting & Allocating...' : 'Confirm & Allocate'}
                 </button>

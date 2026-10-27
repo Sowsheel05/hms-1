@@ -701,22 +701,71 @@ export const OutingApprovalsPage: React.FC<OutingApprovalsPageProps> = () => {
             )}
 
             {/* View Mode Switcher */}
-            <div className="view-mode-toggle" role="group" aria-label="View layout toggle">
+            <div
+              className="view-mode-toggle"
+              role="group"
+              aria-label="View layout toggle"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                backgroundColor: '#F1F5F9',
+                borderRadius: '8px',
+                padding: '3px',
+                border: '1px solid #E2E8F0',
+                gap: '2px',
+              }}
+            >
               <button
                 type="button"
+                id="btn-outing-grid-view"
                 className={`view-mode-btn ${viewMode === 'cards' ? 'active' : ''}`}
                 onClick={() => setViewMode('cards')}
-                title="Cards view"
+                title="Card Grid view"
+                aria-pressed={viewMode === 'cards'}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  padding: '6px 10px',
+                  borderRadius: '6px',
+                  border: 'none',
+                  cursor: 'pointer',
+                  backgroundColor: viewMode === 'cards' ? '#151B54' : 'transparent',
+                  color: viewMode === 'cards' ? '#FFFFFF' : '#64748B',
+                  fontWeight: viewMode === 'cards' ? 700 : 500,
+                  transition: 'all 0.15s ease',
+                  fontSize: '0.8rem',
+                  gap: '4px',
+                }}
               >
                 <LayoutGrid size={15} />
+                <span>Grid</span>
               </button>
               <button
                 type="button"
+                id="btn-outing-table-view"
                 className={`view-mode-btn ${viewMode === 'table' ? 'active' : ''}`}
                 onClick={() => setViewMode('table')}
-                title="Table view"
+                title="Table List view"
+                aria-pressed={viewMode === 'table'}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  padding: '6px 10px',
+                  borderRadius: '6px',
+                  border: 'none',
+                  cursor: 'pointer',
+                  backgroundColor: viewMode === 'table' ? '#151B54' : 'transparent',
+                  color: viewMode === 'table' ? '#FFFFFF' : '#64748B',
+                  fontWeight: viewMode === 'table' ? 700 : 500,
+                  transition: 'all 0.15s ease',
+                  fontSize: '0.8rem',
+                  gap: '4px',
+                }}
               >
                 <List size={15} />
+                <span>List</span>
               </button>
             </div>
           </div>

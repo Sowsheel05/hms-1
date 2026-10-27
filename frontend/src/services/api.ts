@@ -224,7 +224,11 @@ export interface StaticMessQrConfig {
   entryPoint: string;
   title: string;
   description: string;
-  isStatic: boolean;
+  isStatic?: boolean;
+  isDynamic?: boolean;
+  passToken?: string;
+  timestamp?: string;
+  validUntil?: string;
 }
 
 export interface BookTokenResponse {

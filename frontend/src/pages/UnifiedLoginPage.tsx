@@ -6,13 +6,8 @@ import {
   Eye,
   EyeOff,
   Building2,
-  Receipt,
-  GraduationCap,
-  Sparkles,
   ArrowRight,
   AlertCircle,
-  Key,
-  CheckCircle2,
 } from 'lucide-react';
 
 
@@ -20,70 +15,6 @@ interface UnifiedLoginPageProps {
   onLoginSuccess: (userRole: string, token: string) => void;
   onNavigateToRegister: () => void;
 }
-
-interface DemoCredential {
-  roleLabel: string;
-  roleBadge: string;
-  username: string;
-  passwordHint: string;
-  description: string;
-  icon: React.ComponentType<{ size?: number; color?: string; className?: string }>;
-  color: string;
-  bgLight: string;
-}
-
-const DEMO_CREDENTIALS: DemoCredential[] = [
-  {
-    roleLabel: 'Student Portal',
-    roleBadge: 'STUDENT',
-    username: '25331A05H7',
-    passwordHint: 'Password@123',
-    description: 'Girls Block B (Room 119) — MANI MANASVI GAVARA',
-    icon: GraduationCap,
-    color: '#2563EB',
-    bgLight: '#EFF6FF',
-  },
-  {
-    roleLabel: 'Warden (Boys)',
-    roleBadge: 'WARDEN_BOYS',
-    username: 'WARDEN_BOYS',
-    passwordHint: 'Password@123',
-    description: 'Boys Hostel — Outings, Leaves & Block Management',
-    icon: Building2,
-    color: '#0D9488',
-    bgLight: '#CCFBF1',
-  },
-  {
-    roleLabel: 'Warden (Girls)',
-    roleBadge: 'WARDEN_GIRLS',
-    username: 'WARDEN_GIRLS',
-    passwordHint: 'Password@123',
-    description: 'Girls Hostel — Outings, Leaves & Block Management',
-    icon: Building2,
-    color: '#DB2777',
-    bgLight: '#FCE7F3',
-  },
-  {
-    roleLabel: 'Main Admin',
-    roleBadge: 'ADMIN',
-    username: 'ADMIN_MAIN',
-    passwordHint: 'Password@123',
-    description: 'Chief Warden — Full Management Portal Control',
-    icon: ShieldCheck,
-    color: '#4F46E5',
-    bgLight: '#EEF2FF',
-  },
-  {
-    roleLabel: 'Office Staff (Fees)',
-    roleBadge: 'OFFICE_STAFF',
-    username: 'OFFICE_STAFF',
-    passwordHint: 'Password@123',
-    description: 'Finance Office — Fee Structure & Fee Collection Only',
-    icon: Receipt,
-    color: '#D97706',
-    bgLight: '#FEF3C7',
-  },
-];
 
 export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
   onLoginSuccess,
@@ -94,14 +25,6 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [selectedDemoRole, setSelectedDemoRole] = useState<string | null>(null);
-
-  const handleSelectDemo = (cred: DemoCredential) => {
-    setIdentifier(cred.username);
-    setPassword(cred.passwordHint);
-    setSelectedDemoRole(cred.roleBadge);
-    setError(null);
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -130,7 +53,6 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
     try {
       // Determine target login endpoint (Student vs Management)
       const isStudentFormat =
-        selectedDemoRole === 'STUDENT' ||
         /^[0-9]{2}[0-9A-Za-z]{8,10}$/i.test(cleanId) ||
         (!/^(ADMIN|CW_|WARDEN_|OFFICE_|SUPPORT_)/i.test(cleanId) &&
           !cleanId.includes('ADMIN') &&
@@ -295,26 +217,7 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
             </div>
           )}
 
-          {/* Active Demo Account Info Banner */}
-          {!error && selectedDemoRole && (
-            <div style={{
-              background: '#F0FDF4',
-              border: '1px solid #86EFAC',
-              borderRadius: '10px',
-              padding: '0.65rem 0.9rem',
-              marginBottom: '1.25rem',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.5rem',
-              fontSize: '0.8rem',
-              color: '#166534',
-            }}>
-              <CheckCircle2 size={16} color="#16A34A" style={{ flexShrink: 0 }} />
-              <span>
-                Loaded <strong>{DEMO_CREDENTIALS.find(c => c.roleBadge === selectedDemoRole)?.roleLabel || selectedDemoRole}</strong> credentials. Password: <code style={{ fontFamily: 'monospace', fontWeight: 700, background: '#DCFCE7', padding: '1px 5px', borderRadius: '4px' }}>Password@123</code>
-              </span>
-            </div>
-          )}
+
 
           {/* Login Form */}
           <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
@@ -442,57 +345,6 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
             </button>
           </form>
 
-          {/* Quick Demo Selector Chips */}
-          <div style={{ marginTop: '1.5rem', paddingTop: '1.25rem', borderTop: '1px solid #F3F4F6' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', marginBottom: '0.75rem' }}>
-              <Sparkles size={15} color="#4F46E5" />
-              <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#4F46E5', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-                QUICK DEMO ACCOUNTS
-              </span>
-            </div>
-
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(190px, 1fr))', gap: '0.6rem' }}>
-              {DEMO_CREDENTIALS.map((cred) => {
-                const IconComponent = cred.icon;
-                const isSelected = selectedDemoRole === cred.roleBadge || identifier === cred.username;
-                return (
-                  <button
-                    key={cred.roleBadge}
-                    type="button"
-                    onClick={() => handleSelectDemo(cred)}
-                    style={{
-                      padding: '0.65rem 0.85rem',
-                      borderRadius: '10px',
-                      border: isSelected ? `2px solid ${cred.color}` : '1px solid #E5E7EB',
-                      backgroundColor: isSelected ? cred.bgLight : '#FFFFFF',
-                      cursor: 'pointer',
-                      textAlign: 'left',
-                      transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
-                      fontSize: '0.75rem',
-                      boxShadow: isSelected ? `0 4px 12px ${cred.color}20` : '0 1px 3px rgba(0,0,0,0.03)',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '0.2rem',
-                      transform: isSelected ? 'translateY(-1px)' : 'none',
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
-                      <span style={{ fontWeight: 700, color: isSelected ? cred.color : '#1F2937', fontSize: '0.825rem' }}>{cred.roleLabel}</span>
-                      <IconComponent size={15} color={isSelected ? cred.color : '#9CA3AF'} />
-                    </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', marginTop: '3px' }}>
-                      <div style={{ color: isSelected ? cred.color : '#4B5563', fontSize: '0.725rem', fontFamily: 'monospace', fontWeight: 600 }}>
-                        {cred.username}
-                      </div>
-                      <div style={{ color: '#059669', fontSize: '0.7rem', fontFamily: 'monospace', fontWeight: 600, display: 'flex', alignItems: 'center', gap: '3px' }}>
-                        <Key size={11} /> Password@123
-                      </div>
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
 
           {/* Registration Link */}
           <div style={{ marginTop: '1.25rem', textAlign: 'center', fontSize: '0.8rem', color: '#6B7280' }}>

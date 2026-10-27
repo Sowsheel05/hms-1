@@ -68,7 +68,7 @@ export const LeavesPage: React.FC = () => {
   };
 
   // Form State
-  const [leaveType, setLeaveType] = useState<string>('HOME_LEAVE');
+  const [leaveType, setLeaveType] = useState<string>('WEEKEND_PASS');
   const [destination, setDestination] = useState<string>('');
   const [startDate, setStartDate] = useState<string>('');
   const [endDate, setEndDate] = useState<string>('');
@@ -291,12 +291,16 @@ export const LeavesPage: React.FC = () => {
 
   const getLeaveTypeIcon = (type: string) => {
     switch (type) {
+      case 'WEEKEND_PASS':
       case 'HOME_LEAVE':
         return <Home size={16} className="text-blue-600" />;
-      case 'MEDICAL':
-        return <Stethoscope size={16} className="text-emerald-600" />;
+      case 'FESTIVAL_VACATION':
+        return <Sparkles size={16} className="text-amber-600" />;
+      case 'OFFICIAL_DUTY':
       case 'ACADEMIC':
         return <GraduationCap size={16} className="text-purple-600" />;
+      case 'MEDICAL':
+        return <Stethoscope size={16} className="text-emerald-600" />;
       case 'EMERGENCY':
         return <AlertTriangle size={16} className="text-rose-600" />;
       case 'SPECIAL_LEAVE':
@@ -307,16 +311,22 @@ export const LeavesPage: React.FC = () => {
 
   const getLeaveTypeLabel = (type: string) => {
     switch (type) {
+      case 'WEEKEND_PASS':
+        return 'Weekend Pass';
+      case 'FESTIVAL_VACATION':
+        return 'Festival / Vacation';
+      case 'OFFICIAL_DUTY':
+        return 'Official Duty (OD)';
       case 'HOME_LEAVE':
-        return 'Home Leave';
+        return 'Home Visit';
       case 'MEDICAL':
         return 'Medical Leave';
       case 'ACADEMIC':
-        return 'Academic / Conference';
+        return 'Academic / Conference / Exam';
       case 'EMERGENCY':
         return 'Family Emergency';
       case 'SPECIAL_LEAVE':
-        return 'Special Leave';
+        return 'Special Permission';
       default:
         return type.replace('_', ' ');
     }
@@ -324,12 +334,16 @@ export const LeavesPage: React.FC = () => {
 
   const getLeaveTypeClass = (type: string) => {
     switch (type) {
+      case 'WEEKEND_PASS':
       case 'HOME_LEAVE':
         return 'type-home';
-      case 'MEDICAL':
-        return 'type-medical';
+      case 'FESTIVAL_VACATION':
+        return 'type-special';
+      case 'OFFICIAL_DUTY':
       case 'ACADEMIC':
         return 'type-academic';
+      case 'MEDICAL':
+        return 'type-medical';
       case 'EMERGENCY':
         return 'type-emergency';
       case 'SPECIAL_LEAVE':
@@ -778,11 +792,14 @@ export const LeavesPage: React.FC = () => {
                     style={{ minWidth: '180px' }}
                   >
                     <option value="ALL">All Categories</option>
-                    <option value="HOME_LEAVE">Home Leave</option>
+                    <option value="WEEKEND_PASS">Weekend Pass</option>
+                    <option value="FESTIVAL_VACATION">Festival / Vacation</option>
+                    <option value="OFFICIAL_DUTY">Official Duty (OD)</option>
+                    <option value="ACADEMIC">Academic / Exam</option>
                     <option value="MEDICAL">Medical Leave</option>
-                    <option value="ACADEMIC">Academic / Conference</option>
                     <option value="EMERGENCY">Family Emergency</option>
-                    <option value="SPECIAL_LEAVE">Special Leave</option>
+                    <option value="HOME_LEAVE">Home Visit</option>
+                    <option value="SPECIAL_LEAVE">Special Permission</option>
                   </select>
                 </div>
               </div>
@@ -1203,10 +1220,13 @@ export const LeavesPage: React.FC = () => {
                     className="portal-select"
                     required
                   >
-                    <option value="HOME_LEAVE">Home Leave (Family Visit)</option>
-                    <option value="MEDICAL">Medical Leave / Treatment</option>
+                    <option value="WEEKEND_PASS">Weekend Pass</option>
+                    <option value="FESTIVAL_VACATION">Festival / Vacation</option>
+                    <option value="OFFICIAL_DUTY">Official Duty (OD)</option>
                     <option value="ACADEMIC">Academic / Conference / Exam</option>
+                    <option value="MEDICAL">Medical Leave / Treatment</option>
                     <option value="EMERGENCY">Family Emergency</option>
+                    <option value="HOME_LEAVE">Home Visit (Family Visit)</option>
                     <option value="SPECIAL_LEAVE">Special Permission</option>
                   </select>
                 </div>

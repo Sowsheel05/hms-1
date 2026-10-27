@@ -426,10 +426,10 @@ export const OutingRequestsPage: React.FC = () => {
             type="button"
             className="btn-create-outing"
             onClick={handleOpenCreateModal}
-            aria-label="New Outing Request"
+            aria-label="Apply for Outing"
           >
             <Plus size={18} />
-            <span>New Outing Request</span>
+            <span>Apply for Outing</span>
           </button>
         </div>
       </div>
@@ -645,7 +645,7 @@ export const OutingRequestsPage: React.FC = () => {
               onClick={handleOpenCreateModal}
             >
               <Plus size={16} />
-              <span>Create Outing Request</span>
+              <span>Apply for Outing</span>
             </button>
           </div>
         ) : (

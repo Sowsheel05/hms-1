@@ -8,6 +8,7 @@ import { complaintEventsService } from '../services/events.service';
 import {
   resolveEffectiveScope,
   buildHostelApplicationScopeCondition,
+  buildBlockScopeCondition,
 } from '../utils/hostel-scope.utils';
 
 const router = Router();
@@ -88,9 +89,15 @@ router.get('/', async (req: AuthenticatedManagementRequest, res: Response): Prom
       prisma.hostelApplication.count({ where: { ...countWhereBase, status: 'REJECTED' } }),
     ]);
 
-    // Available blocks for filter dropdown
+    // Available blocks for filter dropdown scoped to warden's assigned gender domain
+    const blockWhereClause: any = { status: 'ACTIVE' };
+    const scopeBlockCond = buildBlockScopeCondition(effectiveScope);
+    if (scopeBlockCond) {
+      blockWhereClause.AND = [scopeBlockCond];
+    }
+
     const blocks = await prisma.block.findMany({
-      where: { status: 'ACTIVE' },
+      where: blockWhereClause,
       select: { id: true, name: true, code: true },
       orderBy: { name: 'asc' },
     });

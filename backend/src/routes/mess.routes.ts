@@ -1,4 +1,5 @@
 import { Router, Response } from 'express';
+import crypto from 'crypto';
 import { authenticateStudent, AuthenticatedRequest } from '../middleware/auth.middleware';
 import { prisma } from '../services/prisma.service';
 import { complaintEventsService } from '../services/events.service';
@@ -1074,14 +1075,53 @@ export const STATIC_MESS_QR_CONFIG = {
 
 /**
  * GET /api/student/mess/qr and GET /api/student/mess-qr
- * Returns the permanent static QR entry-point configuration for HMS Mess verification.
- * Deterministic and identical for every student, meal, and date.
+ * Returns real-time dynamic timestamped security pass token for Mess verification.
  */
-router.get(['/mess/qr', '/mess-qr'], authenticateStudent, (req: AuthenticatedRequest, res: Response): void => {
-  res.json({
-    success: true,
-    ...STATIC_MESS_QR_CONFIG,
-  });
+router.get(['/mess/qr', '/mess-qr'], authenticateStudent, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    const student = req.student!;
+    const now = new Date();
+    const timestamp = now.toISOString();
+    const epoch = Date.now();
+    const tokenNonce = crypto.randomBytes(6).toString('hex').toUpperCase();
+    const passToken = `HMS-PASS-${student.jntuNo || 'STU'}-${epoch}-${tokenNonce}`;
+    const validUntil = new Date(epoch + 15 * 60 * 1000).toISOString(); // 15-minute validity window
+
+    const dynamicPayload = JSON.stringify({
+      version: '2.0',
+      type: 'MESS_VERIFICATION_PASS',
+      studentId: student.id,
+      jntuNo: student.jntuNo,
+      studentName: student.name,
+      roomNumber: student.roomNumber || 'N/A',
+      blockName: student.blockName || 'Alliance Hostel',
+      passToken,
+      issuedAt: timestamp,
+      validUntil,
+    });
+
+    res.json({
+      success: true,
+      isDynamic: true,
+      payload: dynamicPayload,
+      passToken,
+      timestamp,
+      validUntil,
+      student: {
+        id: student.id,
+        jntuNo: student.jntuNo,
+        name: student.name,
+        roomNumber: student.roomNumber,
+        blockName: student.blockName,
+      },
+      entryPoint: '/mess/verify',
+      title: 'HMS Dynamic Mess Verification Pass',
+      description: 'Real-time timestamped security token linked to active student mess pass.',
+    });
+  } catch (error: any) {
+    console.error('Error generating mess pass QR:', error);
+    res.status(500).json({ success: false, message: 'Failed to generate dynamic mess verification QR.' });
+  }
 });
 
 /**
