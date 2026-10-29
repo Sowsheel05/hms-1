@@ -242,6 +242,7 @@ export const OutingApprovalsPage: React.FC<OutingApprovalsPageProps> = () => {
   };
 
   const handleOpenApproveModal = (item: ManagementOutingItem) => {
+    setSelectedOutingDetail(null);
     setApprovingOuting(item);
     setConsentParentName(item.student?.parentName || (item.student?.name ? `${item.student.name}'s Parent` : 'Parent / Guardian'));
     setConsentParentPhone(item.student?.parentPhone || item.emergencyContact || '+91 98765 43210');
@@ -259,9 +260,10 @@ export const OutingApprovalsPage: React.FC<OutingApprovalsPageProps> = () => {
     }
     setIsSubmittingApprove(true);
     try {
+      const phoneToUse = consentParentPhone?.trim() || approvingOuting.student?.parentPhone || approvingOuting.emergencyContact || '+91 98765 43210';
       const res = await managementApiService.approveOuting(approvingOuting.id, {
-        parentName: consentParentName,
-        parentPhone: consentParentPhone,
+        parentName: consentParentName?.trim() || 'Parent / Guardian',
+        parentPhone: phoneToUse,
         consentMode,
         notes: consentNotes,
       });
@@ -701,22 +703,71 @@ export const OutingApprovalsPage: React.FC<OutingApprovalsPageProps> = () => {
             )}
 
             {/* View Mode Switcher */}
-            <div className="view-mode-toggle" role="group" aria-label="View layout toggle">
+            <div
+              className="view-mode-toggle"
+              role="group"
+              aria-label="View layout toggle"
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                backgroundColor: '#F1F5F9',
+                borderRadius: '8px',
+                padding: '3px',
+                border: '1px solid #E2E8F0',
+                gap: '2px',
+              }}
+            >
               <button
                 type="button"
+                id="btn-outing-grid-view"
                 className={`view-mode-btn ${viewMode === 'cards' ? 'active' : ''}`}
                 onClick={() => setViewMode('cards')}
-                title="Cards view"
+                title="Card Grid view"
+                aria-pressed={viewMode === 'cards'}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  padding: '6px 10px',
+                  borderRadius: '6px',
+                  border: 'none',
+                  cursor: 'pointer',
+                  backgroundColor: viewMode === 'cards' ? '#151B54' : 'transparent',
+                  color: viewMode === 'cards' ? '#FFFFFF' : '#64748B',
+                  fontWeight: viewMode === 'cards' ? 700 : 500,
+                  transition: 'all 0.15s ease',
+                  fontSize: '0.8rem',
+                  gap: '4px',
+                }}
               >
                 <LayoutGrid size={15} />
+                <span>Grid</span>
               </button>
               <button
                 type="button"
+                id="btn-outing-table-view"
                 className={`view-mode-btn ${viewMode === 'table' ? 'active' : ''}`}
                 onClick={() => setViewMode('table')}
-                title="Table view"
+                title="Table List view"
+                aria-pressed={viewMode === 'table'}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  padding: '6px 10px',
+                  borderRadius: '6px',
+                  border: 'none',
+                  cursor: 'pointer',
+                  backgroundColor: viewMode === 'table' ? '#151B54' : 'transparent',
+                  color: viewMode === 'table' ? '#FFFFFF' : '#64748B',
+                  fontWeight: viewMode === 'table' ? 700 : 500,
+                  transition: 'all 0.15s ease',
+                  fontSize: '0.8rem',
+                  gap: '4px',
+                }}
               >
                 <List size={15} />
+                <span>List</span>
               </button>
             </div>
           </div>
@@ -896,7 +947,22 @@ export const OutingApprovalsPage: React.FC<OutingApprovalsPageProps> = () => {
                       )}
 
                       {/* Card Action Footer */}
-                      <div className="card-actions-footer">
+                      <div className="card-actions-footer" style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                        {isPending && (
+                          <button
+                            type="button"
+                            className="btn-action approve-btn"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleOpenApproveModal(item);
+                            }}
+                            title="Approve Outing Request"
+                            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', padding: '0.45rem 0.95rem', background: '#059669', color: '#FFF', borderRadius: '8px', border: 'none', fontWeight: 700, cursor: 'pointer', fontSize: '0.85rem' }}
+                          >
+                            <Check size={15} />
+                            <span>Approve</span>
+                          </button>
+                        )}
                         <button
                           type="button"
                           className="btn-navy-primary btn-action"
@@ -1006,7 +1072,22 @@ export const OutingApprovalsPage: React.FC<OutingApprovalsPageProps> = () => {
                           </td>
 
                           <td style={{ textAlign: 'right' }}>
-                            <div className="action-buttons-group">
+                            <div className="action-buttons-group" style={{ display: 'flex', gap: '0.4rem', justifyContent: 'flex-end' }}>
+                              {isPending && (
+                                <button
+                                  type="button"
+                                  className="btn-action approve-btn"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleOpenApproveModal(item);
+                                  }}
+                                  title="Approve Outing Request"
+                                  style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', padding: '0.35rem 0.75rem', background: '#059669', color: '#FFF', borderRadius: '6px', border: 'none', fontWeight: 700, cursor: 'pointer', fontSize: '0.8rem' }}
+                                >
+                                  <Check size={13} />
+                                  <span>Approve</span>
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 className="btn-action view-btn manage-full-btn"
@@ -1067,7 +1148,7 @@ export const OutingApprovalsPage: React.FC<OutingApprovalsPageProps> = () => {
 
       {/* APPROVE CONFIRMATION MODAL WITH PARENT CONSENT VERIFICATION */}
       {approvingOuting && (
-        <div className="mgmt-modal-backdrop" style={{ zIndex: 1050 }} onClick={() => setApprovingOuting(null)}>
+        <div className="mgmt-modal-backdrop" style={{ zIndex: 11000 }} onClick={() => setApprovingOuting(null)}>
           <div className="mgmt-modal-card large" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <div className="modal-header-icon approve">
@@ -1231,7 +1312,7 @@ export const OutingApprovalsPage: React.FC<OutingApprovalsPageProps> = () => {
                 type="button"
                 className="btn-primary approve-confirm-btn"
                 onClick={handleConfirmApprove}
-                disabled={isSubmittingApprove || !isConsentConfirmed || !consentParentPhone}
+                disabled={isSubmittingApprove}
               >
                 {isSubmittingApprove ? 'Approving...' : 'Confirm Outing Approval'}
               </button>

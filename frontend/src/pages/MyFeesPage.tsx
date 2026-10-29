@@ -12,6 +12,7 @@ import {
   IndianRupee,
 } from 'lucide-react';
 import { apiService } from '../services/api';
+import { ErrorBoundary } from '../components/ErrorBoundary';
 
 type FeeStatus = 'PAID' | 'PARTIAL' | 'UNPAID';
 
@@ -40,7 +41,7 @@ const methodLabel: Record<string, string> = {
   CASH: '💵 Cash',
 };
 
-export const MyFeesPage: React.FC = () => {
+const MyFeesPageContent: React.FC = () => {
   const [data, setData] = useState<Awaited<ReturnType<typeof apiService.getMyFees>> | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -63,7 +64,7 @@ export const MyFeesPage: React.FC = () => {
     load();
   }, [load]);
 
-  const fmt = (n: number) => `₹${n.toLocaleString('en-IN')}`;
+  const fmt = (n?: number | null) => `₹${Number(n ?? 0).toLocaleString('en-IN')}`;
 
   const statusIcon = (s: string) => {
     if (s === 'PAID') return <CheckCircle size={16} style={{ color: '#059669' }} />;
@@ -337,19 +338,25 @@ export const MyFeesPage: React.FC = () => {
                       <td style={{ padding: '0.75rem', color: '#374151' }}>
                         {methodLabel[p.paymentMethod] || p.paymentMethod}
                       </td>
-                      <td style={{ padding: '0.75rem', textAlign: 'right', fontWeight: 700, color: '#059669' }}>{fmt(p.amount)}</td>
+                      <td style={{ padding: '0.75rem', textAlign: 'right', fontWeight: 700, color: '#059669' }}>{fmt(p?.amount)}</td>
                       <td style={{ padding: '0.75rem', color: '#6b7280', fontSize: '0.8125rem' }}>
-                        {p.allocations.map((a) => `${a.feeType} (${fmt(a.amount)})`).join(', ') || '—'}
+                        {(p?.allocations || []).map((a) => `${a?.feeType || 'Fee'} (${fmt(a?.amount)})`).join(', ') || '—'}
                       </td>
                       <td style={{ padding: '0.75rem', color: '#64748b', fontSize: '0.8125rem', whiteSpace: 'nowrap' }}>
-                        {new Date(p.createdAt).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                        {(() => {
+                          try {
+                            return p?.createdAt ? new Date(p.createdAt).toLocaleString('en-IN', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—';
+                          } catch {
+                            return '—';
+                          }
+                        })()}
                       </td>
                       <td style={{ textAlign: 'center', padding: '0.75rem' }}>
                         <span style={{
                           fontSize: '0.75rem', fontWeight: 700, textTransform: 'uppercase',
-                          color: p.status === 'COMPLETED' ? '#059669' : '#e11d48',
+                          color: p?.status === 'COMPLETED' ? '#059669' : '#e11d48',
                         }}>
-                          {p.status === 'COMPLETED' ? '✅ PAID' : p.status}
+                          {p?.status === 'COMPLETED' ? '✅ PAID' : p?.status || 'PENDING'}
                         </span>
                       </td>
                     </tr>
@@ -379,6 +386,14 @@ export const MyFeesPage: React.FC = () => {
         </button>
       </div>
     </div>
+  );
+};
+
+export const MyFeesPage: React.FC = () => {
+  return (
+    <ErrorBoundary fallbackTitle="Unable to load fee & billing summary">
+      <MyFeesPageContent />
+    </ErrorBoundary>
   );
 };
 

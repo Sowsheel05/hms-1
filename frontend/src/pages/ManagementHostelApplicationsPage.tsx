@@ -63,6 +63,17 @@ export const ManagementHostelApplicationsPage: React.FC<ManagementHostelApplicat
   // Allocate / Approve Modal
   const [allocateModalApp, setAllocateModalApp] = useState<HostelApplicationItem | null>(null);
   const [blocksList, setBlocksList] = useState<Array<{ id: string; name: string; code: string }>>([]);
+
+  const scopedBlocksList = useMemo(() => {
+    if (effectiveHostelScope === 'GIRLS') {
+      return blocksList.filter((b) => /gh|girl/i.test(b.name) || /gh/i.test(b.code));
+    }
+    if (effectiveHostelScope === 'BOYS') {
+      return blocksList.filter((b) => !(/gh|girl/i.test(b.name) || /gh/i.test(b.code)));
+    }
+    return blocksList;
+  }, [blocksList, effectiveHostelScope]);
+
   const [selectedBlockId, setSelectedBlockId] = useState<string>('');
   const [roomsInBlock, setRoomsInBlock] = useState<RoomItem[]>([]);
   const [selectedRoomId, setSelectedRoomId] = useState<string>('');
@@ -955,7 +966,7 @@ export const ManagementHostelApplicationsPage: React.FC<ManagementHostelApplicat
                   className="input"
                   style={{ width: '100%', height: '38px', fontSize: '0.875rem' }}
                 >
-                  {blocksList.map((b) => (
+                  {scopedBlocksList.map((b) => (
                     <option key={b.id} value={b.id}>
                       {b.name} ({b.code})
                     </option>

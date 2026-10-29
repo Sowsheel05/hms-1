@@ -535,10 +535,16 @@ export const ManagementLeavesPage: React.FC<ManagementLeavesPageProps> = () => {
 
   const formatLeaveCategory = (category: string) => {
     switch (category) {
+      case 'WEEKEND_PASS':
+        return 'Weekend Pass';
+      case 'FESTIVAL_VACATION':
+        return 'Festival / Vacation';
+      case 'OFFICIAL_DUTY':
+        return 'Official Duty (OD)';
       case 'HOME_LEAVE':
-        return 'Home Leave';
+        return 'Home Visit';
       case 'MEDICAL':
-        return 'Medical Emergency';
+        return 'Medical Leave';
       case 'ACADEMIC':
         return 'Academic / Exam';
       case 'EMERGENCY':
@@ -865,10 +871,13 @@ export const ManagementLeavesPage: React.FC<ManagementLeavesPageProps> = () => {
                   className="leaves-select"
                 >
                   <option value="ALL">All Categories</option>
-                  <option value="HOME_LEAVE">Home Leave</option>
-                  <option value="MEDICAL">Medical Emergency</option>
+                  <option value="WEEKEND_PASS">Weekend Pass</option>
+                  <option value="FESTIVAL_VACATION">Festival / Vacation</option>
+                  <option value="OFFICIAL_DUTY">Official Duty (OD)</option>
                   <option value="ACADEMIC">Academic / Exam</option>
+                  <option value="MEDICAL">Medical Leave</option>
                   <option value="EMERGENCY">Family Emergency</option>
+                  <option value="HOME_LEAVE">Home Visit</option>
                   <option value="SPECIAL_LEAVE">Special Approval</option>
                 </select>
               </div>

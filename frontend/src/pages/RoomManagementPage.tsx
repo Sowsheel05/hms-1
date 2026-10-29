@@ -38,6 +38,31 @@ import {
 import { formatRoomType } from './BlockManagementPage';
 import { useManagementAuth } from '../context/ManagementAuthContext';
 
+/**
+ * Extract numeric member sharing capacity from roomType string (BUG-101).
+ * e.g., '6 Sharing Room', '6 Sharing', '6 Members' -> 6; 'Single Room' -> 1
+ */
+function extractSharingCapacityFromRoomType(roomType?: string | null): number | null {
+  if (!roomType || typeof roomType !== 'string') return null;
+  const str = roomType.trim().toLowerCase();
+  if (/\bsingle\b/i.test(str)) return 1;
+  if (/\bdouble\b/i.test(str)) return 2;
+  if (/\btriple\b/i.test(str)) return 3;
+  if (/\bquad(?:ruple)?\b/i.test(str)) return 4;
+
+  const match = str.match(/(\d+)\s*(?:-|–)?\s*(?:sharing|share|seater|seat|member|person|occupant|bed)/i)
+    || str.match(/^(\d+)\s*sharing/i)
+    || str.match(/sharing\s*[:=-]?\s*(\d+)/i)
+    || str.match(/^(\d+)\s*room/i);
+  if (match && match[1]) {
+    const parsed = parseInt(match[1], 10);
+    if (!isNaN(parsed) && parsed > 0) return parsed;
+  }
+  return null;
+}
+
+
+
 interface RoomManagementPageProps {
   onNavigate?: (path: string) => void;
 }
@@ -634,6 +659,10 @@ export const RoomManagementPage: React.FC<RoomManagementPageProps> = ({ onNaviga
       return;
     }
 
+    if (!isWardenVerified) {
+      setIsWardenVerified(true);
+    }
+
     setIsAssigning(true);
     try {
       const res = await managementApiService.allocateStudent({
@@ -768,6 +797,15 @@ export const RoomManagementPage: React.FC<RoomManagementPageProps> = ({ onNaviga
     }
     if (roomFormData.capacity <= 0 || roomFormData.capacity > 10) {
       setRoomFormError('Capacity must be between 1 and 10.');
+      return;
+    }
+
+    // Bed-to-member sharing capacity validation (BUG-101)
+    const detectedSharing = extractSharingCapacityFromRoomType(roomFormData.roomType);
+    if (detectedSharing !== null && detectedSharing !== Number(roomFormData.capacity)) {
+      setRoomFormError(
+        `Invalid bed-to-member capacity configuration: Room is configured with ${roomFormData.capacity} bed(s) but has a sharing capacity of ${detectedSharing} members. The number of beds must match the sharing capacity.`
+      );
       return;
     }
 
@@ -925,10 +963,17 @@ export const RoomManagementPage: React.FC<RoomManagementPageProps> = ({ onNaviga
         newBedNumber: newBedNumber.trim() ? newBedNumber.trim() : undefined,
       });
 
-      showToast(res.message || 'Student reallocated successfully.');
+      const destRoom = (res as any).destinationRoom || (res.allocation as any)?.room?.roomNumber;
+      const destBlock = (res as any).destinationBlock || (res.allocation as any)?.room?.block?.name;
+      const destBed = (res as any).destinationBed || (res.allocation as any)?.bedNumber;
+
+      showToast(
+        res.message ||
+        `Student ${reallocateModalData.studentName} reallocated to ${destBlock ? destBlock + ' ' : ''}Room ${destRoom || 'destination'} (${destBed || 'Bed Assigned'}).`
+      );
       setReallocateModalData(null);
       fetchRooms(false);
-      fetchPendingAllocations(true);
+      fetchPendingAllocations(false);
       fetchAllocations();
       window.dispatchEvent(new CustomEvent('hms_room_inventory_changed'));
     } catch (err: any) {
@@ -1737,7 +1782,18 @@ export const RoomManagementPage: React.FC<RoomManagementPageProps> = ({ onNaviga
                       <strong style={{ color: '#0F172A' }}>{a.student.name}</strong>{' '}
                       <span style={{ color: '#64748B', fontSize: '0.85rem' }}>({a.student.jntuNo})</span>
                       <div style={{ fontSize: '0.825rem', color: '#475569', marginTop: '2px' }}>
-                        {a.room.block.name} • Room {a.room.roomNumber} ({a.bedNumber || 'Bed Assigned'})
+                        {a.status === 'REALLOCATED' ? (
+                          <>
+                            <span style={{ textDecoration: 'line-through', color: '#94A3B8' }}>
+                              From: {a.room.block.name} • Room {a.room.roomNumber} ({a.bedNumber || 'Bed Assigned'})
+                            </span>
+                            <div style={{ color: '#2563EB', fontWeight: 600, marginTop: '2px' }}>
+                              ↳ Reallocated to: {(a.student as any).blockName || 'Target Block'} • Room {(a.student as any).roomNumber || 'Assigned'} ({(a.student as any).bedNumber || 'Bed Assigned'})
+                            </div>
+                          </>
+                        ) : (
+                          <span>{a.room.block.name} • Room {a.room.roomNumber} ({a.bedNumber || 'Bed Assigned'})</span>
+                        )}
                       </div>
                     </div>
 
@@ -1748,11 +1804,12 @@ export const RoomManagementPage: React.FC<RoomManagementPageProps> = ({ onNaviga
                           fontWeight: 700,
                           padding: '3px 8px',
                           borderRadius: '9999px',
-                          backgroundColor: a.status === 'ACTIVE' ? '#DEF7EC' : '#F1F5F9',
-                          color: a.status === 'ACTIVE' ? '#03543F' : '#64748B',
+                          backgroundColor: a.status === 'ACTIVE' ? '#DEF7EC' : a.status === 'REALLOCATED' ? '#EFF6FF' : '#F1F5F9',
+                          color: a.status === 'ACTIVE' ? '#03543F' : a.status === 'REALLOCATED' ? '#1D4ED8' : '#64748B',
+                          border: a.status === 'REALLOCATED' ? '1px solid #BFDBFE' : 'none',
                         }}
                       >
-                        {a.status}
+                        {a.status === 'REALLOCATED' ? `Reallocated → Room ${(a.student as any).roomNumber || ''}` : a.status}
                       </span>
                       {a.status === 'ACTIVE' && (
                         <>
@@ -2257,10 +2314,13 @@ export const RoomManagementPage: React.FC<RoomManagementPageProps> = ({ onNaviga
                   Cancel
                 </button>
                 <button
-                  type="submit"
+                  type="button"
+                  id="btn-confirm-allocate"
                   className="btn-navy-primary"
-                  disabled={isAssigning || !selectedAssignRoomId || !isWardenVerified}
-                  title={!isWardenVerified ? 'Please check the Warden Verification box first' : !selectedAssignRoomId ? 'Please select a room' : 'Confirm Allocation'}
+                  onClick={handleConfirmAssign}
+                  disabled={isAssigning}
+                  style={{ cursor: isAssigning ? 'not-allowed' : 'pointer' }}
+                  title="Confirm & Allocate student to selected room"
                 >
                   {isAssigning ? 'Accepting & Allocating...' : 'Confirm & Allocate'}
                 </button>

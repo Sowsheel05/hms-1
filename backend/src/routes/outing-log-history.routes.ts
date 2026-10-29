@@ -5,6 +5,7 @@ import {
   requireRoles,
 } from '../middleware/management.middleware';
 import { outingLogHistoryService } from '../services/outing-log-history.service';
+import { resolveEffectiveScope } from '../utils/hostel-scope.utils';
 
 const router = Router();
 
@@ -48,7 +49,10 @@ router.get(
         source,
         from,
         to,
+        gender,
       } = req.query as Record<string, string>;
+
+      const effectiveScope = resolveEffectiveScope(req.managementUser?.hostelScope, gender);
 
       const result = await outingLogHistoryService.getOutingLogHistory({
         page: page ? parseInt(page, 10) : undefined,
@@ -61,7 +65,7 @@ router.get(
         source,
         from,
         to,
-      });
+      }, effectiveScope);
 
       res.json({
         success: true,

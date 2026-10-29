@@ -28,6 +28,30 @@ export const formatRoomTypeClean = (roomType?: string | null): string => {
   return roomType.trim();
 };
 
+/**
+ * Extract numeric member sharing capacity from roomType string (BUG-101).
+ * e.g., '6 Sharing Room', '6 Sharing', '6 Members', '6 Seater' -> 6
+ * 'Single Room' -> 1, 'Double Room' -> 2, etc.
+ */
+export const extractSharingCapacityFromRoomType = (roomType?: string | null): number | null => {
+  if (!roomType || typeof roomType !== 'string') return null;
+  const str = roomType.trim().toLowerCase();
+  if (/\bsingle\b/i.test(str)) return 1;
+  if (/\bdouble\b/i.test(str)) return 2;
+  if (/\btriple\b/i.test(str)) return 3;
+  if (/\bquad(?:ruple)?\b/i.test(str)) return 4;
+
+  const match = str.match(/(\d+)\s*(?:-|–)?\s*(?:sharing|share|seater|seat|member|person|occupant|bed)/i)
+    || str.match(/^(\d+)\s*sharing/i)
+    || str.match(/sharing\s*[:=-]?\s*(\d+)/i)
+    || str.match(/^(\d+)\s*room/i);
+  if (match && match[1]) {
+    const parsed = parseInt(match[1], 10);
+    if (!isNaN(parsed) && parsed > 0) return parsed;
+  }
+  return null;
+};
+
 // =========================================================================
 //                          ROOM MANAGEMENT ROUTES
 // =========================================================================
@@ -105,13 +129,17 @@ roomManagementRouter.get('/', async (req: AuthenticatedManagementRequest, res: R
           where: { status: 'ACTIVE' },
           include: {
             student: {
-              select: {
-                id: true,
-                name: true,
-                jntuNo: true,
-                email: true,
-                isActive: true,
-              },
+          select: {
+            id: true,
+            name: true,
+            jntuNo: true,
+            email: true,
+            isActive: true,
+            roomNumber: true,
+            blockName: true,
+            bedNumber: true,
+            allocationStatus: true,
+          },
             },
           },
           orderBy: { bedNumber: 'asc' },
@@ -477,13 +505,17 @@ roomManagementRouter.get('/:id', async (req: AuthenticatedManagementRequest, res
         allocations: {
           include: {
             student: {
-              select: {
-                id: true,
-                name: true,
-                jntuNo: true,
-                email: true,
-                isActive: true,
-              },
+          select: {
+            id: true,
+            name: true,
+            jntuNo: true,
+            email: true,
+            isActive: true,
+            roomNumber: true,
+            blockName: true,
+            bedNumber: true,
+            allocationStatus: true,
+          },
             },
           },
           orderBy: { allocatedAt: 'desc' },
@@ -637,6 +669,16 @@ roomManagementRouter.post('/', async (req: AuthenticatedManagementRequest, res: 
       return;
     }
 
+    // 3b. Validate bed-to-member capacity configuration (BUG-101)
+    const detectedSharing = extractSharingCapacityFromRoomType(roomType);
+    if (detectedSharing !== null && detectedSharing !== parsedCapacity) {
+      res.status(400).json({
+        success: false,
+        message: `Invalid bed-to-member capacity configuration: Room is configured with ${parsedCapacity} bed(s) but has a sharing capacity of ${detectedSharing} members. The number of beds must match the sharing capacity.`,
+      });
+      return;
+    }
+
     // 4. Validate floor
     const parsedFloor = floor !== undefined && floor !== null ? Number(floor) : 1;
     if (isNaN(parsedFloor) || parsedFloor < 0 || parsedFloor > 20) {
@@ -759,6 +801,18 @@ roomManagementRouter.put('/:id', async (req: AuthenticatedManagementRequest, res
         });
         return;
       }
+    }
+
+    // Validate bed-to-member capacity configuration (BUG-101)
+    const targetCapacity = capacity !== undefined ? Number(capacity) : existingRoom.capacity;
+    const targetRoomType = roomType !== undefined ? roomType : existingRoom.roomType;
+    const detectedSharing = extractSharingCapacityFromRoomType(targetRoomType);
+    if (detectedSharing !== null && detectedSharing !== targetCapacity) {
+      res.status(400).json({
+        success: false,
+        message: `Invalid bed-to-member capacity configuration: Room is configured with ${targetCapacity} bed(s) but has a sharing capacity of ${detectedSharing} members. The number of beds must match the sharing capacity.`,
+      });
+      return;
     }
 
     // Check block change
@@ -1625,6 +1679,10 @@ roomAllocationRouter.get('/', async (req: AuthenticatedManagementRequest, res: R
             jntuNo: true,
             email: true,
             isActive: true,
+            roomNumber: true,
+            blockName: true,
+            bedNumber: true,
+            allocationStatus: true,
           },
         },
         room: {
@@ -2197,6 +2255,20 @@ roomAllocationRouter.post('/:id/reallocate', async (req: AuthenticatedManagement
         },
       });
 
+      // 5b. Update associated HostelApplication records (BUG-102)
+      await tx.hostelApplication.updateMany({
+        where: {
+          studentId: currentAlloc.studentId,
+        },
+        data: {
+          status: 'APPROVED',
+          allocatedRoomId: newRoom.id,
+          allocatedBedNumber: assignedBed,
+          reviewedBy: req.managementUser?.name || 'Hostel Administrator',
+          reviewedAt: new Date(),
+        },
+      });
+
       // 6. ActivityLog
       await tx.activityLog.create({
         data: {
@@ -2262,8 +2334,12 @@ roomAllocationRouter.post('/:id/reallocate', async (req: AuthenticatedManagement
 
     res.status(200).json({
       success: true,
-      message: `Student ${result.studentName} reallocated to Room ${result.newRoomNumber} (${result.newBedNumber}).`,
+      message: `Student ${result.studentName} reallocated to ${result.newBlockName} Room ${result.newRoomNumber} (${result.newBedNumber}).`,
       allocation: result.newAllocation,
+      destinationRoom: result.newRoomNumber,
+      destinationBlock: result.newBlockName,
+      destinationBed: result.newBedNumber,
+      studentName: result.studentName,
     });
   } catch (error: any) {
     console.error('Error reallocating student:', error.message);

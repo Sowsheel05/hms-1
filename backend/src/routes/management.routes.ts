@@ -8,6 +8,7 @@ import {
   AuthenticatedManagementRequest,
   MANAGEMENT_ROLES,
   ALL_MANAGEMENT_ROLES,
+  resolveHostelScope,
 } from '../middleware/management.middleware';
 import { managementService } from '../services/management.service';
 import { complaintEventsService } from '../services/events.service';
@@ -176,15 +177,7 @@ router.post('/auth/login', loginRateLimiter, async (req, res): Promise<void> => 
       })
       .catch((err) => console.error('Error recording login audit:', err));
 
-    const hostelScope = user.role === 'CHIEF_WARDEN_BOYS'
-      ? 'BOYS'
-      : user.role === 'CHIEF_WARDEN_GIRLS'
-        ? 'GIRLS'
-        : user.blockName?.toLowerCase().includes('girls')
-          ? 'GIRLS'
-          : user.blockName?.toLowerCase().includes('boys')
-            ? 'BOYS'
-            : 'ALL';
+    const hostelScope = resolveHostelScope(user.role, user.blockName, user.name, user.jntuNo);
 
     res.status(200).json({
       success: true,

@@ -7,6 +7,7 @@ import {
 } from '../middleware/management.middleware';
 import { complaintEventsService } from '../services/events.service';
 import { auditService } from '../services/audit.service';
+import { resolveEffectiveScope, buildStudentScopeCondition } from '../utils/hostel-scope.utils';
 import * as XLSX from 'xlsx';
 
 const router = Router();
@@ -986,7 +987,7 @@ router.post(
         return;
       }
 
-      const startMinutes = parsedStart.hour * 60 + parsedStart.minute;
+            const startMinutes = parsedStart.hour * 60 + parsedStart.minute;
       const endMinutes = parsedEnd.hour * 60 + parsedEnd.minute;
       if (endMinutes <= startMinutes) {
         res.status(400).json({
@@ -994,6 +995,24 @@ router.post(
           message: 'End time must be strictly after start time.',
         });
         return;
+      }
+
+      // Overlapping meal schedule validation (BUG-106)
+      if (isActive !== false) {
+        const activeMeals = await prisma.mealConfig.findMany({
+          where: { isActive: true },
+        });
+        for (const om of activeMeals) {
+          const oStart = (om.startHour ?? 0) * 60 + (om.startMinute ?? 0);
+          const oEnd = (om.endHour ?? 0) * 60 + (om.endMinute ?? 0);
+          if (startMinutes < oEnd && endMinutes > oStart) {
+            res.status(400).json({
+              success: false,
+              message: `Meal timings overlap with "${om.name}" (${om.startTime} - ${om.endTime}). Overlapping meal periods are not permitted.`,
+            });
+            return;
+          }
+        }
       }
 
       const cleanName = name.trim();
@@ -1146,12 +1165,38 @@ router.put(
         updateData.endMinute = parsedEnd.minute;
       }
 
-      if (parsedStart && parsedEnd) {
+            if (parsedStart && parsedEnd) {
         const startMin = parsedStart.hour * 60 + parsedStart.minute;
         const endMin = parsedEnd.hour * 60 + parsedEnd.minute;
         if (endMin <= startMin) {
           res.status(400).json({ success: false, message: 'End time must be strictly after start time.' });
           return;
+        }
+      }
+
+      // Overlapping meal schedule validation (BUG-106)
+      const targetIsActive = typeof isActive === 'boolean' ? isActive : existingMeal.isActive;
+      if (targetIsActive) {
+        const finalStartHour = parsedStart ? parsedStart.hour : (existingMeal.startHour ?? 0);
+        const finalStartMinute = parsedStart ? parsedStart.minute : (existingMeal.startMinute ?? 0);
+        const finalEndHour = parsedEnd ? parsedEnd.hour : (existingMeal.endHour ?? 0);
+        const finalEndMinute = parsedEnd ? parsedEnd.minute : (existingMeal.endMinute ?? 0);
+        const startMin = finalStartHour * 60 + finalStartMinute;
+        const endMin = finalEndHour * 60 + finalEndMinute;
+
+        const otherMeals = await prisma.mealConfig.findMany({
+          where: { id: { not: id }, isActive: true },
+        });
+        for (const om of otherMeals) {
+          const oStart = (om.startHour ?? 0) * 60 + (om.startMinute ?? 0);
+          const oEnd = (om.endHour ?? 0) * 60 + (om.endMinute ?? 0);
+          if (startMin < oEnd && endMin > oStart) {
+            res.status(400).json({
+              success: false,
+              message: `Meal timings overlap with "${om.name}" (${om.startTime} - ${om.endTime}). Overlapping meal periods are not permitted.`,
+            });
+            return;
+          }
         }
       }
 
@@ -1220,7 +1265,26 @@ router.patch(
         return;
       }
 
-      const newActive = !existingMeal.isActive;
+            const newActive = !existingMeal.isActive;
+
+      if (newActive) {
+        const startMin = (existingMeal.startHour ?? 0) * 60 + (existingMeal.startMinute ?? 0);
+        const endMin = (existingMeal.endHour ?? 0) * 60 + (existingMeal.endMinute ?? 0);
+        const otherMeals = await prisma.mealConfig.findMany({
+          where: { id: { not: id }, isActive: true },
+        });
+        for (const om of otherMeals) {
+          const oStart = (om.startHour ?? 0) * 60 + (om.startMinute ?? 0);
+          const oEnd = (om.endHour ?? 0) * 60 + (om.endMinute ?? 0);
+          if (startMin < oEnd && endMin > oStart) {
+            res.status(400).json({
+              success: false,
+              message: `Cannot activate meal. Timings overlap with "${om.name}" (${om.startTime} - ${om.endTime}).`,
+            });
+            return;
+          }
+        }
+      }
 
       const [updatedMeal] = await prisma.$transaction([
         prisma.mealConfig.update({
@@ -1340,12 +1404,20 @@ router.get('/analytics', async (req: AuthenticatedManagementRequest, res: Respon
     // 1. Fetch active meal configs
     const configs = await getAuthoritativeMealConfigs();
 
+    // Authoritative Hostel Scoping (Girls vs Boys segregation)
+    const effectiveScope = resolveEffectiveScope(req.managementUser?.hostelScope);
+    const scopeStudentCond = buildStudentScopeCondition(effectiveScope);
+    const tokenWhere: any = {
+      date: targetDate,
+      status: { not: 'DRAFT' },
+    };
+    if (scopeStudentCond) {
+      tokenWhere.student = scopeStudentCond;
+    }
+
     // 2. Fetch all non-draft tokens for target date
     const tokens = await prisma.messToken.findMany({
-      where: {
-        date: targetDate,
-        status: { not: 'DRAFT' },
-      },
+      where: tokenWhere,
       select: {
         id: true,
         mealType: true,
@@ -1419,13 +1491,21 @@ router.get('/indent-plan', async (req: AuthenticatedManagementRequest, res: Resp
 
     const configs = await getAuthoritativeMealConfigs();
 
+    // Authoritative Hostel Scoping (Girls vs Boys segregation)
+    const effectiveScope = resolveEffectiveScope(req.managementUser?.hostelScope, req.query.gender as string);
+    const scopeStudentCond = buildStudentScopeCondition(effectiveScope);
+    const tokenWhere: any = {
+      date: targetDate,
+      status: { notIn: ['DRAFT', 'SKIPPED'] },
+      attendanceIntent: { not: 'SKIPPED' },
+    };
+    if (scopeStudentCond) {
+      tokenWhere.student = scopeStudentCond;
+    }
+
     // 1. Fetch attending tokens for target date
     const allAttendingTokens = await prisma.messToken.findMany({
-      where: {
-        date: targetDate,
-        status: { notIn: ['DRAFT', 'SKIPPED'] },
-        attendanceIntent: { not: 'SKIPPED' },
-      },
+      where: tokenWhere,
       include: {
         student: {
           select: {
@@ -1541,10 +1621,14 @@ router.get('/attendance', async (req: AuthenticatedManagementRequest, res: Respo
   try {
     const {
       date,
+      startDate,
+      endDate,
       mealType,
       status,
       block,
       gender,
+      branch,
+      year,
       search,
       page = '1',
       limit = '10',
@@ -1561,12 +1645,21 @@ router.get('/attendance', async (req: AuthenticatedManagementRequest, res: Respo
 
     const configs = await getAuthoritativeMealConfigs();
 
-    // 1. Fetch all non-draft tokens for summary cards on targetDate
+    // Enforce authoritative hostel scope (Girls vs Boys segregation)
+    const effectiveScope = resolveEffectiveScope(req.managementUser?.hostelScope, gender as string);
+    const scopeStudentCond = buildStudentScopeCondition(effectiveScope);
+
+    // 1. Fetch all non-draft tokens for summary cards on targetDate (scoped to warden's hostel)
+    const summaryWhere: any = {
+      date: targetDate,
+      status: { not: 'DRAFT' },
+    };
+    if (scopeStudentCond) {
+      summaryWhere.student = scopeStudentCond;
+    }
+
     const allTokensForDate = await prisma.messToken.findMany({
-      where: {
-        date: targetDate,
-        status: { not: 'DRAFT' },
-      },
+      where: summaryWhere,
       select: {
         id: true,
         mealType: true,
@@ -1591,9 +1684,19 @@ router.get('/attendance', async (req: AuthenticatedManagementRequest, res: Respo
 
     // 2. Build where clause for logs list
     const whereClause: any = {
-      date: targetDate,
       status: { not: 'DRAFT' },
     };
+
+    // Date range support: prefer startDate/endDate over single date
+    if (startDate && endDate) {
+      whereClause.date = { gte: String(startDate).trim(), lte: String(endDate).trim() };
+    } else if (startDate) {
+      whereClause.date = { gte: String(startDate).trim() };
+    } else if (endDate) {
+      whereClause.date = { lte: String(endDate).trim() };
+    } else {
+      whereClause.date = targetDate;
+    }
 
     if (typeof mealType === 'string' && mealType.trim().toUpperCase() !== 'ALL') {
       whereClause.mealType = mealType.trim().toUpperCase();
@@ -1601,36 +1704,36 @@ router.get('/attendance', async (req: AuthenticatedManagementRequest, res: Respo
 
     if (typeof status === 'string' && status.trim().toUpperCase() !== 'ALL') {
       const normStatus = status.trim().toUpperCase();
-      if (normStatus === 'ALLOWED') whereClause.status = 'CONSUMED';
-      else if (normStatus === 'ABSENT') whereClause.status = 'BOOKED';
-      else if (normStatus === 'DENIED') whereClause.status = 'CANCELLED';
+      if (normStatus === 'ALLOWED' || normStatus === 'CONSUMED') whereClause.status = 'CONSUMED';
+      else if (normStatus === 'ABSENT' || normStatus === 'BOOKED') whereClause.status = 'BOOKED';
+      else if (normStatus === 'DENIED' || normStatus === 'CANCELLED') whereClause.status = 'CANCELLED';
     }
 
-    const studentConditions: any = {};
+    const studentConditions: any[] = [];
+    if (scopeStudentCond) {
+      studentConditions.push(scopeStudentCond);
+    }
+
     if (typeof block === 'string' && block.trim().toUpperCase() !== 'ALL') {
-      studentConditions.blockName = { contains: block.trim(), mode: 'insensitive' };
-    }
-
-    if (typeof gender === 'string' && gender.trim().toUpperCase() !== 'ALL') {
-      const g = gender.trim().toUpperCase();
-      if (g === 'MALE') studentConditions.blockName = { contains: 'Boys', mode: 'insensitive' };
-      else if (g === 'FEMALE') studentConditions.blockName = { contains: 'Girls', mode: 'insensitive' };
+      studentConditions.push({ blockName: { contains: block.trim(), mode: 'insensitive' } });
     }
 
     if (typeof search === 'string' && search.trim()) {
       const s = search.trim();
-      whereClause.OR = [
-        { student: { name: { contains: s, mode: 'insensitive' } } },
-        { student: { jntuNo: { contains: s, mode: 'insensitive' } } },
-        { student: { email: { contains: s, mode: 'insensitive' } } },
-      ];
+      studentConditions.push({
+        OR: [
+          { name: { contains: s, mode: 'insensitive' } },
+          { jntuNo: { contains: s, mode: 'insensitive' } },
+          { email: { contains: s, mode: 'insensitive' } },
+        ],
+      });
     }
 
-    if (Object.keys(studentConditions).length > 0) {
-      whereClause.student = { ...(whereClause.student || {}), ...studentConditions };
+    if (studentConditions.length > 0) {
+      whereClause.student = { AND: studentConditions };
     }
 
-    const [totalRecords, tokenLogs] = await prisma.$transaction([
+    const [totalCountAll, tokenLogs] = await prisma.$transaction([
       prisma.messToken.count({ where: whereClause }),
       prisma.messToken.findMany({
         where: whereClause,
@@ -1646,12 +1749,32 @@ router.get('/attendance', async (req: AuthenticatedManagementRequest, res: Respo
           },
         },
         orderBy: [{ consumedAt: 'desc' }, { createdAt: 'desc' }],
-        skip,
-        take,
+        take: 10000, // fetch more for in-memory branch/year filter
       }),
     ]);
 
-    const data = tokenLogs.map((t) => {
+    // In-memory filter for branch & academic year
+    let filteredLogs = tokenLogs;
+    if (typeof branch === 'string' && branch.trim().toUpperCase() !== 'ALL') {
+      const bNorm = branch.trim().toLowerCase();
+      filteredLogs = filteredLogs.filter((r) => {
+        const info = decodeAcademicInfo(r.student?.jntuNo || '');
+        return info.department.toLowerCase().includes(bNorm);
+      });
+    }
+    if (typeof year === 'string' && year.trim().toUpperCase() !== 'ALL') {
+      const yNorm = year.trim().toLowerCase();
+      filteredLogs = filteredLogs.filter((r) => {
+        const info = decodeAcademicInfo(r.student?.jntuNo || '');
+        return info.year.toLowerCase().includes(yNorm);
+      });
+    }
+
+    // Paginate after in-memory filters
+    const totalRecords = filteredLogs.length;
+    const paginatedLogs = filteredLogs.slice(skip, skip + take);
+
+    const data = paginatedLogs.map((t) => {
       const cfg = configs.find((c) => c.type === t.mealType);
       const isConsumed = t.status === 'CONSUMED';
       const isCancelled = t.status === 'CANCELLED';
@@ -1715,7 +1838,7 @@ router.get('/attendance', async (req: AuthenticatedManagementRequest, res: Respo
  */
 router.get('/attendance/export/csv', async (req: AuthenticatedManagementRequest, res: Response): Promise<void> => {
   try {
-    const { date, mealType, status, block, gender, search } = req.query;
+    const { date, startDate, endDate, mealType, status, block, gender, search, branch, year } = req.query;
     const todayStr = new Date().toISOString().split('T')[0];
     const targetDate = typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date.trim())
       ? date.trim()
@@ -1723,10 +1846,19 @@ router.get('/attendance/export/csv', async (req: AuthenticatedManagementRequest,
 
     const configs = await getAuthoritativeMealConfigs();
 
+    // Date range support
     const whereClause: any = {
-      date: targetDate,
       status: { not: 'DRAFT' },
     };
+    if (startDate && endDate) {
+      whereClause.date = { gte: String(startDate).trim(), lte: String(endDate).trim() };
+    } else if (startDate) {
+      whereClause.date = { gte: String(startDate).trim() };
+    } else if (endDate) {
+      whereClause.date = { lte: String(endDate).trim() };
+    } else {
+      whereClause.date = targetDate;
+    }
 
     if (typeof mealType === 'string' && mealType.trim().toUpperCase() !== 'ALL') {
       whereClause.mealType = mealType.trim().toUpperCase();
@@ -1734,33 +1866,37 @@ router.get('/attendance/export/csv', async (req: AuthenticatedManagementRequest,
 
     if (typeof status === 'string' && status.trim().toUpperCase() !== 'ALL') {
       const normStatus = status.trim().toUpperCase();
-      if (normStatus === 'ALLOWED') whereClause.status = 'CONSUMED';
-      else if (normStatus === 'ABSENT') whereClause.status = 'BOOKED';
-      else if (normStatus === 'DENIED') whereClause.status = 'CANCELLED';
+      if (normStatus === 'ALLOWED' || normStatus === 'CONSUMED') whereClause.status = 'CONSUMED';
+      else if (normStatus === 'ABSENT' || normStatus === 'BOOKED') whereClause.status = 'BOOKED';
+      else if (normStatus === 'DENIED' || normStatus === 'CANCELLED') whereClause.status = 'CANCELLED';
     }
 
-    const studentConditions: any = {};
+    // Authoritative Hostel Scoping (Girls vs Boys segregation)
+    const effectiveScope = resolveEffectiveScope(req.managementUser?.hostelScope, gender as string);
+    const scopeStudentCond = buildStudentScopeCondition(effectiveScope);
+
+    const studentConditions: any[] = [];
+    if (scopeStudentCond) {
+      studentConditions.push(scopeStudentCond);
+    }
+
     if (typeof block === 'string' && block.trim().toUpperCase() !== 'ALL') {
-      studentConditions.blockName = { contains: block.trim(), mode: 'insensitive' };
-    }
-
-    if (typeof gender === 'string' && gender.trim().toUpperCase() !== 'ALL') {
-      const g = gender.trim().toUpperCase();
-      if (g === 'MALE') studentConditions.blockName = { contains: 'Boys', mode: 'insensitive' };
-      else if (g === 'FEMALE') studentConditions.blockName = { contains: 'Girls', mode: 'insensitive' };
+      studentConditions.push({ blockName: { contains: block.trim(), mode: 'insensitive' } });
     }
 
     if (typeof search === 'string' && search.trim()) {
       const s = search.trim();
-      whereClause.OR = [
-        { student: { name: { contains: s, mode: 'insensitive' } } },
-        { student: { jntuNo: { contains: s, mode: 'insensitive' } } },
-        { student: { email: { contains: s, mode: 'insensitive' } } },
-      ];
+      studentConditions.push({
+        OR: [
+          { name: { contains: s, mode: 'insensitive' } },
+          { jntuNo: { contains: s, mode: 'insensitive' } },
+          { email: { contains: s, mode: 'insensitive' } },
+        ],
+      });
     }
 
-    if (Object.keys(studentConditions).length > 0) {
-      whereClause.student = { ...(whereClause.student || {}), ...studentConditions };
+    if (studentConditions.length > 0) {
+      whereClause.student = { AND: studentConditions };
     }
 
     const records = await prisma.messToken.findMany({
@@ -1771,18 +1907,37 @@ router.get('/attendance/export/csv', async (req: AuthenticatedManagementRequest,
             name: true,
             jntuNo: true,
             blockName: true,
+            roomNumber: true,
           },
         },
       },
       orderBy: [{ consumedAt: 'desc' }, { createdAt: 'desc' }],
-      take: 2000,
+      take: 10000,
     });
 
+    // In-memory filter for branch & academic year if requested
+    let filteredRecords = records;
+    if (branch && branch !== 'ALL') {
+      const bNorm = String(branch).trim().toLowerCase();
+      filteredRecords = filteredRecords.filter((r) => {
+        const info = decodeAcademicInfo(r.student?.jntuNo || '');
+        return info.department.toLowerCase().includes(bNorm);
+      });
+    }
+
+    if (year && year !== 'ALL') {
+      const yNorm = String(year).trim().toLowerCase();
+      filteredRecords = filteredRecords.filter((r) => {
+        const info = decodeAcademicInfo(r.student?.jntuNo || '');
+        return info.year.toLowerCase().includes(yNorm);
+      });
+    }
+
     const csvRows = [
-      ['Student Name', 'Student ID', 'Meal', 'Status', 'Verification', 'Date', 'Time', 'Block', 'Gender'],
+      ['Student Name', 'Student ID', 'Branch', 'Academic Year', 'Meal', 'Status', 'Verification', 'Date', 'Time', 'Block', 'Room', 'Gender'],
     ];
 
-    for (const r of records) {
+    for (const r of filteredRecords) {
       const cfg = configs.find((c) => c.type === r.mealType);
       const isConsumed = r.status === 'CONSUMED';
       const isCancelled = r.status === 'CANCELLED';
@@ -1794,25 +1949,32 @@ router.get('/attendance/export/csv', async (req: AuthenticatedManagementRequest,
       const displayHour = hours % 12 === 0 ? 12 : hours % 12;
       const timeFormatted = `${String(displayHour).padStart(2, '0')}:${String(minutes).padStart(2, '0')} ${period}`;
       const blockName = r.student?.blockName || 'Unassigned';
-      const genderDerived = blockName.toLowerCase().includes('girls') ? 'FEMALE' : 'MALE';
+      const genderDerived = (blockName.toLowerCase().includes('girls') || blockName.toUpperCase().startsWith('GH')) ? 'FEMALE' : 'MALE';
+      const academic = decodeAcademicInfo(r.student?.jntuNo || '');
 
       csvRows.push([
         `"${(r.student?.name || '').replace(/"/g, '""')}"`,
         `"${(r.student?.jntuNo || '').replace(/"/g, '""')}"`,
+        `"${academic.department.replace(/"/g, '""')}"`,
+        `"${academic.year.replace(/"/g, '""')}"`,
         `"${cfg?.name || r.mealType}"`,
         `"${logStatus}"`,
         '"BIOMETRIC"',
         `"${r.date}"`,
         `"${timeFormatted}"`,
         `"${blockName.replace(/"/g, '""')}"`,
+        `"${r.student?.roomNumber || 'N/A'}"`,
         `"${genderDerived}"`,
       ]);
     }
 
     const csvString = csvRows.map((row) => row.join(',')).join('\r\n');
+    const outFilename = startDate && endDate
+      ? `mess-attendance-${startDate}_to_${endDate}.csv`
+      : `mess-attendance-${targetDate}.csv`;
 
     res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader('Content-Disposition', `attachment; filename="mess-attendance-${targetDate}.csv"`);
+    res.setHeader('Content-Disposition', `attachment; filename="${outFilename}"`);
     res.status(200).send(csvString);
   } catch (error: any) {
     console.error('Error exporting mess attendance CSV:', error);
@@ -1901,6 +2063,7 @@ router.get(['/attendance-marking', '/attendance-sheet'], async (req: Authenticat
       date,
       mealType,
       block,
+      gender,
       attendanceStatus = 'ALL',
       indentStatus = 'ALL',
       search,
@@ -1933,23 +2096,37 @@ router.get(['/attendance-marking', '/attendance-sheet'], async (req: Authenticat
     const currentMealConfig = configs.find((c) => c.type === normalizedMeal) || configs[0];
 
     // 1. Base query for ALL eligible active students
-    const studentWhere: any = {
-      role: 'STUDENT',
-      isActive: true,
-    };
+    // Authoritative Hostel Scoping (Girls vs Boys segregation)
+    const effectiveScope = resolveEffectiveScope(req.managementUser?.hostelScope, gender as string);
+    const scopeStudentCond = buildStudentScopeCondition(effectiveScope);
+
+    const studentConditions: any[] = [
+      { role: 'STUDENT' },
+      { isActive: true },
+    ];
+
+    if (scopeStudentCond) {
+      studentConditions.push(scopeStudentCond);
+    }
 
     if (typeof block === 'string' && block.trim() && block.trim().toUpperCase() !== 'ALL') {
-      studentWhere.blockName = { contains: block.trim(), mode: 'insensitive' };
+      studentConditions.push({ blockName: { contains: block.trim(), mode: 'insensitive' } });
     }
 
     if (typeof search === 'string' && search.trim()) {
       const term = search.trim();
-      studentWhere.OR = [
-        { name: { contains: term, mode: 'insensitive' } },
-        { jntuNo: { contains: term, mode: 'insensitive' } },
-        { email: { contains: term, mode: 'insensitive' } },
-      ];
+      studentConditions.push({
+        OR: [
+          { name: { contains: term, mode: 'insensitive' } },
+          { jntuNo: { contains: term, mode: 'insensitive' } },
+          { email: { contains: term, mode: 'insensitive' } },
+        ],
+      });
     }
+
+    const studentWhere: any = {
+      AND: studentConditions,
+    };
 
     // Fetch all eligible students matching demographic filters
     const allEligibleStudents = await prisma.student.findMany({
@@ -2137,6 +2314,7 @@ router.get(['/attendance-marking', '/attendance-sheet'], async (req: Authenticat
   }
 });
 
+
 /**
  * POST /api/management/mess/attendance
  * Marks individual student attendance (ATE or DID_NOT_EAT) by operator
@@ -2283,6 +2461,230 @@ router.post('/attendance', async (req: AuthenticatedManagementRequest, res: Resp
   } catch (error: any) {
     console.error('Error marking mess attendance:', error);
     res.status(500).json({ success: false, message: 'Failed to record attendance.' });
+  }
+});
+
+/**
+ * POST /api/management/mess/verify-qr and /api/management/mess/verify-mess-qr
+ * Authoritative Warden Mess QR Pass Verification
+ * Verifies student dynamic security token or pass payload, checks hostel scope,
+ * and transactionally marks attendance as ATE / CONSUMED.
+ */
+router.post(['/verify-qr', '/verify-mess-qr'], async (req: AuthenticatedManagementRequest, res: Response): Promise<void> => {
+  try {
+    const { passToken, rawPayload, mealType, date } = req.body;
+    const inputToken = (passToken || rawPayload || '').toString().trim();
+
+    if (!inputToken) {
+      res.status(400).json({ success: false, message: 'Valid QR pass token or payload is required.' });
+      return;
+    }
+
+    const todayStr = new Date().toISOString().split('T')[0];
+    const targetDate = typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date.trim())
+      ? date.trim()
+      : todayStr;
+
+    // Validate mealType or default to active/lunch
+    const configs = await getAuthoritativeMealConfigs();
+    let normalizedMeal: MealType = 'LUNCH';
+    if (typeof mealType === 'string' && mealType.trim()) {
+      const candidate = mealType.trim().toUpperCase() as MealType;
+      const valid = configs.find((c) => c.type === candidate);
+      if (valid) normalizedMeal = candidate;
+    } else {
+      const activeSlot = getActiveMealSlot(new Date());
+      if (activeSlot.activeMeal) normalizedMeal = activeSlot.activeMeal.type;
+    }
+
+    // Try parsing if payload is JSON
+    let studentId: string | undefined;
+    let jntuNo: string | undefined;
+
+    try {
+      const parsed = JSON.parse(inputToken);
+      if (parsed.studentId) studentId = parsed.studentId;
+      if (parsed.jntuNo) jntuNo = parsed.jntuNo;
+      if (!jntuNo && parsed.rollNo) jntuNo = parsed.rollNo;
+    } catch {
+      // Raw string token
+    }
+
+    // If inputToken has HMS-PASS-{jntuNo}-..., extract jntuNo
+    if (!jntuNo && inputToken.startsWith('HMS-PASS-')) {
+      const parts = inputToken.split('-');
+      if (parts.length >= 3 && parts[2]) {
+        jntuNo = parts[2];
+      }
+    }
+
+    // Search for student
+    let student = null;
+    if (studentId) {
+      student = await prisma.student.findUnique({
+        where: { id: studentId },
+        select: { id: true, name: true, jntuNo: true, isActive: true, blockName: true, roomNumber: true },
+      });
+    }
+    if (!student && jntuNo) {
+      student = await prisma.student.findFirst({
+        where: { jntuNo: { equals: jntuNo, mode: 'insensitive' } },
+        select: { id: true, name: true, jntuNo: true, isActive: true, blockName: true, roomNumber: true },
+      });
+    }
+    if (!student) {
+      student = await prisma.student.findFirst({
+        where: {
+          OR: [
+            { id: inputToken },
+            { jntuNo: { equals: inputToken, mode: 'insensitive' } },
+          ],
+        },
+        select: { id: true, name: true, jntuNo: true, isActive: true, blockName: true, roomNumber: true },
+      });
+    }
+
+    if (!student || !student.isActive) {
+      res.status(404).json({
+        success: false,
+        message: 'Student record not found or account is inactive.',
+      });
+      return;
+    }
+
+    // Authoritative Hostel Scope Enforcement (Girls Warden vs Boys Warden)
+    const effectiveScope = resolveEffectiveScope(req.managementUser?.hostelScope);
+    if (effectiveScope !== 'ALL') {
+      const studentBlock = (student.blockName || '').toUpperCase();
+      const isStudentGirls = studentBlock.startsWith('GH') || studentBlock.includes('GIRL') || studentBlock.startsWith('GB');
+      const isStudentBoys = studentBlock.startsWith('BH') || studentBlock.includes('BOY') || studentBlock.startsWith('BB');
+
+      if (effectiveScope === 'GIRLS' && !isStudentGirls && isStudentBoys) {
+        res.status(403).json({
+          success: false,
+          message: `Access Denied: ${student.name} belongs to ${student.blockName || 'Boys Hostel'} and is outside your Girls Hostel jurisdiction.`,
+        });
+        return;
+      }
+      if (effectiveScope === 'BOYS' && !isStudentBoys && isStudentGirls) {
+        res.status(403).json({
+          success: false,
+          message: `Access Denied: ${student.name} belongs to ${student.blockName || 'Girls Hostel'} and is outside your Boys Hostel jurisdiction.`,
+        });
+        return;
+      }
+    }
+
+    // Check if attendance already marked
+    const existingAttendance = await prisma.messAttendance.findUnique({
+      where: {
+        studentId_date_mealType: {
+          studentId: student.id,
+          date: targetDate,
+          mealType: normalizedMeal,
+        },
+      },
+    });
+
+    if (existingAttendance && existingAttendance.status === 'ATE') {
+      res.status(200).json({
+        success: true,
+        isAlreadyMarked: true,
+        attendanceStatus: 'ALREADY_MARKED',
+        message: `Attendance is ALREADY marked for ${student.name} (${student.jntuNo}) for ${normalizedMeal} on ${targetDate}.`,
+        studentName: student.name,
+        jntuNo: student.jntuNo,
+        blockName: student.blockName || 'Hostel',
+        roomNumber: student.roomNumber || 'N/A',
+        mealType: normalizedMeal,
+        date: targetDate,
+      });
+      return;
+    }
+
+    // Mark attendance transactionally
+    const staffDisplayName = req.managementUser?.name || req.managementUser?.role || 'Warden Scanner';
+    const staffId = req.managementUser?.id || null;
+    const markedAt = new Date();
+
+    await prisma.$transaction(async (tx) => {
+      await tx.messAttendance.upsert({
+        where: {
+          studentId_date_mealType: {
+            studentId: student.id,
+            date: targetDate,
+            mealType: normalizedMeal,
+          },
+        },
+        update: {
+          status: 'ATE',
+          markedAt,
+          markedBy: staffDisplayName,
+          markedById: staffId,
+        },
+        create: {
+          studentId: student.id,
+          date: targetDate,
+          mealType: normalizedMeal,
+          status: 'ATE',
+          markedAt,
+          markedBy: staffDisplayName,
+          markedById: staffId,
+        },
+      });
+
+      await tx.messToken.updateMany({
+        where: {
+          studentId: student.id,
+          date: targetDate,
+          mealType: normalizedMeal,
+          status: { not: 'CANCELLED' },
+        },
+        data: {
+          status: 'CONSUMED',
+          consumedAt: markedAt,
+        },
+      });
+
+      await tx.activityLog.create({
+        data: {
+          studentId: staffId || student.id,
+          actionType: 'MESS_MANAGEMENT',
+          action: 'VERIFY_QR',
+          actorRole: req.managementUser?.role || 'WARDEN',
+          entity: 'MessAttendance',
+          entityId: student.id,
+          description: `QR verified meal pass for ${student.name} (${student.jntuNo}) - ${normalizedMeal} on ${targetDate}`,
+        },
+      });
+    });
+
+    // Real-time SSE to student
+    complaintEventsService.emitMessEventToStudent(student.id, {
+      type: 'MESS_ATTENDANCE_RECORDED',
+      studentId: student.id,
+      date: targetDate,
+      mealType: normalizedMeal,
+      status: 'ATE',
+      markedBy: staffDisplayName,
+      timestamp: markedAt.toISOString(),
+    });
+
+    res.status(200).json({
+      success: true,
+      isAlreadyMarked: false,
+      attendanceStatus: 'ATE',
+      message: `Meal pass verified! ${student.name} (${student.jntuNo}) marked as Ate for ${normalizedMeal}.`,
+      studentName: student.name,
+      jntuNo: student.jntuNo,
+      blockName: student.blockName || 'Hostel',
+      roomNumber: student.roomNumber || 'N/A',
+      mealType: normalizedMeal,
+      date: targetDate,
+    });
+  } catch (error: any) {
+    console.error('Error verifying mess QR pass:', error);
+    res.status(500).json({ success: false, message: error.message || 'Failed to verify mess QR pass.' });
   }
 });
 
@@ -2582,31 +2984,40 @@ async function getReconciledStudents(
   targetDate: string,
   normalizedMeal: MealType,
   blockFilter?: string,
-  searchFilter?: string
+  searchFilter?: string,
+  scope: 'BOYS' | 'GIRLS' | 'ALL' = 'ALL',
+  branchFilter?: string,
+  yearFilter?: string,
+  attendanceFilter?: string,
+  indentFilter?: string
 ) {
   const configs = await getAuthoritativeMealConfigs();
   const mealCfg = configs.find((c) => c.type === normalizedMeal) || configs[0];
 
-  const studentWhere: any = {
-    role: 'STUDENT',
-    isActive: true,
-  };
+  const scopeStudentCond = buildStudentScopeCondition(scope);
+  const conditions: any[] = [{ role: 'STUDENT', isActive: true }];
+
+  if (scopeStudentCond) {
+    conditions.push(scopeStudentCond);
+  }
 
   if (blockFilter && blockFilter.trim().toUpperCase() !== 'ALL') {
-    studentWhere.blockName = { contains: blockFilter.trim(), mode: 'insensitive' };
+    conditions.push({ blockName: { contains: blockFilter.trim(), mode: 'insensitive' } });
   }
 
   if (searchFilter && searchFilter.trim()) {
     const term = searchFilter.trim();
-    studentWhere.OR = [
-      { name: { contains: term, mode: 'insensitive' } },
-      { jntuNo: { contains: term, mode: 'insensitive' } },
-      { email: { contains: term, mode: 'insensitive' } },
-    ];
+    conditions.push({
+      OR: [
+        { name: { contains: term, mode: 'insensitive' } },
+        { jntuNo: { contains: term, mode: 'insensitive' } },
+        { email: { contains: term, mode: 'insensitive' } },
+      ],
+    });
   }
 
   const eligibleStudents = await prisma.student.findMany({
-    where: studentWhere,
+    where: { AND: conditions },
     select: {
       id: true,
       name: true,
@@ -2645,7 +3056,7 @@ async function getReconciledStudents(
     }),
   ]);
 
-  return eligibleStudents.map((s) => {
+  let results = eligibleStudents.map((s) => {
     const indentRecord = indents.find((i) => i.studentId === s.id);
     const tokenRecord = tokens.find((t) => t.studentId === s.id);
     const attRecord = attendances.find((a) => a.studentId === s.id);
@@ -2715,6 +3126,23 @@ async function getReconciledStudents(
       isFinalized: classification.isFinalized,
     };
   });
+
+  if (branchFilter && branchFilter !== 'ALL') {
+    const b = branchFilter.toLowerCase();
+    results = results.filter((s) => s.branch.toLowerCase().includes(b));
+  }
+  if (yearFilter && yearFilter !== 'ALL') {
+    const y = yearFilter.toLowerCase();
+    results = results.filter((s) => s.year.toLowerCase().includes(y));
+  }
+  if (attendanceFilter && attendanceFilter !== 'ALL') {
+    results = results.filter((s) => s.attendanceStatus === attendanceFilter);
+  }
+  if (indentFilter && indentFilter !== 'ALL') {
+    results = results.filter((s) => s.indentStatus === indentFilter);
+  }
+
+  return results;
 }
 
 /**
@@ -2724,7 +3152,7 @@ async function getReconciledStudents(
  */
 router.get('/reports/summary', async (req: AuthenticatedManagementRequest, res: Response): Promise<void> => {
   try {
-    const { date, mealType, block, search } = req.query;
+    const { date, mealType, block, gender, search, branch, year } = req.query;
     const todayStr = new Date().toISOString().split('T')[0];
     const targetDate = typeof date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(date.trim())
       ? date.trim()
@@ -2738,11 +3166,15 @@ router.get('/reports/summary', async (req: AuthenticatedManagementRequest, res: 
       if (valid) normalizedMeal = candidate;
     }
 
+    const effectiveScope = resolveEffectiveScope(req.managementUser?.hostelScope, gender as string);
     const students = await getReconciledStudents(
       targetDate,
       normalizedMeal,
       typeof block === 'string' ? block : undefined,
-      typeof search === 'string' ? search : undefined
+      typeof search === 'string' ? search : undefined,
+      effectiveScope,
+      typeof branch === 'string' ? branch : undefined,
+      typeof year === 'string' ? year : undefined
     );
 
     const totalStudents = students.length;
@@ -2783,7 +3215,12 @@ router.get('/reports/data', async (req: AuthenticatedManagementRequest, res: Res
       date,
       mealType,
       block,
+      gender,
       search,
+      branch,
+      year,
+      attendanceStatus,
+      indentStatus,
       page = '1',
       limit = '50',
     } = req.query;
@@ -2805,11 +3242,17 @@ router.get('/reports/data', async (req: AuthenticatedManagementRequest, res: Res
       if (valid) normalizedMeal = candidate;
     }
 
+    const effectiveScope = resolveEffectiveScope(req.managementUser?.hostelScope, gender as string);
     const students = await getReconciledStudents(
       targetDate,
       normalizedMeal,
       typeof block === 'string' ? block : undefined,
-      typeof search === 'string' ? search : undefined
+      typeof search === 'string' ? search : undefined,
+      effectiveScope,
+      typeof branch === 'string' ? branch : undefined,
+      typeof year === 'string' ? year : undefined,
+      typeof attendanceStatus === 'string' ? attendanceStatus : undefined,
+      typeof indentStatus === 'string' ? indentStatus : undefined
     );
 
     // Map category query string to internal category key
@@ -2858,8 +3301,7 @@ router.get('/reports/data', async (req: AuthenticatedManagementRequest, res: Res
  */
 router.get('/reports/indented-ate', async (req: AuthenticatedManagementRequest, res: Response): Promise<void> => {
   req.query.category = 'indented-ate';
-  // Delegate to data handler
-  const { date, mealType, block, search, page = '1', limit = '50' } = req.query;
+  const { date, mealType, block, gender, search, branch, year, page = '1', limit = '50' } = req.query;
   const pageNum = Math.max(1, parseInt(page as string, 10) || 1);
   const take = Math.min(200, Math.max(1, parseInt(limit as string, 10) || 50));
   const skip = (pageNum - 1) * take;
@@ -2871,7 +3313,16 @@ router.get('/reports/indented-ate', async (req: AuthenticatedManagementRequest, 
     const candidate = mealType.trim().toUpperCase() as MealType;
     if (configs.some((c) => c.type === candidate)) normalizedMeal = candidate;
   }
-  const students = await getReconciledStudents(targetDate, normalizedMeal, block as string, search as string);
+  const effectiveScope = resolveEffectiveScope(req.managementUser?.hostelScope, gender as string);
+  const students = await getReconciledStudents(
+    targetDate,
+    normalizedMeal,
+    block as string,
+    search as string,
+    effectiveScope,
+    typeof branch === 'string' ? branch : undefined,
+    typeof year === 'string' ? year : undefined
+  );
   const filtered = students.filter((s) => s.categoryKey === 'INDENTED_ATE');
   res.json({
     success: true,
@@ -2885,7 +3336,7 @@ router.get('/reports/indented-ate', async (req: AuthenticatedManagementRequest, 
 });
 
 router.get('/reports/no-indent-ate', async (req: AuthenticatedManagementRequest, res: Response): Promise<void> => {
-  const { date, mealType, block, search, page = '1', limit = '50' } = req.query;
+  const { date, mealType, block, gender, search, branch, year, page = '1', limit = '50' } = req.query;
   const pageNum = Math.max(1, parseInt(page as string, 10) || 1);
   const take = Math.min(200, Math.max(1, parseInt(limit as string, 10) || 50));
   const skip = (pageNum - 1) * take;
@@ -2897,7 +3348,16 @@ router.get('/reports/no-indent-ate', async (req: AuthenticatedManagementRequest,
     const candidate = mealType.trim().toUpperCase() as MealType;
     if (configs.some((c) => c.type === candidate)) normalizedMeal = candidate;
   }
-  const students = await getReconciledStudents(targetDate, normalizedMeal, block as string, search as string);
+  const effectiveScope = resolveEffectiveScope(req.managementUser?.hostelScope, gender as string);
+  const students = await getReconciledStudents(
+    targetDate,
+    normalizedMeal,
+    block as string,
+    search as string,
+    effectiveScope,
+    typeof branch === 'string' ? branch : undefined,
+    typeof year === 'string' ? year : undefined
+  );
   const filtered = students.filter((s) => s.categoryKey === 'NO_INDENT_ATE');
   res.json({
     success: true,
@@ -2911,7 +3371,7 @@ router.get('/reports/no-indent-ate', async (req: AuthenticatedManagementRequest,
 });
 
 router.get('/reports/indented-not-ate', async (req: AuthenticatedManagementRequest, res: Response): Promise<void> => {
-  const { date, mealType, block, search, page = '1', limit = '50' } = req.query;
+  const { date, mealType, block, gender, search, branch, year, page = '1', limit = '50' } = req.query;
   const pageNum = Math.max(1, parseInt(page as string, 10) || 1);
   const take = Math.min(200, Math.max(1, parseInt(limit as string, 10) || 50));
   const skip = (pageNum - 1) * take;
@@ -2923,7 +3383,16 @@ router.get('/reports/indented-not-ate', async (req: AuthenticatedManagementReque
     const candidate = mealType.trim().toUpperCase() as MealType;
     if (configs.some((c) => c.type === candidate)) normalizedMeal = candidate;
   }
-  const students = await getReconciledStudents(targetDate, normalizedMeal, block as string, search as string);
+  const effectiveScope = resolveEffectiveScope(req.managementUser?.hostelScope, gender as string);
+  const students = await getReconciledStudents(
+    targetDate,
+    normalizedMeal,
+    block as string,
+    search as string,
+    effectiveScope,
+    typeof branch === 'string' ? branch : undefined,
+    typeof year === 'string' ? year : undefined
+  );
   const filtered = students.filter((s) => s.categoryKey === 'INDENTED_NOT_ATE');
   res.json({
     success: true,
@@ -2937,7 +3406,7 @@ router.get('/reports/indented-not-ate', async (req: AuthenticatedManagementReque
 });
 
 router.get('/reports/no-indent-not-ate', async (req: AuthenticatedManagementRequest, res: Response): Promise<void> => {
-  const { date, mealType, block, search, page = '1', limit = '50' } = req.query;
+  const { date, mealType, block, gender, search, branch, year, page = '1', limit = '50' } = req.query;
   const pageNum = Math.max(1, parseInt(page as string, 10) || 1);
   const take = Math.min(200, Math.max(1, parseInt(limit as string, 10) || 50));
   const skip = (pageNum - 1) * take;
@@ -2949,7 +3418,16 @@ router.get('/reports/no-indent-not-ate', async (req: AuthenticatedManagementRequ
     const candidate = mealType.trim().toUpperCase() as MealType;
     if (configs.some((c) => c.type === candidate)) normalizedMeal = candidate;
   }
-  const students = await getReconciledStudents(targetDate, normalizedMeal, block as string, search as string);
+  const effectiveScope = resolveEffectiveScope(req.managementUser?.hostelScope, gender as string);
+  const students = await getReconciledStudents(
+    targetDate,
+    normalizedMeal,
+    block as string,
+    search as string,
+    effectiveScope,
+    typeof branch === 'string' ? branch : undefined,
+    typeof year === 'string' ? year : undefined
+  );
   const filtered = students.filter((s) => s.categoryKey === 'NO_INDENT_NOT_ATE');
   res.json({
     success: true,
@@ -2975,7 +3453,12 @@ router.get('/reports/export', async (req: AuthenticatedManagementRequest, res: R
       mealType,
       format = 'xlsx',
       block,
+      gender,
       search,
+      branch,
+      year,
+      attendanceStatus,
+      indentStatus,
     } = req.query;
 
     const todayStr = new Date().toISOString().split('T')[0];
@@ -2991,11 +3474,17 @@ router.get('/reports/export', async (req: AuthenticatedManagementRequest, res: R
       if (valid) normalizedMeal = candidate;
     }
 
+    const effectiveScope = resolveEffectiveScope(req.managementUser?.hostelScope, gender as string);
     const students = await getReconciledStudents(
       targetDate,
       normalizedMeal,
       typeof block === 'string' ? block : undefined,
-      typeof search === 'string' ? search : undefined
+      typeof search === 'string' ? search : undefined,
+      effectiveScope,
+      typeof branch === 'string' ? branch : undefined,
+      typeof year === 'string' ? year : undefined,
+      typeof attendanceStatus === 'string' ? attendanceStatus : undefined,
+      typeof indentStatus === 'string' ? indentStatus : undefined
     );
 
     const catClean = (category as string).toLowerCase().replace(/_/g, '-');

@@ -42,8 +42,11 @@ export function buildBlockScopeCondition(scope: 'BOYS' | 'GIRLS' | 'ALL'): Prism
     return {
       OR: [
         { name: { contains: 'Boys', mode: insensitive } },
-        { name: { startsWith: 'BH', mode: insensitive } },
+        { name: { contains: 'BH', mode: insensitive } },
         { code: { contains: 'BH', mode: insensitive } },
+        { code: { contains: 'BB', mode: insensitive } },
+        { description: { contains: 'male', mode: insensitive } },
+        { description: { contains: 'boy', mode: insensitive } },
       ],
     };
   }
@@ -51,8 +54,11 @@ export function buildBlockScopeCondition(scope: 'BOYS' | 'GIRLS' | 'ALL'): Prism
     return {
       OR: [
         { name: { contains: 'Girls', mode: insensitive } },
-        { name: { startsWith: 'GH', mode: insensitive } },
+        { name: { contains: 'GH', mode: insensitive } },
         { code: { contains: 'GH', mode: insensitive } },
+        { code: { contains: 'GB', mode: insensitive } },
+        { description: { contains: 'female', mode: insensitive } },
+        { description: { contains: 'girl', mode: insensitive } },
       ],
     };
   }
@@ -91,7 +97,8 @@ export function buildStudentScopeCondition(scope: 'BOYS' | 'GIRLS' | 'ALL'): Pri
     return {
       OR: [
         { blockName: { contains: 'Boys', mode: insensitive } },
-        { blockName: { startsWith: 'BH', mode: insensitive } },
+        { blockName: { contains: 'BH', mode: insensitive } },
+        { blockName: { contains: 'BB', mode: insensitive } },
         {
           roomAllocations: {
             some: {
@@ -100,7 +107,9 @@ export function buildStudentScopeCondition(scope: 'BOYS' | 'GIRLS' | 'ALL'): Pri
                 block: {
                   OR: [
                     { name: { contains: 'Boys', mode: insensitive } },
+                    { name: { contains: 'BH', mode: insensitive } },
                     { code: { contains: 'BH', mode: insensitive } },
+                    { code: { contains: 'BB', mode: insensitive } },
                   ],
                 },
               },
@@ -109,7 +118,8 @@ export function buildStudentScopeCondition(scope: 'BOYS' | 'GIRLS' | 'ALL'): Pri
         },
         { hostelApplications: { some: { gender: { equals: 'Male', mode: insensitive } } } },
         { hostelApplications: { some: { preferredBlock: { contains: 'Boys', mode: insensitive } } } },
-        { hostelApplications: { some: { preferredBlock: { startsWith: 'BH', mode: insensitive } } } },
+        { hostelApplications: { some: { preferredBlock: { contains: 'BH', mode: insensitive } } } },
+        { hostelApplications: { some: { preferredBlock: { contains: 'BB', mode: insensitive } } } },
       ],
     };
   }
@@ -117,7 +127,8 @@ export function buildStudentScopeCondition(scope: 'BOYS' | 'GIRLS' | 'ALL'): Pri
     return {
       OR: [
         { blockName: { contains: 'Girls', mode: insensitive } },
-        { blockName: { startsWith: 'GH', mode: insensitive } },
+        { blockName: { contains: 'GH', mode: insensitive } },
+        { blockName: { contains: 'GB', mode: insensitive } },
         {
           roomAllocations: {
             some: {
@@ -126,7 +137,9 @@ export function buildStudentScopeCondition(scope: 'BOYS' | 'GIRLS' | 'ALL'): Pri
                 block: {
                   OR: [
                     { name: { contains: 'Girls', mode: insensitive } },
+                    { name: { contains: 'GH', mode: insensitive } },
                     { code: { contains: 'GH', mode: insensitive } },
+                    { code: { contains: 'GB', mode: insensitive } },
                   ],
                 },
               },
@@ -135,7 +148,8 @@ export function buildStudentScopeCondition(scope: 'BOYS' | 'GIRLS' | 'ALL'): Pri
         },
         { hostelApplications: { some: { gender: { equals: 'Female', mode: insensitive } } } },
         { hostelApplications: { some: { preferredBlock: { contains: 'Girls', mode: insensitive } } } },
-        { hostelApplications: { some: { preferredBlock: { startsWith: 'GH', mode: insensitive } } } },
+        { hostelApplications: { some: { preferredBlock: { contains: 'GH', mode: insensitive } } } },
+        { hostelApplications: { some: { preferredBlock: { contains: 'GB', mode: insensitive } } } },
       ],
     };
   }

@@ -29,6 +29,7 @@ import {
   Minus,
   LayoutList,
   LayoutGrid,
+  ScanLine,
 } from 'lucide-react';
 import {
   managementApiService,
@@ -44,6 +45,8 @@ import {
   MessReportSummary,
   MessReportItem,
 } from '../services/api';
+import { useManagementAuth } from '../context/ManagementAuthContext';
+import { WardenQrScanner } from '../components/WardenQrScanner';
 
 interface MessManagementPageProps {
   onNavigate?: (path: string) => void;
@@ -52,6 +55,15 @@ interface MessManagementPageProps {
 type MessTab = 'attendance-marking' | 'reports' | 'indent' | 'attendance' | 'analytics' | 'configuration';
 
 export const MessManagementPage: React.FC<MessManagementPageProps> = () => {
+  const { user } = useManagementAuth();
+
+  // Derive hostel scope from the logged-in warden's role / hostelScope
+  const isGirlsWarden = user?.hostelScope === 'GIRLS' || user?.role === 'CHIEF_WARDEN_GIRLS' || user?.role === 'WARDEN_GIRLS';
+  const isBoysWarden = user?.hostelScope === 'BOYS' || user?.role === 'CHIEF_WARDEN_BOYS' || user?.role === 'WARDEN_BOYS';
+  // Only chief wardens and specific roles can scan QR (not student-only roles)
+  const canScanQr = !!(user?.role && ['WARDEN', 'WARDEN_BOYS', 'WARDEN_GIRLS', 'CHIEF_WARDEN', 'CHIEF_WARDEN_BOYS', 'CHIEF_WARDEN_GIRLS', 'MESS_STAFF', 'ADMIN', 'SUPER_ADMIN'].some(r => user.role?.includes(r) || user.role === r));
+  // Pre-select the scoped gender so wardens only see their own hostel's data
+  const scopedGender = isGirlsWarden ? 'GIRLS' : isBoysWarden ? 'BOYS' : 'ALL';
   // Navigation Tabs: 'attendance-marking' | 'reports' | 'indent' | 'attendance' | 'analytics' | 'configuration'
   const [activeTab, setActiveTab] = useState<MessTab>('attendance-marking');
 
@@ -64,11 +76,23 @@ export const MessManagementPage: React.FC<MessManagementPageProps> = () => {
   const [isLiveConnected, setIsLiveConnected] = useState<boolean>(false);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
   const [toast, setToast] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+  const [isQrScannerOpen, setIsQrScannerOpen] = useState<boolean>(false);
 
   const showToast = (message: string, type: 'success' | 'error' = 'success') => {
     setToast({ message, type });
     setTimeout(() => setToast(null), 4000);
   };
+
+  // Auto-open QR scanner if URL has ?scan=true
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    if (params.get('scan') === 'true') {
+      setIsQrScannerOpen(true);
+      // Clean up the URL param without a page reload
+      const newUrl = window.location.pathname;
+      window.history.replaceState({}, '', newUrl);
+    }
+  }, []);
 
   // =========================================================================
   // TAB 1: CONFIGURATION STATE & HANDLERS
@@ -138,9 +162,47 @@ export const MessManagementPage: React.FC<MessManagementPageProps> = () => {
       setMealFormError('Start time is required.');
       return;
     }
-    if (!mealFormEndTime.trim()) {
+        if (!mealFormEndTime.trim()) {
       setMealFormError('End time is required.');
       return;
+    }
+
+    const parseMinutes = (tStr: string): number | null => {
+      const match12 = tStr.trim().match(/^(\d{1,2}):(\d{2})\s*(AM|PM)$/i);
+      if (match12) {
+        let h = parseInt(match12[1], 10);
+        const m = parseInt(match12[2], 10);
+        const p = match12[3].toUpperCase();
+        if (p === 'PM' && h < 12) h += 12;
+        if (p === 'AM' && h === 12) h = 0;
+        return h * 60 + m;
+      }
+      const match24 = tStr.trim().match(/^(\d{1,2}):(\d{2})$/);
+      if (match24) {
+        return parseInt(match24[1], 10) * 60 + parseInt(match24[2], 10);
+      }
+      return null;
+    };
+
+    const sMin = parseMinutes(mealFormStartTime);
+    const eMin = parseMinutes(mealFormEndTime);
+    if (sMin !== null && eMin !== null) {
+      if (eMin <= sMin) {
+        setMealFormError('End time must be strictly after start time.');
+        return;
+      }
+      if (mealFormActive) {
+        for (const om of meals) {
+          if (editingMeal && om.id === editingMeal.id) continue;
+          if (!om.isActive) continue;
+          const omStart = om.startHour * 60 + om.startMinute;
+          const omEnd = om.endHour * 60 + om.endMinute;
+          if (sMin < omEnd && eMin > omStart) {
+            setMealFormError(`Meal timings overlap with "${om.name}" (${om.startTime} - ${om.endTime}). Overlapping meal periods are not permitted.`);
+            return;
+          }
+        }
+      }
     }
 
     setIsMealSubmitting(true);
@@ -298,31 +360,45 @@ export const MessManagementPage: React.FC<MessManagementPageProps> = () => {
   const [attendancePage, setAttendancePage] = useState<number>(1);
   const [isAttendanceFilterModalOpen, setIsAttendanceFilterModalOpen] = useState<boolean>(false);
 
-  // Filter values
+  // Filter values — enhanced with date range, branch, year
+  const [attFilterUseDateRange, setAttFilterUseDateRange] = useState<boolean>(false);
   const [attFilterDate, setAttFilterDate] = useState<string>(todayStr);
+  const [attFilterStartDate, setAttFilterStartDate] = useState<string>(todayStr);
+  const [attFilterEndDate, setAttFilterEndDate] = useState<string>(todayStr);
   const [attFilterMeal, setAttFilterMeal] = useState<string>('ALL');
   const [attFilterStatus, setAttFilterStatus] = useState<string>('ALL');
   const [attFilterBlock, setAttFilterBlock] = useState<string>('ALL');
-  const [attFilterGender, setAttFilterGender] = useState<string>('ALL');
+  const [attFilterGender, setAttFilterGender] = useState<string>(scopedGender);
+  const [attFilterBranch, setAttFilterBranch] = useState<string>('ALL');
+  const [attFilterYear, setAttFilterYear] = useState<string>('ALL');
 
   // Applied attendance filters
   const [appliedAttFilters, setAppliedAttFilters] = useState({
     date: todayStr,
+    startDate: '',
+    endDate: '',
+    useDateRange: false,
     mealType: 'ALL',
     status: 'ALL',
     block: 'ALL',
-    gender: 'ALL',
+    gender: scopedGender,
+    branch: 'ALL',
+    year: 'ALL',
   });
 
   const fetchAttendance = useCallback(async (page = attendancePage, isBg = false) => {
     if (!isBg) setIsAttendanceLoading(true);
     try {
       const res = await managementApiService.getMessAttendance({
-        date: appliedAttFilters.date,
+        date: appliedAttFilters.useDateRange ? undefined : appliedAttFilters.date,
+        startDate: appliedAttFilters.useDateRange ? appliedAttFilters.startDate : undefined,
+        endDate: appliedAttFilters.useDateRange ? appliedAttFilters.endDate : undefined,
         mealType: appliedAttFilters.mealType,
         status: appliedAttFilters.status,
         block: appliedAttFilters.block,
         gender: appliedAttFilters.gender,
+        branch: appliedAttFilters.branch !== 'ALL' ? appliedAttFilters.branch : undefined,
+        year: appliedAttFilters.year !== 'ALL' ? appliedAttFilters.year : undefined,
         search: attendanceSearch.trim() || undefined,
         page,
         limit: 10,
@@ -342,48 +418,70 @@ export const MessManagementPage: React.FC<MessManagementPageProps> = () => {
   const handleApplyAttendanceFilters = () => {
     setAppliedAttFilters({
       date: attFilterDate,
+      startDate: attFilterStartDate,
+      endDate: attFilterEndDate,
+      useDateRange: attFilterUseDateRange,
       mealType: attFilterMeal,
       status: attFilterStatus,
       block: attFilterBlock,
       gender: attFilterGender,
+      branch: attFilterBranch,
+      year: attFilterYear,
     });
     setAttendancePage(1);
     setIsAttendanceFilterModalOpen(false);
   };
 
   const handleResetAttendanceFilters = () => {
+    setAttFilterUseDateRange(false);
     setAttFilterDate(todayStr);
+    setAttFilterStartDate(todayStr);
+    setAttFilterEndDate(todayStr);
     setAttFilterMeal('ALL');
     setAttFilterStatus('ALL');
     setAttFilterBlock('ALL');
-    setAttFilterGender('ALL');
+    setAttFilterGender(scopedGender);
+    setAttFilterBranch('ALL');
+    setAttFilterYear('ALL');
     setAppliedAttFilters({
       date: todayStr,
+      startDate: '',
+      endDate: '',
+      useDateRange: false,
       mealType: 'ALL',
       status: 'ALL',
       block: 'ALL',
-      gender: 'ALL',
+      gender: scopedGender,
+      branch: 'ALL',
+      year: 'ALL',
     });
     setAttendancePage(1);
     setIsAttendanceFilterModalOpen(false);
   };
 
-  // CSV Export
+  // CSV Export — passes all applied filters including date range, branch, year
   const handleExportCsv = async () => {
     try {
       showToast('Generating attendance CSV export...');
+      const fileLabel = appliedAttFilters.useDateRange
+        ? `${appliedAttFilters.startDate}_to_${appliedAttFilters.endDate}`
+        : appliedAttFilters.date;
       const blob = await managementApiService.exportMessAttendanceCsv({
-        date: appliedAttFilters.date,
+        date: appliedAttFilters.useDateRange ? undefined : appliedAttFilters.date,
+        startDate: appliedAttFilters.useDateRange ? appliedAttFilters.startDate : undefined,
+        endDate: appliedAttFilters.useDateRange ? appliedAttFilters.endDate : undefined,
         mealType: appliedAttFilters.mealType,
         status: appliedAttFilters.status,
         block: appliedAttFilters.block,
         gender: appliedAttFilters.gender,
+        branch: appliedAttFilters.branch !== 'ALL' ? appliedAttFilters.branch : undefined,
+        year: appliedAttFilters.year !== 'ALL' ? appliedAttFilters.year : undefined,
         search: attendanceSearch.trim() || undefined,
       });
       const url = window.URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `mess-attendance-${appliedAttFilters.date}.csv`;
+      a.download = `mess-attendance-${fileLabel}.csv`;
       document.body.appendChild(a);
       a.click();
       window.URL.revokeObjectURL(url);
@@ -405,6 +503,7 @@ export const MessManagementPage: React.FC<MessManagementPageProps> = () => {
   const [markingDate, setMarkingDate] = useState<string>(todayStr);
   const [markingMeal, setMarkingMeal] = useState<string>('LUNCH');
   const [markingBlock, setMarkingBlock] = useState<string>('ALL');
+  const [markingGender] = useState<string>(scopedGender);
   const [markingSearch, setMarkingSearch] = useState<string>('');
   const [markingIndentFilter, setMarkingIndentFilter] = useState<'ALL' | 'MARKED' | 'SKIPPED' | 'NOT_MARKED'>('ALL');
   const [markingAttStatusFilter, setMarkingAttStatusFilter] = useState<'ALL' | 'ATE' | 'DID_NOT_EAT' | 'PENDING'>('ALL');
@@ -448,6 +547,7 @@ export const MessManagementPage: React.FC<MessManagementPageProps> = () => {
         date: markingDate,
         mealType: markingMeal,
         block: markingBlock,
+        gender: markingGender !== 'ALL' ? markingGender : undefined,
         attendanceStatus: markingAttStatusFilter,
         indentStatus: markingIndentFilter,
         search: markingSearch.trim() || undefined,
@@ -464,7 +564,7 @@ export const MessManagementPage: React.FC<MessManagementPageProps> = () => {
     } finally {
       setIsMarkingLoading(false);
     }
-  }, [markingDate, markingMeal, markingBlock, markingSearch, markingIndentFilter, markingAttStatusFilter, markingPage]);
+  }, [markingDate, markingMeal, markingBlock, markingGender, markingSearch, markingIndentFilter, markingAttStatusFilter, markingPage]);
 
   // Debounced Auto-Save Effect
   useEffect(() => {
@@ -622,6 +722,11 @@ export const MessManagementPage: React.FC<MessManagementPageProps> = () => {
   const [reportDate, setReportDate] = useState<string>(todayStr);
   const [reportMeal, setReportMeal] = useState<string>('LUNCH');
   const [reportBlock, setReportBlock] = useState<string>('ALL');
+  const [reportGender, setReportGender] = useState<string>(scopedGender);
+  const [reportBranch, setReportBranch] = useState<string>('ALL');
+  const [reportYear, setReportYear] = useState<string>('ALL');
+  const [reportAttStatus, setReportAttStatus] = useState<string>('ALL');
+  const [reportIndentStatus] = useState<string>('ALL');
   const [reportSearch, setReportSearch] = useState<string>('');
   const [reportCategory, setReportCategory] = useState<'INDENTED_ATE' | 'NO_INDENT_ATE' | 'INDENTED_NOT_ATE' | 'NO_INDENT_NOT_ATE' | 'PENDING' | 'ALL'>('INDENTED_ATE');
   const [reportPage, setReportPage] = useState<number>(1);
@@ -643,6 +748,9 @@ export const MessManagementPage: React.FC<MessManagementPageProps> = () => {
         date: reportDate,
         mealType: reportMeal,
         block: reportBlock,
+        gender: reportGender !== 'ALL' ? reportGender : undefined,
+        branch: reportBranch !== 'ALL' ? reportBranch : undefined,
+        year: reportYear !== 'ALL' ? reportYear : undefined,
         search: reportSearch.trim() || undefined,
       });
       if (res.success) {
@@ -651,7 +759,7 @@ export const MessManagementPage: React.FC<MessManagementPageProps> = () => {
     } catch (err: any) {
       console.error('Failed to load reports summary:', err);
     }
-  }, [reportDate, reportMeal, reportBlock, reportSearch]);
+  }, [reportDate, reportMeal, reportBlock, reportGender, reportBranch, reportYear, reportSearch]);
 
   const fetchReportsData = useCallback(async (page = reportPage, isBg = false) => {
     if (!isBg) setIsReportsLoading(true);
@@ -661,6 +769,11 @@ export const MessManagementPage: React.FC<MessManagementPageProps> = () => {
         date: reportDate,
         mealType: reportMeal,
         block: reportBlock,
+        gender: reportGender !== 'ALL' ? reportGender : undefined,
+        branch: reportBranch !== 'ALL' ? reportBranch : undefined,
+        year: reportYear !== 'ALL' ? reportYear : undefined,
+        attendanceStatus: reportAttStatus !== 'ALL' ? reportAttStatus : undefined,
+        indentStatus: reportIndentStatus !== 'ALL' ? reportIndentStatus : undefined,
         search: reportSearch.trim() || undefined,
         page,
         limit: 15,
@@ -676,7 +789,7 @@ export const MessManagementPage: React.FC<MessManagementPageProps> = () => {
     } finally {
       setIsReportsLoading(false);
     }
-  }, [reportCategory, reportDate, reportMeal, reportBlock, reportSearch, reportPage]);
+  }, [reportCategory, reportDate, reportMeal, reportBlock, reportGender, reportBranch, reportYear, reportAttStatus, reportIndentStatus, reportSearch, reportPage]);
 
   const handleExportReconciliationReport = async (format: 'xlsx' | 'csv') => {
     setIsExporting(true);
@@ -688,6 +801,11 @@ export const MessManagementPage: React.FC<MessManagementPageProps> = () => {
         mealType: reportMeal,
         format,
         block: reportBlock,
+        gender: reportGender !== 'ALL' ? reportGender : undefined,
+        branch: reportBranch !== 'ALL' ? reportBranch : undefined,
+        year: reportYear !== 'ALL' ? reportYear : undefined,
+        attendanceStatus: reportAttStatus !== 'ALL' ? reportAttStatus : undefined,
+        indentStatus: reportIndentStatus !== 'ALL' ? reportIndentStatus : undefined,
         search: reportSearch.trim() || undefined,
       });
 
@@ -739,14 +857,14 @@ export const MessManagementPage: React.FC<MessManagementPageProps> = () => {
     if (activeTab === 'attendance-marking') {
       fetchAttendanceMarking(1);
     }
-  }, [activeTab, markingDate, markingMeal, markingBlock, markingSearch, markingIndentFilter, markingAttStatusFilter, fetchAttendanceMarking]);
+  }, [activeTab, markingDate, markingMeal, markingBlock, markingGender, markingSearch, markingIndentFilter, markingAttStatusFilter, fetchAttendanceMarking]);
 
   useEffect(() => {
     if (activeTab === 'reports') {
       fetchReportsSummary();
       fetchReportsData(1);
     }
-  }, [activeTab, reportDate, reportMeal, reportBlock, reportSearch, reportCategory, fetchReportsSummary, fetchReportsData]);
+  }, [activeTab, reportDate, reportMeal, reportBlock, reportGender, reportBranch, reportYear, reportAttStatus, reportIndentStatus, reportSearch, reportCategory, fetchReportsSummary, fetchReportsData]);
 
   const stateRef = useRef({
     activeTab,
@@ -868,12 +986,33 @@ export const MessManagementPage: React.FC<MessManagementPageProps> = () => {
           <p className="mess-sub-title">Configure meal times and view attendance analytics.</p>
         </div>
 
-        {/* Live SSE & Sync */}
+        {/* Live SSE, Scan QR & Sync */}
         <div className="mess-header-controls">
           <div className={`mess-live-badge ${isLiveConnected ? 'connected' : 'connecting'}`}>
             <Radio size={13} className={isLiveConnected ? 'spin-anim' : ''} />
             <span>{isLiveConnected ? 'Live Realtime' : 'Connecting...'}</span>
           </div>
+
+          {/* Prominent Scan QR button — shown only for warden/mess-staff roles, accessible from all tabs */}
+          {canScanQr && (
+          <button
+            type="button"
+            onClick={() => setIsQrScannerOpen(true)}
+            className="btn-scan-qr-header"
+            title="Scan student mess QR pass to mark attendance"
+            style={{
+              display: 'flex', alignItems: 'center', gap: '0.4rem',
+              padding: '0.45rem 0.9rem',
+              backgroundColor: '#151B54', color: '#FFFFFF',
+              border: 'none', borderRadius: '8px',
+              fontWeight: 700, fontSize: '0.825rem',
+              cursor: 'pointer', transition: 'background 0.15s ease',
+            }}
+          >
+            <ScanLine size={14} />
+            <span>Scan QR</span>
+          </button>
+          )}
 
           <button
             type="button"
@@ -1009,6 +1148,7 @@ export const MessManagementPage: React.FC<MessManagementPageProps> = () => {
                   >
                     <option value="BREAKFAST">🍳 Breakfast</option>
                     <option value="LUNCH">🍲 Lunch</option>
+                    <option value="SNACKS">☕ Evening Snacks</option>
                     <option value="DINNER">🍛 Dinner</option>
                   </select>
                 </div>
@@ -1094,8 +1234,39 @@ export const MessManagementPage: React.FC<MessManagementPageProps> = () => {
                 </button>
               </div>
 
+              {/* Warden QR Scanner Button */}
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
+                <label style={{ fontSize: '0.725rem', fontWeight: 700, color: 'transparent', userSelect: 'none' }}>Scanner</label>
+                <button
+                  type="button"
+                  onClick={() => setIsQrScannerOpen(true)}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    gap: '0.4rem',
+                    padding: '0 1rem',
+                    height: '40px',
+                    borderRadius: '8px',
+                    fontWeight: 700,
+                    fontSize: '0.85rem',
+                    backgroundColor: '#151B54',
+                    color: '#FFFFFF',
+                    border: 'none',
+                    cursor: 'pointer',
+                    boxShadow: '0 1px 2px rgba(21, 27, 84, 0.2)',
+                    transition: 'all 0.15s ease',
+                  }}
+                  title="Open QR scanner to verify student mess pass"
+                >
+                  <ScanLine size={16} />
+                  <span>Scan QR</span>
+                </button>
+              </div>
+
             </div>
           </div>
+
 
           {/* Metric Summary Cards (Modern Clean Light Cards with Vibrant Accents) */}
           {markingData?.summary && (
@@ -1763,6 +1934,7 @@ export const MessManagementPage: React.FC<MessManagementPageProps> = () => {
                   <option value="ALL">All Meals</option>
                   <option value="BREAKFAST">Breakfast</option>
                   <option value="LUNCH">Lunch</option>
+                  <option value="SNACKS">Evening Snacks</option>
                   <option value="DINNER">Dinner</option>
                 </select>
               </div>
@@ -1784,6 +1956,86 @@ export const MessManagementPage: React.FC<MessManagementPageProps> = () => {
                       {b.name}
                     </option>
                   ))}
+                </select>
+              </div>
+
+              {/* Gender / Hostel Scope Filter */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                <select
+                  value={reportGender}
+                  disabled={isGirlsWarden || isBoysWarden}
+                  onChange={(e) => {
+                    setReportGender(e.target.value);
+                    setReportPage(1);
+                  }}
+                  className="mess-input-control"
+                  aria-label="Filter by Hostel Scope"
+                  style={isGirlsWarden || isBoysWarden ? { opacity: 0.85, cursor: 'not-allowed' } : {}}
+                  title={isGirlsWarden ? 'Locked to Girls Hostel' : isBoysWarden ? 'Locked to Boys Hostel' : 'Filter by Hostel'}
+                >
+                  <option value="ALL">All Hostels</option>
+                  <option value="BOYS">Boys Hostel</option>
+                  <option value="GIRLS">Girls Hostel</option>
+                </select>
+              </div>
+
+              {/* Branch Filter */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                <select
+                  value={reportBranch}
+                  onChange={(e) => {
+                    setReportBranch(e.target.value);
+                    setReportPage(1);
+                  }}
+                  className="mess-input-control"
+                  aria-label="Filter by Branch"
+                >
+                  <option value="ALL">All Branches</option>
+                  <option value="CSE">CSE</option>
+                  <option value="ECE">ECE</option>
+                  <option value="EEE">EEE</option>
+                  <option value="MECH">MECH</option>
+                  <option value="CIVIL">CIVIL</option>
+                  <option value="IT">IT</option>
+                  <option value="Data Science">Data Science</option>
+                  <option value="Artificial Intelligence">AI & ML</option>
+                </select>
+              </div>
+
+              {/* Year Filter */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                <select
+                  value={reportYear}
+                  onChange={(e) => {
+                    setReportYear(e.target.value);
+                    setReportPage(1);
+                  }}
+                  className="mess-input-control"
+                  aria-label="Filter by Academic Year"
+                >
+                  <option value="ALL">All Years</option>
+                  <option value="1st Year">1st Year</option>
+                  <option value="2nd Year">2nd Year</option>
+                  <option value="3rd Year">3rd Year</option>
+                  <option value="4th Year">4th Year</option>
+                </select>
+              </div>
+
+              {/* Attendance Status Filter */}
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+                <select
+                  value={reportAttStatus}
+                  onChange={(e) => {
+                    setReportAttStatus(e.target.value);
+                    setReportPage(1);
+                  }}
+                  className="mess-input-control"
+                  aria-label="Filter by Attendance Status"
+                >
+                  <option value="ALL">All Attendance</option>
+                  <option value="ATE">Ate (Consumed)</option>
+                  <option value="DID_NOT_EAT">Did Not Eat</option>
+                  <option value="PENDING">Pending</option>
                 </select>
               </div>
             </div>
@@ -2914,10 +3166,10 @@ export const MessManagementPage: React.FC<MessManagementPageProps> = () => {
 
       {/* 4. Filter Logs Modal (Attendance Tab) */}
       {isAttendanceFilterModalOpen && (
-        <div className="notice-modal-backdrop" role="dialog" aria-modal="true" aria-label="Filter Logs">
-          <div className="notice-modal-card" style={{ maxWidth: '440px' }}>
+        <div className="notice-modal-backdrop" role="dialog" aria-modal="true" aria-label="Filter Attendance Logs">
+          <div className="notice-modal-card" style={{ maxWidth: '520px' }}>
             <div className="notice-modal-header">
-              <h2 className="notice-modal-title">Filter Logs</h2>
+              <h2 className="notice-modal-title">Filter &amp; Export Attendance</h2>
               <button
                 type="button"
                 className="notice-close-btn"
@@ -2929,15 +3181,64 @@ export const MessManagementPage: React.FC<MessManagementPageProps> = () => {
             </div>
 
             <div className="notice-form-body">
+              {/* Date Mode Toggle */}
               <div className="form-group-field">
-                <label className="form-field-label">Date</label>
-                <input
-                  type="date"
-                  value={attFilterDate}
-                  onChange={(e) => setAttFilterDate(e.target.value)}
-                  className="modal-text-input"
-                />
+                <label className="form-field-label">Date Range Mode</label>
+                <div style={{ display: 'flex', gap: '0.6rem' }}>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.875rem', cursor: 'pointer', fontWeight: attFilterUseDateRange ? 400 : 700 }}>
+                    <input
+                      type="radio"
+                      name="att-date-mode"
+                      checked={!attFilterUseDateRange}
+                      onChange={() => setAttFilterUseDateRange(false)}
+                    />
+                    Single Date
+                  </label>
+                  <label style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.875rem', cursor: 'pointer', fontWeight: attFilterUseDateRange ? 700 : 400 }}>
+                    <input
+                      type="radio"
+                      name="att-date-mode"
+                      checked={attFilterUseDateRange}
+                      onChange={() => setAttFilterUseDateRange(true)}
+                    />
+                    Date Range
+                  </label>
+                </div>
               </div>
+
+              {!attFilterUseDateRange ? (
+                <div className="form-group-field">
+                  <label className="form-field-label">Date</label>
+                  <input
+                    type="date"
+                    value={attFilterDate}
+                    onChange={(e) => setAttFilterDate(e.target.value)}
+                    className="modal-text-input"
+                  />
+                </div>
+              ) : (
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                  <div className="form-group-field">
+                    <label className="form-field-label">Start Date</label>
+                    <input
+                      type="date"
+                      value={attFilterStartDate}
+                      onChange={(e) => setAttFilterStartDate(e.target.value)}
+                      className="modal-text-input"
+                    />
+                  </div>
+                  <div className="form-group-field">
+                    <label className="form-field-label">End Date</label>
+                    <input
+                      type="date"
+                      value={attFilterEndDate}
+                      min={attFilterStartDate}
+                      onChange={(e) => setAttFilterEndDate(e.target.value)}
+                      className="modal-text-input"
+                    />
+                  </div>
+                </div>
+              )}
 
               <div className="form-group-field">
                 <label className="form-field-label">Meal Type</label>
@@ -2947,53 +3248,95 @@ export const MessManagementPage: React.FC<MessManagementPageProps> = () => {
                   className="modal-select-input"
                 >
                   <option value="ALL">All Meals</option>
-                  <option value="BREAKFAST">Breakfast</option>
-                  <option value="LUNCH">Lunch</option>
-                  <option value="DINNER">Dinner</option>
+                  <option value="BREAKFAST">🍳 Breakfast</option>
+                  <option value="LUNCH">🍲 Lunch</option>
+                  <option value="SNACKS">☕ Evening Snacks</option>
+                  <option value="DINNER">🍛 Dinner</option>
                 </select>
               </div>
 
               <div className="form-group-field">
-                <label className="form-field-label">Status</label>
+                <label className="form-field-label">Attendance Status</label>
                 <select
                   value={attFilterStatus}
                   onChange={(e) => setAttFilterStatus(e.target.value)}
                   className="modal-select-input"
                 >
                   <option value="ALL">All Statuses</option>
-                  <option value="ALLOWED">Allowed</option>
-                  <option value="ABSENT">Absent</option>
-                  <option value="DENIED">Denied</option>
+                  <option value="ALLOWED">✅ Ate (Allowed)</option>
+                  <option value="ABSENT">⏳ Absent / Pending</option>
+                  <option value="DENIED">❌ Denied / Cancelled</option>
                 </select>
               </div>
 
-              <div className="form-group-field">
-                <label className="form-field-label">Block</label>
-                <select
-                  value={attFilterBlock}
-                  onChange={(e) => setAttFilterBlock(e.target.value)}
-                  className="modal-select-input"
-                >
-                  <option value="ALL">All Blocks</option>
-                  {blocks.map((b) => (
-                    <option key={b.id} value={b.name}>
-                      {b.name}
-                    </option>
-                  ))}
-                </select>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                <div className="form-group-field">
+                  <label className="form-field-label">Block</label>
+                  <select
+                    value={attFilterBlock}
+                    onChange={(e) => setAttFilterBlock(e.target.value)}
+                    className="modal-select-input"
+                  >
+                    <option value="ALL">All Blocks</option>
+                    {blocks.map((b) => (
+                      <option key={b.id} value={b.name}>
+                        {b.name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="form-group-field">
+                  <label className="form-field-label">Hostel</label>
+                  <select
+                    value={attFilterGender}
+                    onChange={(e) => setAttFilterGender(e.target.value)}
+                    className="modal-select-input"
+                    disabled={isGirlsWarden || isBoysWarden}
+                    style={isGirlsWarden || isBoysWarden ? { opacity: 0.75, cursor: 'not-allowed' } : {}}
+                    title={isGirlsWarden ? 'Locked to Girls Hostel' : isBoysWarden ? 'Locked to Boys Hostel' : 'Filter by Hostel'}
+                  >
+                    <option value="ALL">Both Hostels</option>
+                    <option value="BOYS">Boys Hostel</option>
+                    <option value="GIRLS">Girls Hostel</option>
+                  </select>
+                </div>
               </div>
 
-              <div className="form-group-field">
-                <label className="form-field-label">Gender</label>
-                <select
-                  value={attFilterGender}
-                  onChange={(e) => setAttFilterGender(e.target.value)}
-                  className="modal-select-input"
-                >
-                  <option value="ALL">All Genders</option>
-                  <option value="MALE">Boys Hostel</option>
-                  <option value="FEMALE">Girls Hostel</option>
-                </select>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.75rem' }}>
+                <div className="form-group-field">
+                  <label className="form-field-label">Branch / Dept</label>
+                  <select
+                    value={attFilterBranch}
+                    onChange={(e) => setAttFilterBranch(e.target.value)}
+                    className="modal-select-input"
+                  >
+                    <option value="ALL">All Branches</option>
+                    <option value="CSE">CSE</option>
+                    <option value="ECE">ECE</option>
+                    <option value="EEE">EEE</option>
+                    <option value="MECH">MECH</option>
+                    <option value="CIVIL">CIVIL</option>
+                    <option value="IT">IT</option>
+                    <option value="Data Science">Data Science (CSE-DS)</option>
+                    <option value="Artificial Intelligence">AI &amp; ML (CSE-AI)</option>
+                  </select>
+                </div>
+
+                <div className="form-group-field">
+                  <label className="form-field-label">Academic Year</label>
+                  <select
+                    value={attFilterYear}
+                    onChange={(e) => setAttFilterYear(e.target.value)}
+                    className="modal-select-input"
+                  >
+                    <option value="ALL">All Years</option>
+                    <option value="1st Year">1st Year</option>
+                    <option value="2nd Year">2nd Year</option>
+                    <option value="3rd Year">3rd Year</option>
+                    <option value="4th Year">4th Year</option>
+                  </select>
+                </div>
               </div>
 
               <div className="notice-modal-actions">
@@ -3009,7 +3352,7 @@ export const MessManagementPage: React.FC<MessManagementPageProps> = () => {
                   className="btn-navy-primary"
                   onClick={handleApplyAttendanceFilters}
                 >
-                  Apply Filters
+                  Apply &amp; Fetch
                 </button>
               </div>
             </div>
@@ -3329,6 +3672,21 @@ export const MessManagementPage: React.FC<MessManagementPageProps> = () => {
             </div>
           </div>
         </div>
+      )}
+
+      {/* Warden QR Scanner Modal */}
+      {isQrScannerOpen && (
+        <WardenQrScanner
+          onClose={() => {
+            setIsQrScannerOpen(false);
+            // Refresh attendance data after scanning
+            if (activeTab === 'attendance-marking') {
+              fetchAttendanceMarking(markingPage, true);
+            }
+          }}
+          defaultMeal={markingMeal}
+          defaultDate={markingDate}
+        />
       )}
     </div>
   );

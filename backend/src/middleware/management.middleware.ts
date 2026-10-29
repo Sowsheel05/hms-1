@@ -32,11 +32,24 @@ export interface ManagementUser {
   collegeCode?: string | null;
 }
 
-export const resolveHostelScope = (role: string, blockName?: string | null): 'BOYS' | 'GIRLS' | 'ALL' => {
-  if (role === 'CHIEF_WARDEN_BOYS' || role === 'WARDEN_BOYS') return 'BOYS';
-  if (role === 'CHIEF_WARDEN_GIRLS' || role === 'WARDEN_GIRLS') return 'GIRLS';
-  if (blockName?.toUpperCase().startsWith('GH') || blockName?.toLowerCase().includes('girls')) return 'GIRLS';
-  if (blockName?.toUpperCase().startsWith('BH') || blockName?.toLowerCase().includes('boys')) return 'BOYS';
+export const resolveHostelScope = (
+  role: string,
+  blockName?: string | null,
+  name?: string | null,
+  jntuNo?: string | null
+): 'BOYS' | 'GIRLS' | 'ALL' => {
+  const r = (role || '').toUpperCase();
+  if (r === 'CHIEF_WARDEN_BOYS' || r === 'WARDEN_BOYS' || r.includes('BOY')) return 'BOYS';
+  if (r === 'CHIEF_WARDEN_GIRLS' || r === 'WARDEN_GIRLS' || r.includes('GIRL')) return 'GIRLS';
+  const b = (blockName || '').toUpperCase();
+  if (b.startsWith('GH') || b.includes('GIRL') || b.startsWith('GB')) return 'GIRLS';
+  if (b.startsWith('BH') || b.includes('BOY') || b.startsWith('BB')) return 'BOYS';
+  const j = (jntuNo || '').toUpperCase();
+  if (j.includes('GIRL')) return 'GIRLS';
+  if (j.includes('BOY')) return 'BOYS';
+  const n = (name || '').toUpperCase();
+  if (n.includes('GIRLS') || n.includes('GIRL')) return 'GIRLS';
+  if (n.includes('BOYS') || n.includes('BOY')) return 'BOYS';
   return 'ALL';
 };
 
@@ -132,7 +145,7 @@ export const authenticateManagement = async (
       email: user.email,
       role: user.role,
       blockName: user.blockName,
-      hostelScope: resolveHostelScope(user.role, user.blockName),
+      hostelScope: resolveHostelScope(user.role, user.blockName, user.name, user.jntuNo),
       collegeCode: activeCollegeCode,
     };
 

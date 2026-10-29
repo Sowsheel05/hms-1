@@ -60,13 +60,13 @@ npm --prefix frontend run build
 
 echo "==> Reloading isolated PM2 process (campusly-backend)..."
 if pm2 describe campusly-backend > /dev/null 2>&1; then
-  pm2 reload campusly-backend --update-env
+  pm2 reload campusly-backend --update-env --force
 else
   pm2 start ecosystem.config.cjs --only campusly-backend
 fi
 pm2 save
 
-echo "==> Ensuring SSL Certificate & Nginx Virtual Host..."
+echo "==> Ensuring SSL Certificate & Dedicated Nginx Virtual Host..."
 # Step 1: If certificate does not exist yet, bootstrap with HTTP so Certbot can verify ACME challenge
 if [ ! -f "/etc/letsencrypt/live/$DOMAIN/fullchain.pem" ]; then
   echo "--> Let's Encrypt certificate not found for $DOMAIN. Bootstrapping HTTP virtual host..."
@@ -96,8 +96,8 @@ server {
     }
 }
 BOOTSTRAP_EOF
-  run_cmd ln -sf /etc/nginx/sites-available/campusly.thehps.in.conf /etc/nginx/sites-enabled/
-  run_cmd nginx -t && run_cmd systemctl reload nginx
+  run_cmd ln -sf /etc/nginx/sites-available/campusly.thehps.in.conf /etc/nginx/sites-enabled/campusly.thehps.in.conf
+  run_cmd nginx -t && (run_cmd systemctl is-active --quiet nginx && run_cmd systemctl reload nginx || run_cmd systemctl start nginx)
 
   echo "--> Requesting SSL certificate from Let's Encrypt for $DOMAIN..."
   command -v certbot >/dev/null 2>&1 || (run_cmd apt update && run_cmd apt install -y certbot python3-certbot-nginx)
@@ -110,9 +110,17 @@ fi
 if [ -f "/etc/letsencrypt/live/$DOMAIN/fullchain.pem" ]; then
   echo "--> SSL Certificate active. Installing full HTTPS virtual host..."
   run_cmd cp "$APP_DIR/scripts/campusly.thehps.in.conf" /etc/nginx/sites-available/campusly.thehps.in.conf
-  run_cmd ln -sf /etc/nginx/sites-available/campusly.thehps.in.conf /etc/nginx/sites-enabled/
-  run_cmd nginx -t && run_cmd systemctl reload nginx
-  echo "✔ Nginx HTTPS active and verified."
+  run_cmd ln -sf /etc/nginx/sites-available/campusly.thehps.in.conf /etc/nginx/sites-enabled/campusly.thehps.in.conf
+  if run_cmd nginx -t 2>&1; then
+    if run_cmd systemctl is-active --quiet nginx; then
+      run_cmd systemctl reload nginx
+    else
+      run_cmd systemctl restart nginx || run_cmd systemctl start nginx
+    fi
+    echo "✔ Nginx HTTPS active and verified."
+  else
+    echo "[WARN] Nginx syntax check failed. Retaining previous active configuration."
+  fi
 else
   echo "⚠ Running in HTTP mode (SSL certificate pending)."
 fi

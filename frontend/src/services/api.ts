@@ -224,7 +224,11 @@ export interface StaticMessQrConfig {
   entryPoint: string;
   title: string;
   description: string;
-  isStatic: boolean;
+  isStatic?: boolean;
+  isDynamic?: boolean;
+  passToken?: string;
+  timestamp?: string;
+  validUntil?: string;
 }
 
 export interface BookTokenResponse {
@@ -2303,10 +2307,14 @@ export const managementApiService = {
 
   async getMessAttendance(params?: {
     date?: string;
+    startDate?: string;
+    endDate?: string;
     mealType?: string;
     status?: string;
     block?: string;
     gender?: string;
+    branch?: string;
+    year?: string;
     search?: string;
     page?: number;
     limit?: number;
@@ -2316,10 +2324,14 @@ export const managementApiService = {
 
     const query = new URLSearchParams();
     if (params?.date) query.append('date', params.date);
+    if (params?.startDate) query.append('startDate', params.startDate);
+    if (params?.endDate) query.append('endDate', params.endDate);
     if (params?.mealType && params.mealType !== 'ALL') query.append('mealType', params.mealType);
     if (params?.status && params.status !== 'ALL') query.append('status', params.status);
     if (params?.block && params.block !== 'ALL') query.append('block', params.block);
     if (params?.gender && params.gender !== 'ALL') query.append('gender', params.gender);
+    if (params?.branch && params.branch !== 'ALL') query.append('branch', params.branch);
+    if (params?.year && params.year !== 'ALL') query.append('year', params.year);
     if (params?.search && params.search.trim()) query.append('search', params.search.trim());
     if (params?.page) query.append('page', params.page.toString());
     if (params?.limit) query.append('limit', params.limit.toString());
@@ -2335,21 +2347,29 @@ export const managementApiService = {
 
   async exportMessAttendanceCsv(params?: {
     date?: string;
+    startDate?: string;
+    endDate?: string;
     mealType?: string;
     status?: string;
     block?: string;
     gender?: string;
     search?: string;
+    branch?: string;
+    year?: string;
   }): Promise<Blob> {
     const token = managementAuthStorage.getToken();
     if (!token) throw new Error('Management session missing.');
 
     const query = new URLSearchParams();
     if (params?.date) query.append('date', params.date);
+    if (params?.startDate) query.append('startDate', params.startDate);
+    if (params?.endDate) query.append('endDate', params.endDate);
     if (params?.mealType && params.mealType !== 'ALL') query.append('mealType', params.mealType);
     if (params?.status && params.status !== 'ALL') query.append('status', params.status);
     if (params?.block && params.block !== 'ALL') query.append('block', params.block);
     if (params?.gender && params.gender !== 'ALL') query.append('gender', params.gender);
+    if (params?.branch && params.branch !== 'ALL') query.append('branch', params.branch);
+    if (params?.year && params.year !== 'ALL') query.append('year', params.year);
     if (params?.search && params.search.trim()) query.append('search', params.search.trim());
 
     const qs = query.toString();
@@ -2367,6 +2387,7 @@ export const managementApiService = {
     date?: string;
     mealType?: string;
     block?: string;
+    gender?: string;
     attendanceStatus?: string;
     indentStatus?: string;
     search?: string;
@@ -2380,6 +2401,7 @@ export const managementApiService = {
     if (params?.date) query.append('date', params.date);
     if (params?.mealType && params.mealType !== 'ALL') query.append('mealType', params.mealType);
     if (params?.block && params.block !== 'ALL') query.append('block', params.block);
+    if (params?.gender && params.gender !== 'ALL') query.append('gender', params.gender);
     if (params?.attendanceStatus && params.attendanceStatus !== 'ALL') query.append('attendanceStatus', params.attendanceStatus);
     if (params?.indentStatus && params.indentStatus !== 'ALL') query.append('indentStatus', params.indentStatus);
     if (params?.search && params.search.trim()) query.append('search', params.search.trim());
@@ -2471,12 +2493,52 @@ export const managementApiService = {
   },
 
   /**
+   * Warden QR Verification: Verify a scanned student mess QR pass and mark attendance
+   */
+  async verifyMessQr(payload: {
+    passToken: string;
+    rawPayload: string;
+    mealType: string;
+    date: string;
+  }): Promise<{
+    success: boolean;
+    studentName?: string;
+    jntuNo?: string;
+    blockName?: string;
+    roomNumber?: string;
+    mealType?: string;
+    date?: string;
+    attendanceStatus?: string;
+    isAlreadyMarked?: boolean;
+    message?: string;
+  }> {
+    const token = managementAuthStorage.getToken();
+    if (!token) throw new Error('Management session missing.');
+
+    const res = await fetch('/api/management/mess/verify-qr', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify(payload),
+    });
+
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.message || 'QR verification failed.');
+    return data;
+  },
+
+  /**
    * Phase 9: Get Four-Way Reconciliation Reports Summary
    */
   async getMessReportsSummary(params?: {
     date?: string;
     mealType?: string;
     block?: string;
+    gender?: string;
+    branch?: string;
+    year?: string;
     search?: string;
   }): Promise<MessReportSummaryResponse> {
     const token = managementAuthStorage.getToken();
@@ -2486,6 +2548,9 @@ export const managementApiService = {
     if (params?.date) query.append('date', params.date);
     if (params?.mealType && params.mealType !== 'ALL') query.append('mealType', params.mealType);
     if (params?.block && params.block !== 'ALL') query.append('block', params.block);
+    if (params?.gender && params.gender !== 'ALL') query.append('gender', params.gender);
+    if (params?.branch && params.branch !== 'ALL') query.append('branch', params.branch);
+    if (params?.year && params.year !== 'ALL') query.append('year', params.year);
     if (params?.search && params.search.trim()) query.append('search', params.search.trim());
 
     const qs = query.toString();
@@ -2505,6 +2570,11 @@ export const managementApiService = {
     date?: string;
     mealType?: string;
     block?: string;
+    gender?: string;
+    branch?: string;
+    year?: string;
+    attendanceStatus?: string;
+    indentStatus?: string;
     search?: string;
     page?: number;
     limit?: number;
@@ -2517,6 +2587,11 @@ export const managementApiService = {
     if (params?.date) query.append('date', params.date);
     if (params?.mealType && params.mealType !== 'ALL') query.append('mealType', params.mealType);
     if (params?.block && params.block !== 'ALL') query.append('block', params.block);
+    if (params?.gender && params.gender !== 'ALL') query.append('gender', params.gender);
+    if (params?.branch && params.branch !== 'ALL') query.append('branch', params.branch);
+    if (params?.year && params.year !== 'ALL') query.append('year', params.year);
+    if (params?.attendanceStatus && params.attendanceStatus !== 'ALL') query.append('attendanceStatus', params.attendanceStatus);
+    if (params?.indentStatus && params.indentStatus !== 'ALL') query.append('indentStatus', params.indentStatus);
     if (params?.search && params.search.trim()) query.append('search', params.search.trim());
     if (params?.page) query.append('page', params.page.toString());
     if (params?.limit) query.append('limit', params.limit.toString());
@@ -2539,6 +2614,11 @@ export const managementApiService = {
     mealType?: string;
     format: 'xlsx' | 'csv';
     block?: string;
+    gender?: string;
+    branch?: string;
+    year?: string;
+    attendanceStatus?: string;
+    indentStatus?: string;
     search?: string;
   }): Promise<Blob> {
     const token = managementAuthStorage.getToken();
@@ -2550,6 +2630,11 @@ export const managementApiService = {
     if (params.mealType && params.mealType !== 'ALL') query.append('mealType', params.mealType);
     query.append('format', params.format);
     if (params.block && params.block !== 'ALL') query.append('block', params.block);
+    if (params.gender && params.gender !== 'ALL') query.append('gender', params.gender);
+    if (params.branch && params.branch !== 'ALL') query.append('branch', params.branch);
+    if (params.year && params.year !== 'ALL') query.append('year', params.year);
+    if (params.attendanceStatus && params.attendanceStatus !== 'ALL') query.append('attendanceStatus', params.attendanceStatus);
+    if (params.indentStatus && params.indentStatus !== 'ALL') query.append('indentStatus', params.indentStatus);
     if (params.search && params.search.trim()) query.append('search', params.search.trim());
 
     const qs = query.toString();

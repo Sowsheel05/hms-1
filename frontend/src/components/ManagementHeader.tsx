@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Menu, LogOut, ChevronDown, Radio, Shield, Building2, Check, LayoutGrid, ClipboardList, BedDouble, UtensilsCrossed, Footprints, FileText, History, Users, Receipt, CreditCard, Landmark, Bell } from 'lucide-react';
+import { Menu, LogOut, ChevronDown, Radio, Shield, Building2, Check, ScanLine } from 'lucide-react';
 import { ManagementUser, CollegeItem, managementApiService } from '../services/api';
 import { getRoleDashboardTitle, getRoleDashboardSubtitle } from '../utils/roleUtils';
 
@@ -31,14 +31,12 @@ export const ManagementHeader: React.FC<ManagementHeaderProps> = ({
 
   const [profileOpen, setProfileOpen] = useState(false);
   const [collegeDropdownOpen, setCollegeDropdownOpen] = useState(false);
-  const [modulesDropdownOpen, setModulesDropdownOpen] = useState(false);
   const [colleges, setColleges] = useState<CollegeItem[]>([]);
   const [selectedCollege, setSelectedCollege] = useState<CollegeItem | null>(null);
   const [isCollegesLoading, setIsCollegesLoading] = useState(false);
 
   const profileMenuRef = useRef<HTMLDivElement>(null);
   const collegeMenuRef = useRef<HTMLDivElement>(null);
-  const modulesMenuRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -47,9 +45,6 @@ export const ManagementHeader: React.FC<ManagementHeaderProps> = ({
       }
       if (collegeMenuRef.current && !collegeMenuRef.current.contains(e.target as Node)) {
         setCollegeDropdownOpen(false);
-      }
-      if (modulesMenuRef.current && !modulesMenuRef.current.contains(e.target as Node)) {
-        setModulesDropdownOpen(false);
       }
     };
 
@@ -336,130 +331,32 @@ export const ManagementHeader: React.FC<ManagementHeaderProps> = ({
         </div>
 
 
-        {/* Quick Management Modules Dropdown - Accessible on All Screen Sizes */}
-        {onNavigate && (
-          <div className="modules-dropdown-wrapper" ref={modulesMenuRef} style={{ position: 'relative' }}>
-            <button
-              type="button"
-              onClick={() => setModulesDropdownOpen((prev) => !prev)}
-              className="header-modules-btn"
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.45rem',
-                padding: '0.4rem 0.75rem',
-                backgroundColor: '#F8FAFC',
-                border: '1px solid #CBD5E1',
-                borderRadius: '0.5rem',
-                fontSize: '0.825rem',
-                fontWeight: 600,
-                color: '#151B54',
-                cursor: 'pointer',
-                transition: 'all 150ms ease',
-              }}
-              title="Quick access to all management modules"
-            >
-              <LayoutGrid size={16} style={{ color: '#2563EB' }} />
-              <span className="modules-nav-btn-text">Modules</span>
-              <ChevronDown size={14} style={{ color: '#64748B' }} />
-            </button>
-
-            {modulesDropdownOpen && (
-              <div
-                style={{
-                  position: 'absolute',
-                  top: 'calc(100% + 0.5rem)',
-                  right: 0,
-                  width: '320px',
-                  backgroundColor: '#FFFFFF',
-                  borderRadius: '12px',
-                  boxShadow: '0 10px 25px -5px rgba(0, 0, 0, 0.15), 0 8px 10px -6px rgba(0, 0, 0, 0.05)',
-                  border: '1px solid #E2E8F0',
-                  padding: '0.75rem',
-                  zIndex: 200,
-                  maxHeight: '450px',
-                  overflowY: 'auto'
-                }}
-              >
-                <div style={{ padding: '0.25rem 0.5rem', fontSize: '0.75rem', fontWeight: 800, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                  Management Navigation Directory
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '3px', marginTop: '6px' }}>
-                  {[
-                    { id: 'dashboard', title: 'Dashboard', path: '/management/dashboard', icon: LayoutGrid, color: '#2563EB' },
-                    { id: 'hostel-applications', title: 'Hostel Applications', path: '/management/hostel-applications', icon: ClipboardList, color: '#059669' },
-                    { id: 'rooms', title: 'Room Allocation', path: '/management/rooms', icon: BedDouble, color: '#D97706' },
-                    { id: 'blocks', title: 'Block Management', path: '/management/blocks', icon: Building2, color: '#4F46E5' },
-                    { id: 'outings', title: 'Outing Approvals', path: '/management/outings', icon: Footprints, color: '#7C3AED' },
-                    { id: 'leaves', title: 'Leaves & Suspension', path: '/management/leaves', icon: FileText, color: '#DC2626' },
-                    { id: 'mess', title: 'Mess Management', path: '/management/mess', icon: UtensilsCrossed, color: '#EA580C' },
-                    { id: 'outing-logs', title: 'Outing Log History', path: '/management/outing-logs', icon: History, color: '#0284C7' },
-                    { id: 'fee-collection', title: 'Fee Collection', path: '/management/fee-collection', icon: Landmark, color: '#059669' },
-                    { id: 'fee-management', title: 'Fee Management', path: '/management/fee-management', icon: CreditCard, color: '#D97706' },
-                    { id: 'billing', title: 'Guest Billing', path: '/management/guest-billing', icon: Receipt, color: '#6366F1' },
-                    { id: 'users', title: 'User Management', path: '/management/users', icon: Users, color: '#0284C7' },
-                    { id: 'logs', title: 'System Logs', path: '/management/log-history', icon: History, color: '#475569' },
-                    { id: 'notifications', title: 'Notifications', path: '/management/notifications', icon: Bell, color: '#EA580C' },
-                  ]
-                    .filter((m) => {
-                      const r = user?.role?.toUpperCase() || '';
-                      if (r === 'OFFICE_STAFF' || r === 'FINANCE_OFFICER') {
-                        return ['dashboard', 'fee-collection', 'fee-management', 'billing'].includes(m.id);
-                      }
-                      if (r.includes('WARDEN')) {
-                        return !['fee-management', 'fee-collection', 'users'].includes(m.id);
-                      }
-                      return true;
-                    })
-                    .map((m) => {
-                      const IconComp = m.icon;
-                      return (
-                        <button
-                          key={m.path}
-                          type="button"
-                          onClick={() => {
-                            onNavigate(m.path);
-                            setModulesDropdownOpen(false);
-                          }}
-                        style={{
-                          display: 'flex',
-                          alignItems: 'center',
-                          gap: '0.65rem',
-                          padding: '0.5rem 0.65rem',
-                          borderRadius: '8px',
-                          border: 'none',
-                          background: 'transparent',
-                          cursor: 'pointer',
-                          textAlign: 'left',
-                          width: '100%',
-                          transition: 'background 120ms ease'
-                        }}
-                        onMouseEnter={(e) => (e.currentTarget.style.backgroundColor = '#F1F5F9')}
-                        onMouseLeave={(e) => (e.currentTarget.style.backgroundColor = 'transparent')}
-                      >
-                        <div style={{
-                          width: '28px',
-                          height: '28px',
-                          borderRadius: '6px',
-                          backgroundColor: `${m.color}15`,
-                          color: m.color,
-                          display: 'flex',
-                          alignItems: 'center',
-                          justifyContent: 'center',
-                          flexShrink: 0
-                        }}>
-                          <IconComp size={15} />
-                        </div>
-                        <span style={{ fontSize: '0.825rem', fontWeight: 600, color: '#1E293B' }}>
-                          {m.title}
-                        </span>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            )}
-          </div>
+        {/* Quick QR Scanner Shortcut for Wardens & Staff */}
+        {(isGirls || isBoys || user?.role?.includes('WARDEN')) && onNavigate && (
+          <button
+            type="button"
+            onClick={() => onNavigate('/management/mess?scan=true')}
+            className="warden-header-scan-btn"
+            style={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '0.4rem',
+              padding: '0.4rem 0.75rem',
+              backgroundColor: '#EEF2FF',
+              border: '1px solid #C7D2FE',
+              borderRadius: '0.5rem',
+              fontSize: '0.8rem',
+              fontWeight: 700,
+              color: '#3730A3',
+              cursor: 'pointer',
+              transition: 'all 150ms ease',
+            }}
+            title="Scan student mess QR pass"
+            aria-label="Scan student mess QR pass"
+          >
+            <ScanLine size={15} style={{ color: '#4F46E5' }} />
+            <span className="warden-scan-text">Scan QR</span>
+          </button>
         )}
 
         {/* Management User Profile Menu */}

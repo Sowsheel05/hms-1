@@ -8,6 +8,9 @@ import { notificationService } from '../services/notification.service';
 const router = Router();
 
 export const VALID_LEAVE_TYPES = [
+  'WEEKEND_PASS',
+  'FESTIVAL_VACATION',
+  'OFFICIAL_DUTY',
   'HOME_LEAVE',
   'MEDICAL',
   'ACADEMIC',

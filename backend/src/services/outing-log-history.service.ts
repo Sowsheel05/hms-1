@@ -1,5 +1,6 @@
 import { Prisma } from '@prisma/client';
 import { prisma } from './prisma.service';
+import { buildStudentScopeCondition } from '../utils/hostel-scope.utils';
 
 export interface OutingLogHistoryQuery {
   page?: number;
@@ -53,7 +54,10 @@ export class OutingLogHistoryService {
   /**
    * Authoritative Outing Log History query with KPI statistics and filters
    */
-  public async getOutingLogHistory(query: OutingLogHistoryQuery) {
+  public async getOutingLogHistory(
+    query: OutingLogHistoryQuery,
+    scope: 'BOYS' | 'GIRLS' | 'ALL' = 'ALL'
+  ) {
     const pageNum = Math.max(1, Number(query.page) || 1);
     const pageSize = Math.min(100, Math.max(1, Number(query.pageSize || query.limit) || 25));
     const skip = (pageNum - 1) * pageSize;
@@ -62,27 +66,32 @@ export class OutingLogHistoryService {
     const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0);
     const endOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 23, 59, 59, 999);
 
+    const scopeCond = buildStudentScopeCondition(scope);
+    const scopeWhere: Prisma.OutingRequestWhereInput = scopeCond ? { student: scopeCond } : {};
+
     // Calculate live authoritative KPI statistics
     const [todayRequests, todayApproved, todayExits, todayReturns, currentlyOutside] = await Promise.all([
       prisma.outingRequest.count({
-        where: { createdAt: { gte: startOfToday, lte: endOfToday } },
+        where: { ...scopeWhere, createdAt: { gte: startOfToday, lte: endOfToday } },
       }),
       prisma.outingRequest.count({
-        where: { approvedAt: { gte: startOfToday, lte: endOfToday } },
+        where: { ...scopeWhere, approvedAt: { gte: startOfToday, lte: endOfToday } },
       }),
       prisma.outingRequest.count({
-        where: { actualExitTime: { gte: startOfToday, lte: endOfToday } },
+        where: { ...scopeWhere, actualExitTime: { gte: startOfToday, lte: endOfToday } },
       }),
       prisma.outingRequest.count({
-        where: { actualReturnTime: { gte: startOfToday, lte: endOfToday } },
+        where: { ...scopeWhere, actualReturnTime: { gte: startOfToday, lte: endOfToday } },
       }),
       prisma.outingRequest.count({
-        where: { status: { in: ['OUT', 'ACTIVE'] } },
+        where: { ...scopeWhere, status: { in: ['OUT', 'ACTIVE'] } },
       }),
     ]);
 
     // Build Prisma query filter
-    const where: Prisma.OutingRequestWhereInput = {};
+    const where: Prisma.OutingRequestWhereInput = {
+      ...scopeWhere,
+    };
 
     if (query.studentId) {
       where.studentId = query.studentId;

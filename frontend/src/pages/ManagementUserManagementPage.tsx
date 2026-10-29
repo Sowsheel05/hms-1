@@ -568,6 +568,7 @@ export const ManagementUserManagementPage: React.FC<ManagementUserManagementPage
             <input
               type="text"
               className="user-search-input"
+              style={{ paddingLeft: '2.85rem', paddingRight: '2.25rem' }}
               placeholder="Search by Name, JNTU No, Email, Block..."
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
