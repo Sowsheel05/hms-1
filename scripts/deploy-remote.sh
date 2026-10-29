@@ -6,6 +6,7 @@ echo " Starting Campusly Deployment on VPS"
 echo "=========================================="
 
 APP_DIR="/var/www/campusly.thehps.in"
+DOMAIN="campusly.thehps.in"
 cd "$APP_DIR"
 
 echo "==> Syncing production backend environment..."
@@ -42,10 +43,55 @@ else
 fi
 pm2 save
 
-echo "==> Ensuring Nginx virtual host is active..."
-if [ -f "/etc/nginx/sites-available/campusly.thehps.in.conf" ]; then
+echo "==> Ensuring SSL Certificate & Nginx Virtual Host..."
+# Step 1: If certificate does not exist yet, bootstrap with HTTP so Certbot can verify ACME challenge
+if [ ! -f "/etc/letsencrypt/live/$DOMAIN/fullchain.pem" ]; then
+  echo "--> Let's Encrypt certificate not found for $DOMAIN. Bootstrapping HTTP virtual host..."
+  cat << 'BOOTSTRAP_EOF' > /etc/nginx/sites-available/campusly.thehps.in.conf
+server {
+    listen 80;
+    listen [::]:80;
+    server_name campusly.thehps.in;
+
+    root /var/www/campusly.thehps.in/frontend/dist;
+    index index.html;
+
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+
+    location /api/ {
+        proxy_pass http://127.0.0.1:5025;
+        proxy_http_version 1.1;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection 'upgrade';
+        proxy_set_header Host $host;
+        proxy_cache_bypass $http_upgrade;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+BOOTSTRAP_EOF
   ln -sf /etc/nginx/sites-available/campusly.thehps.in.conf /etc/nginx/sites-enabled/
   nginx -t && systemctl reload nginx
+
+  echo "--> Requesting SSL certificate from Let's Encrypt for $DOMAIN..."
+  command -v certbot >/dev/null 2>&1 || (apt update && apt install -y certbot python3-certbot-nginx)
+  certbot certonly --nginx -d "$DOMAIN" --non-interactive --agree-tos -m admin@thehps.in --keep-until-expiring || {
+    echo "Warning: Certbot certificate issuance failed. Retaining HTTP configuration."
+  }
+fi
+
+# Step 2: Apply the full production HTTPS configuration if certificate is ready
+if [ -f "/etc/letsencrypt/live/$DOMAIN/fullchain.pem" ]; then
+  echo "--> SSL Certificate active. Installing full HTTPS virtual host..."
+  cp "$APP_DIR/scripts/campusly.thehps.in.conf" /etc/nginx/sites-available/campusly.thehps.in.conf
+  ln -sf /etc/nginx/sites-available/campusly.thehps.in.conf /etc/nginx/sites-enabled/
+  nginx -t && systemctl reload nginx
+  echo "✔ Nginx HTTPS active and verified."
+else
+  echo "⚠ Running in HTTP mode (SSL certificate pending)."
 fi
 
 echo "==> Verifying backend health..."

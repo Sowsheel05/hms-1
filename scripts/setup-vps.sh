@@ -34,7 +34,7 @@ echo "=========================================================="
 echo " 2. Checking Dependencies (Non-destructive)"
 echo "=========================================================="
 # Install Git and curl if missing
-command -v git >/dev/null 2>&1 || apt update && apt install -y git curl
+command -v git >/dev/null 2>&1 || (apt update && apt install -y git curl)
 
 # Check Node.js
 if ! command -v node >/dev/null 2>&1; then
@@ -123,18 +123,17 @@ cd "$APP_DIR"
 mkdir -p backend/uploads/complaints
 
 echo "=========================================================="
-echo " 6. Setup Isolated Nginx Virtual Host"
+echo " 6. Bootstrap HTTP Nginx Virtual Host"
 echo "=========================================================="
 cat << 'EOF' > /etc/nginx/sites-available/campusly.thehps.in.conf
 server {
     listen 80;
+    listen [::]:80;
     server_name campusly.thehps.in;
 
-    # Frontend Single Page App
     root /var/www/campusly.thehps.in/frontend/dist;
     index index.html;
 
-    # Gzip Compression
     gzip on;
     gzip_types text/plain text/css application/json application/javascript text/xml application/xml application/xml+rss text/javascript;
 
@@ -142,7 +141,6 @@ server {
         try_files $uri $uri/ /index.html;
     }
 
-    # Backend API Reverse Proxy
     location /api/ {
         proxy_pass http://127.0.0.1:5025;
         proxy_http_version 1.1;
@@ -155,7 +153,6 @@ server {
         proxy_set_header X-Forwarded-Proto $scheme;
     }
 
-    # Server-Sent Events (SSE) streaming support
     location ~ ^/api/(student/events|management/events-stream) {
         proxy_pass http://127.0.0.1:5025;
         proxy_http_version 1.1;
@@ -167,7 +164,6 @@ server {
         chunked_transfer_encoding off;
     }
 
-    # Uploads Storage
     location /uploads/ {
         alias /var/www/campusly.thehps.in/backend/uploads/;
         expires 30d;
@@ -181,15 +177,27 @@ ln -sf /etc/nginx/sites-available/campusly.thehps.in.conf /etc/nginx/sites-enabl
 echo "Testing Nginx syntax..."
 nginx -t
 
-echo "Reloading Nginx (graceful reload, no service interruption)..."
+echo "Reloading Nginx..."
 systemctl reload nginx
 
 echo "=========================================================="
 echo " 7. Obtaining SSL Certificate for $DOMAIN"
 echo "=========================================================="
-certbot --nginx -d "$DOMAIN" --non-interactive --agree-tos -m admin@thehps.in --keep-until-expiring || {
+certbot certonly --nginx -d "$DOMAIN" --non-interactive --agree-tos -m admin@thehps.in --keep-until-expiring || {
     echo "Warning: Certbot encountered an issue. Please verify DNS A record propagation for $DOMAIN and rerun certbot manually."
 }
+
+echo "=========================================================="
+echo " 8. Activating Full HTTPS Nginx Configuration"
+echo "=========================================================="
+if [ -f "/etc/letsencrypt/live/$DOMAIN/fullchain.pem" ]; then
+    if [ -f "$APP_DIR/scripts/campusly.thehps.in.conf" ]; then
+        cp "$APP_DIR/scripts/campusly.thehps.in.conf" /etc/nginx/sites-available/campusly.thehps.in.conf
+    fi
+    nginx -t
+    systemctl reload nginx
+    echo "✔ Production HTTPS virtual host active."
+fi
 
 echo "=========================================================="
 echo " Setup complete! Ready for automated CI/CD pushes."
