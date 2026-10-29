@@ -30,6 +30,13 @@ else
     echo "✔ Deploy key already exists in ~/.ssh/authorized_keys."
 fi
 
+# Ensure github-runner user (if present) has passwordless sudo for automated deployments
+if id "github-runner" >/dev/null 2>&1; then
+    echo "github-runner ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/github-runner
+    chmod 440 /etc/sudoers.d/github-runner
+    echo "✔ Sudo permissions granted for github-runner."
+fi
+
 echo "=========================================================="
 echo " 2. Checking Dependencies (Non-destructive)"
 echo "=========================================================="

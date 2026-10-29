@@ -9,11 +9,34 @@ APP_DIR="/var/www/campusly.thehps.in"
 DOMAIN="campusly.thehps.in"
 cd "$APP_DIR"
 
+# Privilege helper: invoke sudo if not running directly as root
+run_cmd() {
+  if [ "$(id -u)" -eq 0 ]; then
+    "$@"
+  else
+    sudo "$@"
+  fi
+}
+
 echo "==> Syncing production backend environment..."
+# Preserve existing variables if not provided
+OLD_DB_URL=""
+OLD_JWT_SEC=""
+if [ -f backend/.env ]; then
+  OLD_DB_URL=$(grep "^DATABASE_URL=" backend/.env | cut -d'=' -f2- || true)
+  OLD_JWT_SEC=$(grep "^JWT_SECRET=" backend/.env | cut -d'=' -f2- || true)
+fi
+
+ACTUAL_DB_URL="${DATABASE_URL:-$OLD_DB_URL}"
+ACTUAL_DB_URL="${ACTUAL_DB_URL:-postgresql://campusly_user:ac7db7651502154e37126516c449e81f@127.0.0.1:5432/campusly_production}"
+
+ACTUAL_JWT_SEC="${JWT_SECRET:-$OLD_JWT_SEC}"
+ACTUAL_JWT_SEC="${ACTUAL_JWT_SEC:-9fa82e821034456a0d4c84918e6bfa9e921bc458a2f4c9}"
+
 cat << EOF > backend/.env
 PORT=${PORT:-5025}
-DATABASE_URL=${DATABASE_URL}
-JWT_SECRET=${JWT_SECRET}
+DATABASE_URL=${ACTUAL_DB_URL}
+JWT_SECRET=${ACTUAL_JWT_SEC}
 JWT_EXPIRES_IN=${JWT_EXPIRES_IN:-7d}
 CORS_ORIGIN=${CORS_ORIGIN:-https://campusly.thehps.in,http://campusly.thehps.in}
 EOF
@@ -47,7 +70,7 @@ echo "==> Ensuring SSL Certificate & Nginx Virtual Host..."
 # Step 1: If certificate does not exist yet, bootstrap with HTTP so Certbot can verify ACME challenge
 if [ ! -f "/etc/letsencrypt/live/$DOMAIN/fullchain.pem" ]; then
   echo "--> Let's Encrypt certificate not found for $DOMAIN. Bootstrapping HTTP virtual host..."
-  cat << 'BOOTSTRAP_EOF' > /etc/nginx/sites-available/campusly.thehps.in.conf
+  cat << 'BOOTSTRAP_EOF' | run_cmd tee /etc/nginx/sites-available/campusly.thehps.in.conf > /dev/null
 server {
     listen 80;
     listen [::]:80;
@@ -73,12 +96,12 @@ server {
     }
 }
 BOOTSTRAP_EOF
-  ln -sf /etc/nginx/sites-available/campusly.thehps.in.conf /etc/nginx/sites-enabled/
-  nginx -t && systemctl reload nginx
+  run_cmd ln -sf /etc/nginx/sites-available/campusly.thehps.in.conf /etc/nginx/sites-enabled/
+  run_cmd nginx -t && run_cmd systemctl reload nginx
 
   echo "--> Requesting SSL certificate from Let's Encrypt for $DOMAIN..."
-  command -v certbot >/dev/null 2>&1 || (apt update && apt install -y certbot python3-certbot-nginx)
-  certbot certonly --nginx -d "$DOMAIN" --non-interactive --agree-tos -m admin@thehps.in --keep-until-expiring || {
+  command -v certbot >/dev/null 2>&1 || (run_cmd apt update && run_cmd apt install -y certbot python3-certbot-nginx)
+  run_cmd certbot certonly --nginx -d "$DOMAIN" --non-interactive --agree-tos -m admin@thehps.in --keep-until-expiring || {
     echo "Warning: Certbot certificate issuance failed. Retaining HTTP configuration."
   }
 fi
@@ -86,9 +109,9 @@ fi
 # Step 2: Apply the full production HTTPS configuration if certificate is ready
 if [ -f "/etc/letsencrypt/live/$DOMAIN/fullchain.pem" ]; then
   echo "--> SSL Certificate active. Installing full HTTPS virtual host..."
-  cp "$APP_DIR/scripts/campusly.thehps.in.conf" /etc/nginx/sites-available/campusly.thehps.in.conf
-  ln -sf /etc/nginx/sites-available/campusly.thehps.in.conf /etc/nginx/sites-enabled/
-  nginx -t && systemctl reload nginx
+  run_cmd cp "$APP_DIR/scripts/campusly.thehps.in.conf" /etc/nginx/sites-available/campusly.thehps.in.conf
+  run_cmd ln -sf /etc/nginx/sites-available/campusly.thehps.in.conf /etc/nginx/sites-enabled/
+  run_cmd nginx -t && run_cmd systemctl reload nginx
   echo "✔ Nginx HTTPS active and verified."
 else
   echo "⚠ Running in HTTP mode (SSL certificate pending)."
