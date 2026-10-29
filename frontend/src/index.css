@@ -17564,10 +17564,13 @@ input[type="checkbox"] {
   color: #2563EB;
 }
 
+.user-search-wrapper input[type="text"].user-search-input,
 .user-search-input {
-  width: 100%;
-  height: 42px;
-  padding: 0 2.2rem 0 2.5rem;
+  width: 100% !important;
+  height: 42px !important;
+  padding: 0 2.25rem 0 2.85rem !important;
+  padding-left: 2.85rem !important;
+  padding-right: 2.25rem !important;
   border: 1.5px solid #E2E8F0;
   border-radius: 10px;
   font-size: 0.875rem;
@@ -24580,9 +24583,176 @@ input.search-input:focus {
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
 }
 
+/* ==========================================================================
+   MESS MANAGEMENT — MOBILE RESPONSIVE (Attendance Marking + Attendance Logs)
+   ========================================================================== */
 
+/* Make the roster table wrapper horizontally scrollable on mobile */
+.mess-roster-container {
+  padding: 1rem;
+}
+.mess-roster-table-card {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
 
+@media (max-width: 768px) {
+  /* Action Toolbar: stack into column */
+  .mess-action-toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.75rem;
+    padding: 0.85rem 1rem;
+  }
 
+  .mess-filter-group {
+    flex-direction: column;
+    gap: 0.6rem;
+  }
+
+  .mess-filter-group > div {
+    width: 100%;
+  }
+
+  .mess-filter-group select,
+  .mess-filter-group input[type="date"] {
+    width: 100%;
+    min-width: 0;
+  }
+
+  /* Search + batch buttons */
+  .mess-action-toolbar > div:last-child {
+    flex-direction: column;
+    align-items: stretch;
+    margin-left: 0;
+    gap: 0.6rem;
+  }
+
+  .campusly-search-input-group {
+    min-width: 0 !important;
+    width: 100% !important;
+  }
+
+  .campusly-search-input {
+    width: 100% !important;
+  }
+
+  .btn-mark-ate {
+    width: 100%;
+    justify-content: center;
+  }
+
+  /* Roster table: keep horizontal scroll */
+  .mess-roster-container {
+    padding: 0.75rem;
+  }
+
+  .mess-roster-table {
+    min-width: 680px;
+  }
+
+  /* Marking stats ribbon: 2-col on tablet */
+  .marking-stats-ribbon {
+    grid-template-columns: repeat(3, 1fr);
+  }
+
+  /* Filter controls bar: stack */
+  .mess-filter-controls-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .filter-controls-left {
+    flex-wrap: wrap;
+    gap: 0.5rem;
+  }
+
+  /* Four-way reports: stack export buttons */
+  .reconciliation-integrity-banner {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.6rem;
+  }
+
+  .export-btn-group {
+    width: 100%;
+  }
+
+  .btn-export-excel,
+  .btn-export-csv {
+    flex: 1;
+    justify-content: center;
+  }
+
+  /* Reports KPI grid */
+  .reports-kpi-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  /* Attendance Log filter modal */
+  .mess-search-actions-bar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.6rem;
+  }
+}
+
+@media (max-width: 480px) {
+  /* Roster table minimal padding */
+  .mess-roster-table th,
+  .mess-roster-table td {
+    padding: 0.65rem 0.75rem;
+    font-size: 0.8rem;
+  }
+
+  /* Stats ribbon: 2-col */
+  .marking-stats-ribbon {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  /* Reports KPI: 1-col */
+  .reports-kpi-grid {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .category-subnav-tabs {
+    gap: 0.25rem;
+  }
+
+  .category-subnav-btn {
+    padding: 0.45rem 0.65rem;
+    font-size: 0.78rem;
+  }
+
+  /* Roster action buttons: show icon only on tiny screens */
+  .roster-btn {
+    padding: 0.35rem 0.5rem;
+    font-size: 0.72rem;
+  }
+
+  /* Roster avatar smaller */
+  .roster-avatar {
+    width: 34px;
+    height: 34px;
+    font-size: 0.85rem;
+    border-radius: 8px;
+  }
+
+  /* Filter dropdown stays visible */
+  .filter-dropdown-menu {
+    min-width: 220px;
+  }
+
+  /* Four-way report table */
+  .mess-report-table {
+    min-width: 560px;
+  }
+
+  .mess-report-table-wrapper {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+  }
+}
 
 
 

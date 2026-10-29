@@ -333,7 +333,7 @@ export const ManagementNotificationsPage: React.FC = () => {
             id="btn-create-notification"
           >
             <Plus size={18} />
-            + Create Notification
+            Create Notification
           </button>
         </div>
       </div>

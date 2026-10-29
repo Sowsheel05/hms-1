@@ -168,10 +168,11 @@ export class ManagementService {
     const onLeaveStudentIds = new Set(activeLeaveRecords.map((l) => l.studentId));
     const onLeave = onLeaveStudentIds.size;
 
-    // 4. Fetch Active Outings (status === 'OUT')
+    // 4. Fetch Active Outings (status === 'OUT') within scope
     const activeOutingRecords = await prisma.outingRequest.findMany({
       where: {
         status: 'OUT',
+        ...scopeStudentWhere,
       },
     });
     const outOutingStudentIds = new Set(activeOutingRecords.map((o) => o.studentId));
@@ -409,8 +410,9 @@ export class ManagementService {
       });
     }
 
-    // 9. Recent Real Activity Records
+    // 9. Recent Real Activity Records (Scoped)
     const rawActivityLogs = await prisma.activityLog.findMany({
+      where: scopeStudentWhere,
       take: 10,
       orderBy: {
         createdAt: 'desc',
@@ -442,8 +444,9 @@ export class ManagementService {
         : null,
     }));
 
-    // 10. Recent Biometric Events
+    // 10. Recent Biometric Events (Scoped)
     const rawBiometricEvents = await prisma.biometricEvent.findMany({
+      where: scopeStudentWhere,
       take: 5,
       orderBy: {
         eventTimestamp: 'desc',

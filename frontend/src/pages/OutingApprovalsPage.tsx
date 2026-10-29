@@ -242,6 +242,7 @@ export const OutingApprovalsPage: React.FC<OutingApprovalsPageProps> = () => {
   };
 
   const handleOpenApproveModal = (item: ManagementOutingItem) => {
+    setSelectedOutingDetail(null);
     setApprovingOuting(item);
     setConsentParentName(item.student?.parentName || (item.student?.name ? `${item.student.name}'s Parent` : 'Parent / Guardian'));
     setConsentParentPhone(item.student?.parentPhone || item.emergencyContact || '+91 98765 43210');
@@ -259,9 +260,10 @@ export const OutingApprovalsPage: React.FC<OutingApprovalsPageProps> = () => {
     }
     setIsSubmittingApprove(true);
     try {
+      const phoneToUse = consentParentPhone?.trim() || approvingOuting.student?.parentPhone || approvingOuting.emergencyContact || '+91 98765 43210';
       const res = await managementApiService.approveOuting(approvingOuting.id, {
-        parentName: consentParentName,
-        parentPhone: consentParentPhone,
+        parentName: consentParentName?.trim() || 'Parent / Guardian',
+        parentPhone: phoneToUse,
         consentMode,
         notes: consentNotes,
       });
@@ -945,7 +947,22 @@ export const OutingApprovalsPage: React.FC<OutingApprovalsPageProps> = () => {
                       )}
 
                       {/* Card Action Footer */}
-                      <div className="card-actions-footer">
+                      <div className="card-actions-footer" style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                        {isPending && (
+                          <button
+                            type="button"
+                            className="btn-action approve-btn"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleOpenApproveModal(item);
+                            }}
+                            title="Approve Outing Request"
+                            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', padding: '0.45rem 0.95rem', background: '#059669', color: '#FFF', borderRadius: '8px', border: 'none', fontWeight: 700, cursor: 'pointer', fontSize: '0.85rem' }}
+                          >
+                            <Check size={15} />
+                            <span>Approve</span>
+                          </button>
+                        )}
                         <button
                           type="button"
                           className="btn-navy-primary btn-action"
@@ -1055,7 +1072,22 @@ export const OutingApprovalsPage: React.FC<OutingApprovalsPageProps> = () => {
                           </td>
 
                           <td style={{ textAlign: 'right' }}>
-                            <div className="action-buttons-group">
+                            <div className="action-buttons-group" style={{ display: 'flex', gap: '0.4rem', justifyContent: 'flex-end' }}>
+                              {isPending && (
+                                <button
+                                  type="button"
+                                  className="btn-action approve-btn"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    handleOpenApproveModal(item);
+                                  }}
+                                  title="Approve Outing Request"
+                                  style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', padding: '0.35rem 0.75rem', background: '#059669', color: '#FFF', borderRadius: '6px', border: 'none', fontWeight: 700, cursor: 'pointer', fontSize: '0.8rem' }}
+                                >
+                                  <Check size={13} />
+                                  <span>Approve</span>
+                                </button>
+                              )}
                               <button
                                 type="button"
                                 className="btn-action view-btn manage-full-btn"
@@ -1116,7 +1148,7 @@ export const OutingApprovalsPage: React.FC<OutingApprovalsPageProps> = () => {
 
       {/* APPROVE CONFIRMATION MODAL WITH PARENT CONSENT VERIFICATION */}
       {approvingOuting && (
-        <div className="mgmt-modal-backdrop" style={{ zIndex: 1050 }} onClick={() => setApprovingOuting(null)}>
+        <div className="mgmt-modal-backdrop" style={{ zIndex: 11000 }} onClick={() => setApprovingOuting(null)}>
           <div className="mgmt-modal-card large" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <div className="modal-header-icon approve">
@@ -1280,7 +1312,7 @@ export const OutingApprovalsPage: React.FC<OutingApprovalsPageProps> = () => {
                 type="button"
                 className="btn-primary approve-confirm-btn"
                 onClick={handleConfirmApprove}
-                disabled={isSubmittingApprove || !isConsentConfirmed || !consentParentPhone}
+                disabled={isSubmittingApprove}
               >
                 {isSubmittingApprove ? 'Approving...' : 'Confirm Outing Approval'}
               </button>

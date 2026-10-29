@@ -8,6 +8,78 @@ import {
 import { complaintEventsService } from '../services/events.service';
 
 const router = Router();
+/**
+ * Strict Phone and ID Proof Validator (BUG-105)
+ */
+export function validateGuestContactAndId(phone: string, idProofType?: string | null, idProofNumber?: string | null): { isValid: boolean; error?: string } {
+  const trimmedPhone = (phone || '').trim();
+  const cleanPhone = trimmedPhone.replace(/[\s\-\(\)]/g, '').replace(/^(\+91|91|0)/, '');
+
+  if (!/^[6-9]\d{9}$/.test(cleanPhone)) {
+    return {
+      isValid: false,
+      error: 'Invalid phone number: Must be a valid 10-digit mobile number starting with 6, 7, 8, or 9 (e.g. 9876543210).',
+    };
+  }
+
+  const trimmedIdNum = (idProofNumber || '').trim();
+  if (!trimmedIdNum) {
+    return {
+      isValid: false,
+      error: 'ID proof number is required.',
+    };
+  }
+
+  const type = (idProofType || 'AADHAAR').toUpperCase();
+  const cleanId = trimmedIdNum.replace(/[\s\-]/g, '');
+
+  if (type === 'AADHAAR') {
+    if (!/^\d{12}$/.test(cleanId)) {
+      return {
+        isValid: false,
+        error: 'Invalid ID proof: Aadhaar number must be exactly 12 numeric digits (e.g. 1234 5678 9012).',
+      };
+    }
+  } else if (type === 'PAN') {
+    if (!/^[A-Z]{5}[0-9]{4}[A-Z]{1}$/i.test(trimmedIdNum)) {
+      return {
+        isValid: false,
+        error: 'Invalid ID proof: PAN card number must be in standard format (e.g. ABCDE1234F).',
+      };
+    }
+  } else if (type === 'PASSPORT') {
+    if (!/^[A-Z][0-9]{7}$/i.test(trimmedIdNum)) {
+      return {
+        isValid: false,
+        error: 'Invalid ID proof: Passport number must be 1 letter followed by 7 digits (e.g. A1234567).',
+      };
+    }
+  } else if (type === 'VOTER_ID') {
+    if (!/^[A-Z]{3}[0-9]{7}$/i.test(trimmedIdNum) && cleanId.length < 10) {
+      return {
+        isValid: false,
+        error: 'Invalid ID proof: Voter ID must be in valid format (e.g. ABC1234567).',
+      };
+    }
+  } else if (type === 'DRIVING_LICENSE') {
+    if (cleanId.length < 10 || cleanId.length > 20 || !/^[A-Za-z0-9]+$/.test(cleanId)) {
+      return {
+        isValid: false,
+        error: 'Invalid ID proof: Driving License must be between 10 and 20 alphanumeric characters.',
+      };
+    }
+  } else {
+    if (cleanId.length < 4 || cleanId.length > 25) {
+      return {
+        isValid: false,
+        error: 'Invalid ID proof: ID number must be between 4 and 25 characters.',
+      };
+    }
+  }
+
+  return { isValid: true };
+}
+
 
 // Apply management authentication and RBAC to all guest billing routes
 router.use(authenticateManagement);
