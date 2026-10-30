@@ -65,7 +65,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ onNavigate }) => {
       };
       reader.readAsDataURL(file);
     },
-    [user, setUser]
+    [user, updateUser]
   );
 
   const handleDelete = async () => {

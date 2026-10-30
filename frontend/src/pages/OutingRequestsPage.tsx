@@ -243,6 +243,42 @@ export const OutingRequestsPage: React.FC = () => {
     }
   };
 
+  const handleStudentCheckout = async (id: string) => {
+    setCancellingId(id);
+    setActionSuccess(null);
+    setActionError(null);
+    try {
+      const res = await apiService.studentCheckout(id);
+      setActionSuccess(res.message || 'Gate exit recorded! You are now checked out.');
+      await fetchOutings(true);
+      if (selectedRequest?.id === id) {
+        setSelectedRequest(null);
+      }
+    } catch (err: any) {
+      setActionError(err.message || 'Failed to record gate exit.');
+    } finally {
+      setCancellingId(null);
+    }
+  };
+
+  const handleStudentCheckin = async (id: string) => {
+    setCancellingId(id);
+    setActionSuccess(null);
+    setActionError(null);
+    try {
+      const res = await apiService.studentCheckin(id);
+      setActionSuccess(res.message || 'Gate return recorded! Welcome back.');
+      await fetchOutings(true);
+      if (selectedRequest?.id === id) {
+        setSelectedRequest(null);
+      }
+    } catch (err: any) {
+      setActionError(err.message || 'Failed to record gate return.');
+    } finally {
+      setCancellingId(null);
+    }
+  };
+
   const formatDateTime = (dateStr?: string | null) => {
     if (!dateStr) return 'N/A';
     try {
