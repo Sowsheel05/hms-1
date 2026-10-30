@@ -15,6 +15,7 @@ model Student {
   name             String
   email            String          @unique
   phone            String?
+  profilePicture   String?
   role             String          @default("STUDENT")
   allocationStatus String          @default("NOT_ALLOCATED") // ALLOCATED, PENDING, NOT_ALLOCATED
   blockName        String?

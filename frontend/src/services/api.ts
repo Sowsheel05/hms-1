@@ -12,6 +12,8 @@ export interface StudentUser {
   roomNumber?: string | null;
   bedNumber?: string | null;
   roomType?: string | null;
+  phone?: string | null;
+  profilePicture?: string | null;
 }
 
 export interface DashboardData {
@@ -873,6 +875,59 @@ export const apiService = {
       throw new Error(data.message || 'Unable to cancel outing request.');
     }
 
+    return data;
+  },
+
+  /** Record student's own gate exit (check-out) for an approved outing */
+  async studentCheckout(id: string): Promise<{ success: boolean; message: string; data: any }> {
+    const token = authStorage.getToken();
+    if (!token) throw new Error('Authentication session missing.');
+    const res = await fetch(`/api/student/outing-requests/${id}/checkout`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.message || 'Unable to record gate exit.');
+    return data;
+  },
+
+  /** Record student's own gate return (check-in) for an outing in OUT status */
+  async studentCheckin(id: string): Promise<{ success: boolean; message: string; data: any }> {
+    const token = authStorage.getToken();
+    if (!token) throw new Error('Authentication session missing.');
+    const res = await fetch(`/api/student/outing-requests/${id}/checkin`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.message || 'Unable to record gate return.');
+    return data;
+  },
+
+  /** Upload or update profile picture (base64 data URL) */
+  async uploadProfilePicture(profilePicture: string): Promise<{ success: boolean; message: string; data: any }> {
+    const token = authStorage.getToken();
+    if (!token) throw new Error('Authentication session missing.');
+    const res = await fetch('/api/student/profile/picture', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify({ profilePicture }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.message || 'Failed to upload profile picture.');
+    return data;
+  },
+
+  /** Remove profile picture */
+  async deleteProfilePicture(): Promise<{ success: boolean; message: string }> {
+    const token = authStorage.getToken();
+    if (!token) throw new Error('Authentication session missing.');
+    const res = await fetch('/api/student/profile/picture', {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.message || 'Failed to remove profile picture.');
     return data;
   },
 
@@ -2730,6 +2785,40 @@ export const managementApiService = {
     });
     const data = await res.json();
     if (!res.ok) throw new Error(data.message || 'Failed to reject outing request.');
+    return data;
+  },
+
+  /** Record student gate exit (check-out) from management side */
+  async recordOutingCheckout(
+    id: string,
+    payload?: { exitTime?: string; gateName?: string; notes?: string }
+  ): Promise<{ success: boolean; message: string; data: any }> {
+    const token = managementAuthStorage.getToken();
+    if (!token) throw new Error('Management session missing.');
+    const res = await fetch(`/api/management/outings/${id}/checkout`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify(payload || {}),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.message || 'Failed to record gate exit.');
+    return data;
+  },
+
+  /** Record student gate return (check-in) from management side */
+  async recordOutingCheckin(
+    id: string,
+    payload?: { returnTime?: string; gateName?: string; notes?: string }
+  ): Promise<{ success: boolean; message: string; data: any }> {
+    const token = managementAuthStorage.getToken();
+    if (!token) throw new Error('Management session missing.');
+    const res = await fetch(`/api/management/outings/${id}/checkin`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify(payload || {}),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.message || 'Failed to record gate return.');
     return data;
   },
 

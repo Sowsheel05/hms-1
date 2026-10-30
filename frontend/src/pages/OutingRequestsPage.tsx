@@ -19,6 +19,8 @@ import {
   Copy,
   Check,
   Phone,
+  LogIn,
+  LogOut,
 } from 'lucide-react';
 import {
   apiService,
@@ -782,6 +784,34 @@ export const OutingRequestsPage: React.FC = () => {
                         )}
                       </>
                     )}
+
+                    {item.status === 'APPROVED' && !item.actualExitTime && (
+                      <button
+                        type="button"
+                        className="btn-card-action view"
+                        style={{ background: '#0284C7', color: '#FFFFFF', borderColor: '#0284C7' }}
+                        disabled={cancellingId === item.id}
+                        onClick={() => handleStudentCheckout(item.id)}
+                        title="Record your departure / exit at the gate"
+                      >
+                        <LogOut size={15} />
+                        <span>{cancellingId === item.id ? '...' : 'Check-Out'}</span>
+                      </button>
+                    )}
+
+                    {item.status === 'OUT' && !item.actualReturnTime && (
+                      <button
+                        type="button"
+                        className="btn-card-action view"
+                        style={{ background: '#7C3AED', color: '#FFFFFF', borderColor: '#7C3AED' }}
+                        disabled={cancellingId === item.id}
+                        onClick={() => handleStudentCheckin(item.id)}
+                        title="Record your arrival / return at the gate"
+                      >
+                        <LogIn size={15} />
+                        <span>{cancellingId === item.id ? '...' : 'Check-In'}</span>
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>
@@ -1331,6 +1361,32 @@ export const OutingRequestsPage: React.FC = () => {
                 >
                   <Trash2 size={15} />
                   <span>Cancel Request</span>
+                </button>
+              )}
+
+              {selectedRequest.status === 'APPROVED' && !selectedRequest.actualExitTime && (
+                <button
+                  type="button"
+                  className="btn-modal-submit"
+                  style={{ background: '#0284C7', borderColor: '#0284C7' }}
+                  disabled={cancellingId === selectedRequest.id}
+                  onClick={() => handleStudentCheckout(selectedRequest.id)}
+                >
+                  <LogOut size={15} />
+                  <span>{cancellingId === selectedRequest.id ? 'Recording...' : 'Record Gate Exit (Check-Out)'}</span>
+                </button>
+              )}
+
+              {selectedRequest.status === 'OUT' && !selectedRequest.actualReturnTime && (
+                <button
+                  type="button"
+                  className="btn-modal-submit"
+                  style={{ background: '#7C3AED', borderColor: '#7C3AED' }}
+                  disabled={cancellingId === selectedRequest.id}
+                  onClick={() => handleStudentCheckin(selectedRequest.id)}
+                >
+                  <LogIn size={15} />
+                  <span>{cancellingId === selectedRequest.id ? 'Recording...' : 'Record Gate Return (Check-In)'}</span>
                 </button>
               )}
               <button

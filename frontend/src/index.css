@@ -24756,3 +24756,37 @@ input.search-input:focus {
 
 
 
+
+/* --- BUG-102: Student Name Highlighting --- */
+.highlighted-student-name {
+  color: #FDE047 !important;
+  background: rgba(253, 224, 71, 0.2) !important;
+  padding: 0.15rem 0.65rem !important;
+  border-radius: 8px !important;
+  border: 1px solid rgba(253, 224, 71, 0.45) !important;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.25) !important;
+  display: inline-block !important;
+  font-weight: 800 !important;
+  box-shadow: 0 0 12px rgba(253, 224, 71, 0.25) !important;
+}
+
+.student-name-highlight {
+  color: #1D4ED8 !important;
+  font-weight: 700 !important;
+  background: #EFF6FF !important;
+  padding: 0.2rem 0.6rem !important;
+  border-radius: 6px !important;
+  display: inline-block !important;
+  border: 1px solid #BFDBFE !important;
+  box-shadow: 0 1px 3px rgba(29, 78, 216, 0.1) !important;
+}
+
+.student-name-highlight-badge {
+  color: #1D4ED8 !important;
+  font-weight: 700 !important;
+  background: #DBEAFE !important;
+  padding: 0.15rem 0.5rem !important;
+  border-radius: 6px !important;
+  display: inline-block !important;
+  border: 1px solid #93C5FD !important;
+}

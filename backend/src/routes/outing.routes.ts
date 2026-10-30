@@ -462,4 +462,196 @@ router.post('/outing-requests/:id/cancel', authenticateStudent, async (req: Auth
   }
 });
 
+/**
+ * POST /api/student/outing-requests/:id/checkout
+ * Student self-confirms gate check-out (exit time) when leaving hostel on approved pass
+ */
+router.post('/outing-requests/:id/checkout', authenticateStudent, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    if (!req.student) {
+      res.status(401).json({ success: false, message: 'Authentication required.' });
+      return;
+    }
+
+    const { id } = req.params;
+    const studentId = req.student.id;
+    const exitTimestamp = new Date();
+
+    const outing = await prisma.outingRequest.findUnique({
+      where: { id },
+      include: { student: true },
+    });
+
+    if (!outing) {
+      res.status(404).json({ success: false, message: 'Outing request not found.' });
+      return;
+    }
+
+    if (outing.studentId !== studentId) {
+      res.status(403).json({ success: false, message: 'Unauthorized: Outing request belongs to another student.' });
+      return;
+    }
+
+    if (outing.status !== 'APPROVED') {
+      res.status(400).json({ success: false, message: `Cannot check out outing with status "${outing.status}". Pass must be APPROVED.` });
+      return;
+    }
+
+    const updated = await prisma.outingRequest.update({
+      where: { id },
+      data: {
+        status: 'OUT',
+        actualExitTime: exitTimestamp,
+      },
+    });
+
+    await prisma.activityLog.create({
+      data: {
+        studentId,
+        actionType: 'OUTING',
+        action: 'CHECKOUT',
+        actorRole: 'STUDENT',
+        entity: 'OutingRequest',
+        entityId: outing.id,
+        previousState: 'APPROVED',
+        newState: 'OUT',
+        description: `Student checked out through gate (Out Time: ${exitTimestamp.toLocaleTimeString('en-IN')}).`,
+      },
+    });
+
+    await prisma.biometricEvent.create({
+      data: {
+        studentId,
+        eventType: 'EXIT',
+        direction: 'OUT',
+        verificationStatus: 'VERIFIED',
+        source: 'STUDENT_PORTAL',
+        gate: 'Main Hostel Gate',
+        eventTimestamp: exitTimestamp,
+      },
+    });
+
+    // Notify student & management
+    complaintEventsService.emitOutingEventToStudent(studentId, {
+      type: 'OUTING_EXIT_CONFIRMED',
+      outingId: updated.id,
+      studentId,
+      status: 'OUT',
+      passType: updated.passType,
+      timestamp: exitTimestamp.toISOString(),
+    });
+
+    complaintEventsService.emitManagementDashboardUpdate({
+      type: 'OUTING_EXIT_RECORDED',
+      timestamp: exitTimestamp.toISOString(),
+      details: { outingId: updated.id, studentId, status: 'OUT', actualExitTime: exitTimestamp.toISOString() },
+    });
+
+    res.status(200).json({
+      success: true,
+      message: 'Gate check-out (Out Time) recorded successfully. Have a safe trip!',
+      request: updated,
+    });
+  } catch (error) {
+    console.error('Error in student checkout:', error);
+    res.status(500).json({ success: false, message: 'Failed to record check-out.' });
+  }
+});
+
+/**
+ * POST /api/student/outing-requests/:id/checkin
+ * Student self-confirms gate check-in (return time) upon arrival back at hostel
+ */
+router.post('/outing-requests/:id/checkin', authenticateStudent, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    if (!req.student) {
+      res.status(401).json({ success: false, message: 'Authentication required.' });
+      return;
+    }
+
+    const { id } = req.params;
+    const studentId = req.student.id;
+    const returnTimestamp = new Date();
+
+    const outing = await prisma.outingRequest.findUnique({
+      where: { id },
+      include: { student: true },
+    });
+
+    if (!outing) {
+      res.status(404).json({ success: false, message: 'Outing request not found.' });
+      return;
+    }
+
+    if (outing.studentId !== studentId) {
+      res.status(403).json({ success: false, message: 'Unauthorized: Outing request belongs to another student.' });
+      return;
+    }
+
+    if (outing.status !== 'OUT') {
+      res.status(400).json({ success: false, message: `Cannot check in outing with status "${outing.status}". Student must be currently marked OUT.` });
+      return;
+    }
+
+    const updated = await prisma.outingRequest.update({
+      where: { id },
+      data: {
+        status: 'RETURNED',
+        actualReturnTime: returnTimestamp,
+      },
+    });
+
+    await prisma.activityLog.create({
+      data: {
+        studentId,
+        actionType: 'OUTING',
+        action: 'CHECKIN',
+        actorRole: 'STUDENT',
+        entity: 'OutingRequest',
+        entityId: outing.id,
+        previousState: 'OUT',
+        newState: 'RETURNED',
+        description: `Student checked in through gate (In Time: ${returnTimestamp.toLocaleTimeString('en-IN')}).`,
+      },
+    });
+
+    await prisma.biometricEvent.create({
+      data: {
+        studentId,
+        eventType: 'ENTRY',
+        direction: 'IN',
+        verificationStatus: 'VERIFIED',
+        source: 'STUDENT_PORTAL',
+        gate: 'Main Hostel Gate',
+        eventTimestamp: returnTimestamp,
+      },
+    });
+
+    // Notify student & management
+    complaintEventsService.emitOutingEventToStudent(studentId, {
+      type: 'OUTING_RETURN_CONFIRMED',
+      outingId: updated.id,
+      studentId,
+      status: 'RETURNED',
+      passType: updated.passType,
+      timestamp: returnTimestamp.toISOString(),
+    });
+
+    complaintEventsService.emitManagementDashboardUpdate({
+      type: 'OUTING_RETURN_RECORDED',
+      timestamp: returnTimestamp.toISOString(),
+      details: { outingId: updated.id, studentId, status: 'RETURNED', actualReturnTime: returnTimestamp.toISOString() },
+    });
+
+    res.status(200).json({
+      success: true,
+      message: 'Gate check-in (In Time) recorded successfully. Welcome back to the hostel!',
+      request: updated,
+    });
+  } catch (error) {
+    console.error('Error in student checkin:', error);
+    res.status(500).json({ success: false, message: 'Failed to record check-in.' });
+  }
+});
+
 export default router;

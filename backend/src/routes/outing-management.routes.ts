@@ -761,4 +761,296 @@ router.post('/:id/reject', async (req: AuthenticatedManagementRequest, res: Resp
   }
 });
 
+/**
+ * POST /api/management/outings/:id/checkout
+ * Record student physical Gate Check-Out (Out Time) when departing hostel
+ */
+const handleManagementCheckout = async (req: AuthenticatedManagementRequest, res: Response): Promise<void> => {
+  try {
+    const { id } = req.params;
+    const { exitTime, gateName, notes } = req.body || {};
+    const manager = req.managementUser!;
+    const recordedByName = manager.name || manager.jntuNo || 'Gate Security';
+    const exitTimestamp = exitTime ? new Date(exitTime) : new Date();
+
+    const result = await prisma.$transaction(async (tx) => {
+      const outing = await tx.outingRequest.findUnique({
+        where: { id },
+        include: { student: true },
+      });
+
+      if (!outing) {
+        throw new Error('OUTING_NOT_FOUND');
+      }
+
+      if (outing.status !== 'APPROVED') {
+        throw new Error(`INVALID_STATE_TRANSITION: Cannot record check-out for outing with status "${outing.status}". Outing must be APPROVED.`);
+      }
+
+      // 1. Update outing request to OUT with actualExitTime
+      const updated = await tx.outingRequest.update({
+        where: { id },
+        data: {
+          status: 'OUT',
+          actualExitTime: exitTimestamp,
+        },
+      });
+
+      // 2. Create Audit ActivityLog
+      await tx.activityLog.create({
+        data: {
+          studentId: outing.studentId,
+          actionType: 'OUTING',
+          action: 'CHECKOUT',
+          actorRole: manager.role,
+          entity: 'OutingRequest',
+          entityId: outing.id,
+          previousState: 'APPROVED',
+          newState: 'OUT',
+          description: `Gate Check-Out (Out Time) recorded for Outing #${outing.requestNumber || outing.id} at ${exitTimestamp.toLocaleTimeString('en-IN')} by ${recordedByName}${notes ? ` (${notes})` : ''}.`,
+        },
+      });
+
+      // 3. Record Biometric / Gate Event
+      await tx.biometricEvent.create({
+        data: {
+          studentId: outing.studentId,
+          eventType: 'EXIT',
+          direction: 'OUT',
+          verificationStatus: 'VERIFIED',
+          source: 'MANUAL_GATE',
+          gate: gateName || 'Main Hostel Gate',
+          eventTimestamp: exitTimestamp,
+          metadata: JSON.stringify({
+            outingId: outing.id,
+            requestNumber: outing.requestNumber,
+            recordedBy: recordedByName,
+          }),
+        },
+      });
+
+      // 4. Create persistent Notification
+      const notif = await notificationService.createNotification(
+        {
+          studentId: outing.studentId,
+          title: 'Hostel Gate Check-Out Recorded',
+          message: `Your check-out (Out Time) has been verified and recorded at ${exitTimestamp.toLocaleTimeString('en-IN')} on ${exitTimestamp.toLocaleDateString('en-IN')}. Scheduled return: ${new Date(outing.returnDate).toLocaleTimeString('en-IN')}. Stay safe!`,
+          type: 'INFO',
+          category: 'OUTING',
+          entityId: outing.id,
+        },
+        tx
+      );
+
+      return { updated, student: outing.student, notif };
+    });
+
+    // 5. Emit Real-time SSE Events
+    complaintEventsService.emitOutingEventToStudent(result.student.id, {
+      type: 'OUTING_EXIT_CONFIRMED',
+      outingId: result.updated.id,
+      studentId: result.student.id,
+      status: 'OUT',
+      passType: result.updated.passType,
+      timestamp: exitTimestamp.toISOString(),
+      details: {
+        requestNumber: result.updated.requestNumber,
+        actualExitTime: exitTimestamp.toISOString(),
+        recordedBy: recordedByName,
+      },
+    });
+
+    const unreadCount = await prisma.notification.count({
+      where: { studentId: result.student.id, isRead: false },
+    });
+    complaintEventsService.emitNotificationEventToStudent(result.student.id, {
+      type: 'NOTIFICATION_CREATED',
+      notificationId: result.notif.id,
+      unreadCount,
+      timestamp: exitTimestamp.toISOString(),
+    });
+
+    complaintEventsService.emitManagementDashboardUpdate({
+      type: 'OUTING_EXIT_RECORDED',
+      timestamp: exitTimestamp.toISOString(),
+      details: {
+        outingId: result.updated.id,
+        studentId: result.student.id,
+        status: 'OUT',
+        actualExitTime: exitTimestamp.toISOString(),
+      },
+    });
+
+    res.status(200).json({
+      success: true,
+      message: `Gate Check-Out (Out Time) successfully recorded for ${result.student.name}.`,
+      outing: {
+        id: result.updated.id,
+        status: 'OUT',
+        actualExitTime: exitTimestamp.toISOString(),
+      },
+    });
+  } catch (error: any) {
+    if (error.message === 'OUTING_NOT_FOUND') {
+      res.status(404).json({ success: false, message: 'Outing request not found.' });
+      return;
+    }
+    if (error.message?.startsWith('INVALID_STATE_TRANSITION')) {
+      res.status(400).json({ success: false, message: error.message.replace('INVALID_STATE_TRANSITION: ', '') });
+      return;
+    }
+    console.error('Error recording outing check-out:', error);
+    res.status(500).json({ success: false, message: 'Failed to record check-out.', error: error.message });
+  }
+};
+
+router.post('/:id/checkout', handleManagementCheckout);
+router.post('/:id/record-exit', handleManagementCheckout);
+
+/**
+ * POST /api/management/outings/:id/checkin
+ * Record student physical Gate Check-In (In Time) upon returning to hostel
+ */
+const handleManagementCheckin = async (req: AuthenticatedManagementRequest, res: Response): Promise<void> => {
+  try {
+    const { id } = req.params;
+    const { returnTime, gateName, notes } = req.body || {};
+    const manager = req.managementUser!;
+    const recordedByName = manager.name || manager.jntuNo || 'Gate Security';
+    const returnTimestamp = returnTime ? new Date(returnTime) : new Date();
+
+    const result = await prisma.$transaction(async (tx) => {
+      const outing = await tx.outingRequest.findUnique({
+        where: { id },
+        include: { student: true },
+      });
+
+      if (!outing) {
+        throw new Error('OUTING_NOT_FOUND');
+      }
+
+      if (outing.status !== 'OUT') {
+        throw new Error(`INVALID_STATE_TRANSITION: Cannot record check-in for outing with status "${outing.status}". Student must be currently marked OUT.`);
+      }
+
+      // 1. Update outing request to RETURNED with actualReturnTime
+      const updated = await tx.outingRequest.update({
+        where: { id },
+        data: {
+          status: 'RETURNED',
+          actualReturnTime: returnTimestamp,
+        },
+      });
+
+      // 2. Create Audit ActivityLog
+      await tx.activityLog.create({
+        data: {
+          studentId: outing.studentId,
+          actionType: 'OUTING',
+          action: 'CHECKIN',
+          actorRole: manager.role,
+          entity: 'OutingRequest',
+          entityId: outing.id,
+          previousState: 'OUT',
+          newState: 'RETURNED',
+          description: `Gate Check-In (In Time) recorded for Outing #${outing.requestNumber || outing.id} at ${returnTimestamp.toLocaleTimeString('en-IN')} by ${recordedByName}${notes ? ` (${notes})` : ''}.`,
+        },
+      });
+
+      // 3. Record Biometric / Gate Event
+      await tx.biometricEvent.create({
+        data: {
+          studentId: outing.studentId,
+          eventType: 'ENTRY',
+          direction: 'IN',
+          verificationStatus: 'VERIFIED',
+          source: 'MANUAL_GATE',
+          gate: gateName || 'Main Hostel Gate',
+          eventTimestamp: returnTimestamp,
+          metadata: JSON.stringify({
+            outingId: outing.id,
+            requestNumber: outing.requestNumber,
+            recordedBy: recordedByName,
+          }),
+        },
+      });
+
+      // 4. Create persistent Notification
+      const notif = await notificationService.createNotification(
+        {
+          studentId: outing.studentId,
+          title: 'Hostel Gate Check-In Recorded',
+          message: `Welcome back! Your check-in (In Time) has been verified and recorded at ${returnTimestamp.toLocaleTimeString('en-IN')} on ${returnTimestamp.toLocaleDateString('en-IN')}. Outing pass completed.`,
+          type: 'SUCCESS',
+          category: 'OUTING',
+          entityId: outing.id,
+        },
+        tx
+      );
+
+      return { updated, student: outing.student, notif };
+    });
+
+    // 5. Emit Real-time SSE Events
+    complaintEventsService.emitOutingEventToStudent(result.student.id, {
+      type: 'OUTING_RETURN_CONFIRMED',
+      outingId: result.updated.id,
+      studentId: result.student.id,
+      status: 'RETURNED',
+      passType: result.updated.passType,
+      timestamp: returnTimestamp.toISOString(),
+      details: {
+        requestNumber: result.updated.requestNumber,
+        actualReturnTime: returnTimestamp.toISOString(),
+        recordedBy: recordedByName,
+      },
+    });
+
+    const unreadCount = await prisma.notification.count({
+      where: { studentId: result.student.id, isRead: false },
+    });
+    complaintEventsService.emitNotificationEventToStudent(result.student.id, {
+      type: 'NOTIFICATION_CREATED',
+      notificationId: result.notif.id,
+      unreadCount,
+      timestamp: returnTimestamp.toISOString(),
+    });
+
+    complaintEventsService.emitManagementDashboardUpdate({
+      type: 'OUTING_RETURN_RECORDED',
+      timestamp: returnTimestamp.toISOString(),
+      details: {
+        outingId: result.updated.id,
+        studentId: result.student.id,
+        status: 'RETURNED',
+        actualReturnTime: returnTimestamp.toISOString(),
+      },
+    });
+
+    res.status(200).json({
+      success: true,
+      message: `Gate Check-In (In Time) successfully recorded for ${result.student.name}.`,
+      outing: {
+        id: result.updated.id,
+        status: 'RETURNED',
+        actualReturnTime: returnTimestamp.toISOString(),
+      },
+    });
+  } catch (error: any) {
+    if (error.message === 'OUTING_NOT_FOUND') {
+      res.status(404).json({ success: false, message: 'Outing request not found.' });
+      return;
+    }
+    if (error.message?.startsWith('INVALID_STATE_TRANSITION')) {
+      res.status(400).json({ success: false, message: error.message.replace('INVALID_STATE_TRANSITION: ', '') });
+      return;
+    }
+    console.error('Error recording outing check-in:', error);
+    res.status(500).json({ success: false, message: 'Failed to record check-in.', error: error.message });
+  }
+};
+
+router.post('/:id/checkin', handleManagementCheckin);
+router.post('/:id/record-return', handleManagementCheckin);
+
 export default router;

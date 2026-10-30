@@ -365,7 +365,7 @@ export const NotificationsPage: React.FC<NotificationsPageProps> = ({
               {[
                 { key: 'ALL', label: 'All' },
                 { key: 'ANNOUNCEMENT', label: 'Announcements' },
-                { key: 'MESS', label: 'Reminders' },
+                { key: 'REMINDER', label: 'Reminders' },
                 { key: 'SECURITY', label: 'Security' },
                 { key: 'SUSPENSION', label: 'Alerts' },
                 { key: 'SYSTEM', label: 'General' },

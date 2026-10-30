@@ -35,6 +35,7 @@ import { HostelApplicationPage } from './pages/HostelApplicationPage';
 import { StudentRegistrationPage } from './pages/StudentRegistrationPage';
 import { getRoleDashboardTitle, getRoleDashboardSubtitle } from './utils/roleUtils';
 import { MyFeesPage } from './pages/MyFeesPage';
+import { ProfilePage } from './pages/ProfilePage';
 import { Lock, X } from 'lucide-react';
 
 const ROUTE_MODULE_NAMES: Record<string, string> = {
@@ -152,6 +153,10 @@ const AuthenticatedApp: React.FC<{
             <MyFeesPage />
           )}
 
+          {currentPath === '/profile' && (
+            <ProfilePage onNavigate={onNavigate} />
+          )}
+
           {isKnownPlaceholderRoute && (
             <PlaceholderModule
               moduleName={ROUTE_MODULE_NAMES[currentPath]}
@@ -168,7 +173,8 @@ const AuthenticatedApp: React.FC<{
             currentPath !== '/leaves' &&
             currentPath !== '/notifications' &&
             currentPath !== '/hostel-application' &&
-            currentPath !== '/my-fees' && (
+            currentPath !== '/my-fees' &&
+            currentPath !== '/profile' && (
               <DashboardPage onNavigate={onNavigate} />
             )}
         </main>
@@ -373,7 +379,7 @@ const AppContent: React.FC = () => {
       if (isStudentLoading) return;
 
       if (isStudentAuth) {
-        if (currentPath === '/login' || currentPath === '/' || currentPath === '/profile') {
+        if (currentPath === '/login' || currentPath === '/') {
           navigateTo('/dashboard');
         }
       } else {

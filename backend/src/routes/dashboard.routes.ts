@@ -145,6 +145,8 @@ router.get('/dashboard', authenticateStudent, async (req: AuthenticatedRequest, 
         jntuNo: student.jntuNo,
         name: student.name,
         email: student.email,
+        phone: student.phone,
+        profilePicture: (student as any).profilePicture || null,
         role: student.role,
       },
       room: roomDetails,
@@ -197,6 +199,141 @@ router.get('/events', authenticateStudent, (req: AuthenticatedRequest, res: Resp
 
   res.flushHeaders?.();
   complaintEventsService.registerClient(req.student.id, res);
+});
+
+/**
+ * GET /api/student/profile
+ * Authoritative Student Profile dossier with allocation, room, contact and photo
+ */
+router.get('/profile', authenticateStudent, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    if (!req.student) {
+      res.status(401).json({ success: false, message: 'Authentication required.' });
+      return;
+    }
+
+    const student = await prisma.student.findUnique({
+      where: { id: req.student.id },
+      include: {
+        roomAllocations: {
+          where: { status: 'ACTIVE' },
+          include: { room: { include: { block: true } } },
+          take: 1,
+        },
+      },
+    });
+
+    if (!student || !student.isActive) {
+      res.status(404).json({ success: false, message: 'Student account not found or inactive.' });
+      return;
+    }
+
+    const activeAlloc = student.roomAllocations[0];
+    const blockName = activeAlloc?.room?.block?.name || student.blockName;
+    const floorName = activeAlloc?.room?.floor
+      ? `${activeAlloc.room.floor}${activeAlloc.room.floor === 1 ? 'st' : activeAlloc.room.floor === 2 ? 'nd' : activeAlloc.room.floor === 3 ? 'rd' : 'th'} Floor`
+      : student.floorName;
+    const roomNumber = activeAlloc?.room?.roomNumber || student.roomNumber;
+    const bedNumber = activeAlloc?.bedNumber || student.bedNumber;
+    const roomType = activeAlloc?.room?.roomType || student.roomType;
+    const allocationStatus = activeAlloc ? 'ALLOCATED' : (student.allocationStatus || 'NOT_ALLOCATED');
+
+    res.status(200).json({
+      success: true,
+      profile: {
+        id: student.id,
+        jntuNo: student.jntuNo,
+        name: student.name,
+        email: student.email,
+        phone: student.phone,
+        profilePicture: (student as any).profilePicture || null,
+        role: student.role,
+        allocationStatus,
+        blockName,
+        floorName,
+        roomNumber,
+        bedNumber,
+        roomType,
+        monthlyOutingMax: student.monthlyOutingMax,
+        createdAt: student.createdAt,
+      },
+    });
+  } catch (error: any) {
+    console.error('Error fetching student profile:', error);
+    res.status(500).json({ success: false, message: 'Failed to retrieve profile dossier.' });
+  }
+});
+
+/**
+ * POST /api/student/profile/picture & PUT /api/student/profile/picture
+ * Upload or update student profile picture / logo
+ */
+const handleProfilePictureUpload = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    if (!req.student) {
+      res.status(401).json({ success: false, message: 'Authentication required.' });
+      return;
+    }
+
+    const { profilePicture, phone } = req.body || {};
+
+    if (profilePicture !== undefined && typeof profilePicture !== 'string' && profilePicture !== null) {
+      res.status(400).json({ success: false, message: 'Invalid profile picture format.' });
+      return;
+    }
+
+    const updateData: any = {};
+    if (profilePicture !== undefined) {
+      updateData.profilePicture = profilePicture;
+    }
+    if (phone !== undefined) {
+      updateData.phone = typeof phone === 'string' ? phone.trim() : null;
+    }
+
+    const updated = await prisma.student.update({
+      where: { id: req.student.id },
+      data: updateData,
+    });
+
+    res.status(200).json({
+      success: true,
+      message: 'Profile updated successfully.',
+      profilePicture: (updated as any).profilePicture,
+      phone: updated.phone,
+    });
+  } catch (error: any) {
+    console.error('Error saving profile picture:', error);
+    res.status(500).json({ success: false, message: 'Failed to update profile picture.' });
+  }
+};
+
+router.post('/profile/picture', authenticateStudent, handleProfilePictureUpload);
+router.put('/profile/picture', authenticateStudent, handleProfilePictureUpload);
+
+/**
+ * DELETE /api/student/profile/picture
+ * Remove student profile picture
+ */
+router.delete('/profile/picture', authenticateStudent, async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+  try {
+    if (!req.student) {
+      res.status(401).json({ success: false, message: 'Authentication required.' });
+      return;
+    }
+
+    await prisma.student.update({
+      where: { id: req.student.id },
+      data: { profilePicture: null } as any,
+    });
+
+    res.status(200).json({
+      success: true,
+      message: 'Profile picture removed successfully.',
+    });
+  } catch (error: any) {
+    console.error('Error removing profile picture:', error);
+    res.status(500).json({ success: false, message: 'Failed to remove profile picture.' });
+  }
 });
 
 export default router;

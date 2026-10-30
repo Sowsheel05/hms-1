@@ -8,6 +8,7 @@ interface AuthContextType {
   login: (jntuNo: string, password: string) => Promise<{ success: boolean; message?: string }>;
   logout: () => Promise<void>;
   getCurrentUser: () => StudentUser | null;
+  updateUser: (updates: Partial<StudentUser>) => void;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -67,6 +68,10 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
 
   const getCurrentUser = useCallback(() => user, [user]);
 
+  const updateUser = useCallback((updates: Partial<StudentUser>) => {
+    setUser((prev) => (prev ? { ...prev, ...updates } : prev));
+  }, []);
+
   const value: AuthContextType = {
     user,
     isAuthenticated: !!user,
@@ -74,6 +79,7 @@ export const AuthProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     login,
     logout,
     getCurrentUser,
+    updateUser,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

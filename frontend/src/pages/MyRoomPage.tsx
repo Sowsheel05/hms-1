@@ -116,7 +116,7 @@ export const MyRoomPage: React.FC = () => {
       <div className="room-page-topbar">
         <div className="topbar-left">
           <span className="topbar-student-badge">
-            <strong>Student:</strong> {data?.student.name || user?.name} ({data?.student.jntuNo || user?.jntuNo})
+            <strong>Student:</strong> <span className="student-name-highlight-badge">{data?.student.name || user?.name}</span> ({data?.student.jntuNo || user?.jntuNo})
           </span>
           <span className={`topbar-status-pill ${isAllocated ? 'pill-success' : 'pill-warning'}`}>
             {allocation?.status || 'NOT_ALLOCATED'}

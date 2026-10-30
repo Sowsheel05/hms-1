@@ -94,6 +94,34 @@ export const OutingApprovalsPage: React.FC<OutingApprovalsPageProps> = () => {
   const [rejectionReason, setRejectionReason] = useState<string>('');
   const [rejectionError, setRejectionError] = useState<string>('');
   const [isSubmittingReject, setIsSubmittingReject] = useState<boolean>(false);
+  const [gateActionId, setGateActionId] = useState<string | null>(null);
+
+  // Gate checkout/checkin handlers
+  const handleGateCheckout = async (id: string) => {
+    setGateActionId(id);
+    try {
+      await managementApiService.recordOutingCheckout(id);
+      setToastMessage({ type: 'success', text: 'Gate exit recorded — student is now OUT.' });
+      fetchOutings(pagination.page);
+    } catch (err: any) {
+      setToastMessage({ type: 'error', text: err.message || 'Failed to record gate exit.' });
+    } finally {
+      setGateActionId(null);
+    }
+  };
+
+  const handleGateCheckin = async (id: string) => {
+    setGateActionId(id);
+    try {
+      await managementApiService.recordOutingCheckin(id);
+      setToastMessage({ type: 'success', text: 'Gate return recorded — student RETURNED.' });
+      fetchOutings(pagination.page);
+    } catch (err: any) {
+      setToastMessage({ type: 'error', text: err.message || 'Failed to record gate return.' });
+    } finally {
+      setGateActionId(null);
+    }
+  };
 
   // Toast Auto-dismiss
   useEffect(() => {
@@ -963,6 +991,30 @@ export const OutingApprovalsPage: React.FC<OutingApprovalsPageProps> = () => {
                             <span>Approve</span>
                           </button>
                         )}
+                        {item.status === 'APPROVED' && !item.actualExitTime && (
+                          <button
+                            type="button"
+                            onClick={(e) => { e.stopPropagation(); handleGateCheckout(item.id); }}
+                            disabled={gateActionId === item.id}
+                            title="Record gate exit — student leaving hostel"
+                            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', padding: '0.45rem 0.95rem', background: '#0284C7', color: '#FFF', borderRadius: '8px', border: 'none', fontWeight: 700, cursor: 'pointer', fontSize: '0.85rem', opacity: gateActionId === item.id ? 0.6 : 1 }}
+                          >
+                            <LogOut size={15} />
+                            <span>{gateActionId === item.id ? '…' : 'Record Exit'}</span>
+                          </button>
+                        )}
+                        {item.status === 'OUT' && !item.actualReturnTime && (
+                          <button
+                            type="button"
+                            onClick={(e) => { e.stopPropagation(); handleGateCheckin(item.id); }}
+                            disabled={gateActionId === item.id}
+                            title="Record gate return — student back in hostel"
+                            style={{ display: 'inline-flex', alignItems: 'center', gap: '0.35rem', padding: '0.45rem 0.95rem', background: '#7C3AED', color: '#FFF', borderRadius: '8px', border: 'none', fontWeight: 700, cursor: 'pointer', fontSize: '0.85rem', opacity: gateActionId === item.id ? 0.6 : 1 }}
+                          >
+                            <LogIn size={15} />
+                            <span>{gateActionId === item.id ? '…' : 'Record Return'}</span>
+                          </button>
+                        )}
                         <button
                           type="button"
                           className="btn-navy-primary btn-action"
@@ -1086,6 +1138,30 @@ export const OutingApprovalsPage: React.FC<OutingApprovalsPageProps> = () => {
                                 >
                                   <Check size={13} />
                                   <span>Approve</span>
+                                </button>
+                              )}
+                              {item.status === 'APPROVED' && !item.actualExitTime && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => { e.stopPropagation(); handleGateCheckout(item.id); }}
+                                  disabled={gateActionId === item.id}
+                                  title="Record gate exit"
+                                  style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', padding: '0.35rem 0.75rem', background: '#0284C7', color: '#FFF', borderRadius: '6px', border: 'none', fontWeight: 700, cursor: 'pointer', fontSize: '0.8rem', opacity: gateActionId === item.id ? 0.6 : 1 }}
+                                >
+                                  <LogOut size={13} />
+                                  <span>Exit</span>
+                                </button>
+                              )}
+                              {item.status === 'OUT' && !item.actualReturnTime && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => { e.stopPropagation(); handleGateCheckin(item.id); }}
+                                  disabled={gateActionId === item.id}
+                                  title="Record gate return"
+                                  style={{ display: 'inline-flex', alignItems: 'center', gap: '0.3rem', padding: '0.35rem 0.75rem', background: '#7C3AED', color: '#FFF', borderRadius: '6px', border: 'none', fontWeight: 700, cursor: 'pointer', fontSize: '0.8rem', opacity: gateActionId === item.id ? 0.6 : 1 }}
+                                >
+                                  <LogIn size={13} />
+                                  <span>Return</span>
                                 </button>
                               )}
                               <button

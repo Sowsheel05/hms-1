@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { Menu, Bell, LogOut, ChevronDown, LayoutDashboard } from 'lucide-react';
+import { Menu, Bell, LogOut, ChevronDown, LayoutDashboard, UserCircle } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 
 interface DashboardHeaderProps {
@@ -94,8 +94,10 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
             title="Click to go to Student Dashboard"
             style={{ cursor: 'pointer', display: 'flex', alignItems: 'center' }}
           >
-            <div className="avatar-circle">
-              {getInitials(user?.name)}
+            <div className="avatar-circle" style={{ overflow: 'hidden', padding: user?.profilePicture ? 0 : undefined }}>
+              {user?.profilePicture
+                ? <img src={user.profilePicture} alt={user.name || 'Profile'} style={{ width: '100%', height: '100%', objectFit: 'cover', borderRadius: '50%' }} />
+                : getInitials(user?.name)}
             </div>
             <div className="profile-text-desktop">
               <span className="profile-name">{user?.name || 'Student'}</span>
@@ -155,6 +157,17 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
               >
                 <LayoutDashboard size={16} />
                 <span>Student Dashboard</span>
+              </button>
+
+              <button
+                type="button"
+                role="menuitem"
+                onClick={() => { setProfileOpen(false); onNavigate('/profile'); }}
+                className="dropdown-signout-btn"
+                style={{ color: '#7C3AED', marginBottom: '4px' }}
+              >
+                <UserCircle size={16} />
+                <span>Edit Profile Picture</span>
               </button>
 
               <button

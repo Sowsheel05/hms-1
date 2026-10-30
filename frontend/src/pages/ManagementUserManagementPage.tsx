@@ -676,7 +676,7 @@ export const ManagementUserManagementPage: React.FC<ManagementUserManagementPage
                           {u.name.charAt(0).toUpperCase()}
                         </div>
                         <div>
-                          <div className="user-name-text">{u.name}</div>
+                          <div className={`user-name-text ${u.role === 'STUDENT' ? 'student-name-highlight' : ''}`}>{u.name}</div>
                           <div className="user-email-text">{u.email}</div>
                         </div>
                       </div>

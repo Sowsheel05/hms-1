@@ -126,7 +126,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
       <section className="welcome-banner-card" aria-label="Student Welcome">
         <div className="welcome-banner-main">
           <div className="welcome-text-group">
-            <h2 className="welcome-title">Hi {studentName},</h2>
+            <h2 className="welcome-title">Hi <span className="highlighted-student-name">{studentName}</span>,</h2>
             <p className="welcome-subtitle">Always stay updated with your hostel.</p>
           </div>
 

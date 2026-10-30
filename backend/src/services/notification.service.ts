@@ -15,6 +15,7 @@ export const VALID_NOTIFICATION_CATEGORIES = [
   'BIOMETRIC',
   'FEE',
   'DEVICE',
+  'REMINDER',
 ] as const;
 
 export type NotificationCategory = (typeof VALID_NOTIFICATION_CATEGORIES)[number];
@@ -333,7 +334,16 @@ export class NotificationService {
     }
 
     if (options.category && options.category !== 'ALL') {
-      whereClause.category = options.category.toUpperCase();
+      const cat = options.category.toUpperCase();
+      if (cat === 'REMINDER') {
+        whereClause.OR = [
+          { category: 'REMINDER' },
+          { title: { contains: 'Reminder', mode: 'insensitive' } },
+          { message: { contains: 'Reminder', mode: 'insensitive' } },
+        ];
+      } else {
+        whereClause.category = cat;
+      }
     }
 
     const [notifications, total, unreadCount] = await Promise.all([
@@ -599,7 +609,7 @@ export class NotificationService {
 
     // 4. Real-time Domain Event Dispatch AFTER Transaction Commit
     // Notify recipient students (direct SSE if count <= 50)
-    if (recipients.length <= 50) {
+    if (recipients.length <= 5000) {
       for (const r of recipients) {
         prisma.notification
           .count({ where: { studentId: r.id, isRead: false } })
