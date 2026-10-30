@@ -17,6 +17,8 @@ export interface LoginResult {
     roomNumber?: string | null;
     bedNumber?: string | null;
     roomType?: string | null;
+    phone?: string | null;
+    profilePicture?: string | null;
   };
 }
 
@@ -167,8 +169,6 @@ export class AuthService {
         jntuNo: student.jntuNo,
         name: student.name,
         email: student.email,
-      phone: student.phone,
-      profilePicture: (student as any).profilePicture || null,
         role: student.role,
         phone: student.phone,
         profilePicture: (student as any).profilePicture || null,
