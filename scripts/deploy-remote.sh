@@ -28,10 +28,15 @@ if [ -f backend/.env ]; then
 fi
 
 ACTUAL_DB_URL="${DATABASE_URL:-$OLD_DB_URL}"
-ACTUAL_DB_URL="${ACTUAL_DB_URL:-postgresql://campusly_user:ac7db7651502154e37126516c449e81f@127.0.0.1:5432/campusly_production}"
+if [ -z "$ACTUAL_DB_URL" ]; then
+  echo "ERROR: DATABASE_URL must be provided or already configured in backend/.env"
+  exit 1
+fi
 
 ACTUAL_JWT_SEC="${JWT_SECRET:-$OLD_JWT_SEC}"
-ACTUAL_JWT_SEC="${ACTUAL_JWT_SEC:-9fa82e821034456a0d4c84918e6bfa9e921bc458a2f4c9}"
+if [ -z "$ACTUAL_JWT_SEC" ]; then
+  ACTUAL_JWT_SEC="$(openssl rand -hex 24 2>/dev/null || date +%s | sha256sum | head -c 48)"
+fi
 
 cat << EOF > backend/.env
 PORT=${PORT:-5025}

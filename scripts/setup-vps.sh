@@ -11,7 +11,7 @@ APP_DIR="/var/www/campusly.thehps.in"
 APP_PORT="5025"
 DB_NAME="campusly_production"
 DB_USER="campusly_user"
-DB_PASS="ac7db7651502154e37126516c449e81f"
+DB_PASS="${DB_PASS:-$(openssl rand -hex 16 2>/dev/null || date +%s | sha256sum | head -c 32)}"
 REPO_URL="https://github.com/harsha-perfect-solutions/hms.git"
 SSH_PUBKEY="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAINIOmb5iPgw/ZIxIC4RiKmaslRyhchR7y3QTAhpRFR/4 github-actions-campusly-hms"
 
