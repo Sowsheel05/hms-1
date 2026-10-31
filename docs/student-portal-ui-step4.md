@@ -40,27 +40,27 @@ Key visual refinements implemented:
 
 ## 2. Components Refactored
 
-1. **[`frontend/src/pages/LeavesPage.tsx`](file:///d:/internship/hms/frontend/src/pages/LeavesPage.tsx):**
+1. **[`frontend/src/pages/LeavesPage.tsx`](frontend/src/pages/LeavesPage.tsx):**
    - Added `activeSection` state (`'LEAVES' | 'SUSPENSIONS'`).
    - Built segmented nav bar (`.student-segmented-nav`, `.student-segmented-btn`).
    - Added dedicated Hostel Suspensions view displaying active status banner, historical administrative order cards, and clean empty state.
    - Maintained all leave creation modals, date floor validations, and cancellation flows.
-2. **[`frontend/src/pages/NotificationsPage.tsx`](file:///d:/internship/hms/frontend/src/pages/NotificationsPage.tsx):**
+2. **[`frontend/src/pages/NotificationsPage.tsx`](frontend/src/pages/NotificationsPage.tsx):**
    - Introduced visual categories mapping (`All`, `Announcements`, `Reminders`, `Events`, `Alerts`, `General`).
    - Integrated category pill filters and visual badge tags.
-3. **[`frontend/src/pages/BiometricPage.tsx`](file:///d:/internship/hms/frontend/src/pages/BiometricPage.tsx):**
+3. **[`frontend/src/pages/BiometricPage.tsx`](frontend/src/pages/BiometricPage.tsx):**
    - Removed hundreds of lines of fragile inline styles (`style={{ ... }}`).
    - Replaced with consolidated design system classes.
-4. **[`backend/src/routes/leave.routes.ts`](file:///d:/internship/hms/backend/src/routes/leave.routes.ts):**
+4. **[`backend/src/routes/leave.routes.ts`](backend/src/routes/leave.routes.ts):**
    - Extended `GET /api/student/leaves` to include `suspensions: allSuspensions` for historical disciplinary review.
-5. **[`frontend/src/services/api.ts`](file:///d:/internship/hms/frontend/src/services/api.ts):**
+5. **[`frontend/src/services/api.ts`](frontend/src/services/api.ts):**
    - Updated `LeavesData` and `SuspensionInfo` interfaces to support historical suspensions with status flags.
 
 ---
 
 ## 3. CSS Changes
 
-Added comprehensive student portal classes and tokens to [`frontend/src/index.css`](file:///d:/internship/hms/frontend/src/index.css):
+Added comprehensive student portal classes and tokens to [`frontend/src/index.css`](frontend/src/index.css):
 - `.student-portal-page`: Max width 1320px, auto centered, clamp padding.
 - `.student-page-header`: Unified white surface, subtle border, flexible actions container.
 - `.student-page-title` & `.student-page-subtitle`: Clear typography hierarchy.

@@ -14,8 +14,8 @@
 - **Prepared By:** HPS Core Engineering Team & Alliance College Operations Team
 - **Target Environments:** Cloud Linux VPS (Production) / Local Standalone (Edge / Development)
 - **Current Lifecycle Status:** Production-Ready / Active Deployment
-- **Official PDF Deliverable:** [`docs/startup-project-documentation.pdf`](file:///d:/Scrap/HMS%20(2)/HMS/HMS/docs/startup-project-documentation.pdf)
-- **Interactive HTML Deliverable:** [`docs/startup-project-documentation.html`](file:///d:/Scrap/HMS%20(2)/HMS/HMS/docs/startup-project-documentation.html)
+- **Official PDF Deliverable:** [`docs/startup-project-documentation.pdf`](docs/startup-project-documentation.pdf)
+- **Interactive HTML Deliverable:** [`docs/startup-project-documentation.html`](docs/startup-project-documentation.html)
 
 ---
 
@@ -370,8 +370,8 @@ To make the codebase immediately understandable without getting lost in raw file
 ---
 
 ## 16. References & Separate Companion Documents
-- **Codebase Architecture & Structure Guide:** [`docs/codebase-architecture-and-structure-guide.html`](file:///d:/Scrap/HMS%20(2)/HMS/HMS/docs/codebase-architecture-and-structure-guide.html)
-- **Codebase Review & Audit Report:** [`docs/codebase-review-and-audit-report.html`](file:///d:/Scrap/HMS%20(2)/HMS/HMS/docs/codebase-review-and-audit-report.html)
-- **Fee Management Implementation Plan:** [`docs/fee-management-implementation-plan.md`](file:///d:/Scrap/HMS%20(2)/HMS/HMS/docs/fee-management-implementation-plan.md)
-- **VPS Deployment Scripts:** [`scripts/setup-vps.sh`](file:///d:/Scrap/HMS%20(2)/HMS/HMS/scripts/setup-vps.sh) & [`scripts/deploy-remote.sh`](file:///d:/Scrap/HMS%20(2)/HMS/HMS/scripts/deploy-remote.sh)
-- **Official System Documentation PDF:** [`docs/startup-project-documentation.pdf`](file:///d:/Scrap/HMS%20(2)/HMS/HMS/docs/startup-project-documentation.pdf)
+- **Codebase Architecture & Structure Guide:** [`docs/codebase-architecture-and-structure-guide.html`](docs/codebase-architecture-and-structure-guide.html)
+- **Codebase Review & Audit Report:** [`docs/codebase-review-and-audit-report.html`](docs/codebase-review-and-audit-report.html)
+- **Fee Management Implementation Plan:** [`docs/fee-management-implementation-plan.md`](docs/fee-management-implementation-plan.md)
+- **VPS Deployment Scripts:** [`scripts/setup-vps.sh`](scripts/setup-vps.sh) & [`scripts/deploy-remote.sh`](scripts/deploy-remote.sh)
+- **Official System Documentation PDF:** [`docs/startup-project-documentation.pdf`](docs/startup-project-documentation.pdf)

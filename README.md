@@ -2,8 +2,8 @@
 
 **Enterprise-Grade Multi-Portal Student Housing, Dining & Administration Platform**
 
-[![Version](https://img.shields.io/badge/version-1.1.0-blue.svg)](file:///d:/Scrap/HMS%20(2)/HMS/HMS/CHANGELOG.md)
-[![Status](https://img.shields.io/badge/status-active--production-green.svg)](file:///d:/Scrap/HMS%20(2)/HMS/HMS/docs/RELEASES.md)
+[![Version](https://img.shields.io/badge/version-1.1.0-blue.svg)](CHANGELOG.md)
+[![Status](https://img.shields.io/badge/status-active--production-green.svg)](docs/RELEASES.md)
 [![Node](https://img.shields.io/badge/node->=20.0.0-brightgreen.svg)](https://nodejs.org/)
 [![Database](https://img.shields.io/badge/database-PostgreSQL%2018-blue.svg)](https://www.postgresql.org/)
 [![Frontend](https://img.shields.io/badge/frontend-React%2019%20%2B%20Vite%206-61DAFB.svg)](https://react.dev/)
@@ -201,7 +201,7 @@ Access path: `/dashboard`, `/mess-tokens`, `/outing-requests`, etc.
 
 ## 🗄️ Database Architecture & Schema Models
 
-The database is built on **PostgreSQL** using **Prisma ORM**. The complete definition is in [schema.prisma](file:///d:/Scrap/HMS%20(2)/HMS/HMS/backend/prisma/schema.prisma).
+The database is built on **PostgreSQL** using **Prisma ORM**. The complete definition is in [schema.prisma](backend/prisma/schema.prisma).
 
 ```mermaid
 erDiagram
@@ -241,7 +241,7 @@ erDiagram
 2. **Management Login (`POST /api/management/auth/login`):** Authenticates administrative credentials. Restricts access exclusively to authorized management roles. Rejects student logins with `403 Forbidden`.
 
 ### 2. Hostel Scope Isolation Engine
-Implemented in [hostel-scope.utils.ts](file:///d:/Scrap/HMS%20(2)/HMS/HMS/backend/src/utils/hostel-scope.utils.ts):
+Implemented in [hostel-scope.utils.ts](backend/src/utils/hostel-scope.utils.ts):
 - A warden assigned to `Boys Hostel Block 1` automatically receives `hostelScope: 'BOYS'`.
 - All database queries for outings, room allocations, and student listings automatically inject scope filters:
   ```typescript
@@ -255,13 +255,13 @@ Implemented in [hostel-scope.utils.ts](file:///d:/Scrap/HMS%20(2)/HMS/HMS/backen
 - System Admins and Chief Wardens receive `hostelScope: 'ALL'`.
 
 ### 3. Rate Limiting & Brute Force Defense
-- Configured in [rate-limiter.ts](file:///d:/Scrap/HMS%20(2)/HMS/HMS/backend/src/middleware/rate-limiter.ts) using `express-rate-limit`. Protects login endpoints against credential stuffing.
+- Configured in [rate-limiter.ts](backend/src/middleware/rate-limiter.ts) using `express-rate-limit`. Protects login endpoints against credential stuffing.
 
 ---
 
 ## ⚡ Real-Time Server-Sent Events (SSE) Engine
 
-HMS implements a real-time event pipeline via [events.service.ts](file:///d:/Scrap/HMS%20(2)/HMS/HMS/backend/src/services/events.service.ts):
+HMS implements a real-time event pipeline via [events.service.ts](backend/src/services/events.service.ts):
 
 ```
 [Biometric Turnstile / Student App / Warden Action]
@@ -347,7 +347,7 @@ From the monorepo root directory:
 npm run dev
 ```
 
-The orchestrator ([start-dev.mjs](file:///d:/Scrap/HMS%20(2)/HMS/HMS/start-dev.mjs)) will automatically:
+The orchestrator ([start-dev.mjs](start-dev.mjs)) will automatically:
 1. Verify and clear ports `5001` and `3000`.
 2. Start the backend API at **http://localhost:5001**.
 3. Start the Vite React client at **http://localhost:3000**.
@@ -379,7 +379,7 @@ All accounts initialized by `prisma/seed.ts` use the default password: **`Passwo
 - **Operating System:** Ubuntu 24.04 LTS VPS
 - **Domain:** `campusly.thehps.in`
 - **Reverse Proxy:** Nginx with SSL via Let's Encrypt Certbot
-- **Process Manager:** PM2 running clustered processes via [ecosystem.config.cjs](file:///d:/Scrap/HMS%20(2)/HMS/HMS/ecosystem.config.cjs)
+- **Process Manager:** PM2 running clustered processes via [ecosystem.config.cjs](ecosystem.config.cjs)
 
 ### One-Click VPS Provisioning
 Run on a clean Ubuntu VPS:
@@ -393,7 +393,7 @@ Every push to branches `main` or `final` triggers `.github/workflows/deploy.yml`
 1. Validates TypeScript compilation across backend and frontend.
 2. Generates Prisma clients.
 3. Packages code archive and streams it over SSH to `/var/www/campusly.thehps.in`.
-4. Executes [deploy-remote.sh](file:///d:/Scrap/HMS%20(2)/HMS/HMS/scripts/deploy-remote.sh) for zero-downtime PM2 reload and health verification.
+4. Executes [deploy-remote.sh](scripts/deploy-remote.sh) for zero-downtime PM2 reload and health verification.
 
 ---
 
@@ -455,11 +455,11 @@ node run-all-regressions.cjs
 
 Detailed architectural specifications, printable audit reports, and release documentation are located in `docs/`:
 
-- 📄 **Codebase Architecture Guide (PDF):** [docs/codebase-architecture-and-structure-guide.pdf](file:///d:/Scrap/HMS%20(2)/HMS/HMS/docs/codebase-architecture-and-structure-guide.pdf)
-- 🌐 **Interactive Architecture Guide (HTML):** [docs/codebase-architecture-and-structure-guide.html](file:///d:/Scrap/HMS%20(2)/HMS/HMS/docs/codebase-architecture-and-structure-guide.html)
-- 📄 **Codebase Audit & Engineering Review (PDF):** [docs/codebase-review-and-audit-report.pdf](file:///d:/Scrap/HMS%20(2)/HMS/HMS/docs/codebase-review-and-audit-report.pdf)
-- 🌐 **Interactive Audit Report (HTML):** [docs/codebase-review-and-audit-report.html](file:///d:/Scrap/HMS%20(2)/HMS/HMS/docs/codebase-review-and-audit-report.html)
-- 📋 **Historical Release Notes:** [CHANGELOG.md](file:///d:/Scrap/HMS%20(2)/HMS/HMS/CHANGELOG.md)
+- 📄 **Codebase Architecture Guide (PDF):** [docs/codebase-architecture-and-structure-guide.pdf](docs/codebase-architecture-and-structure-guide.pdf)
+- 🌐 **Interactive Architecture Guide (HTML):** [docs/codebase-architecture-and-structure-guide.html](docs/codebase-architecture-and-structure-guide.html)
+- 📄 **Codebase Audit & Engineering Review (PDF):** [docs/codebase-review-and-audit-report.pdf](docs/codebase-review-and-audit-report.pdf)
+- 🌐 **Interactive Audit Report (HTML):** [docs/codebase-review-and-audit-report.html](docs/codebase-review-and-audit-report.html)
+- 📋 **Historical Release Notes:** [CHANGELOG.md](CHANGELOG.md)
 
 ---
 
