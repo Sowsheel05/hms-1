@@ -1,0 +1,1907 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Campusly HMS - Startup Project Documentation & UML Architecture</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #151b54;
+      --primary-light: #242f8c;
+      --accent: #2563eb;
+      --accent-light: #3b82f6;
+      --accent-subtle: #eff6ff;
+      --teal: #0d9488;
+      --teal-subtle: #f0fdfa;
+      --emerald: #059669;
+      --emerald-subtle: #ecfdf5;
+      --amber: #d97706;
+      --amber-subtle: #fffbeb;
+      --rose: #e11d48;
+      --rose-subtle: #fff1f2;
+      --slate-900: #0f172a;
+      --slate-800: #1e293b;
+      --slate-700: #334155;
+      --slate-600: #475569;
+      --slate-500: #64748b;
+      --slate-400: #94a3b8;
+      --slate-200: #e2e8f0;
+      --slate-100: #f1f5f9;
+      --slate-50: #f8fafc;
+      --white: #ffffff;
+      --border: #e2e8f0;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+
+    @page {
+      margin: 10mm 14mm;
+      size: A4 portrait;
+    }
+
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--slate-100);
+      color: var(--slate-800);
+      line-height: 1.6;
+      font-size: 13px;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .doc-page {
+      max-width: 1040px;
+      margin: 2rem auto;
+      background: var(--white);
+      border-radius: 14px;
+      box-shadow: 0 10px 30px -10px rgba(15, 23, 42, 0.1), 0 0 0 1px var(--slate-200);
+      padding: 3.5rem 4rem;
+    }
+
+    @media print {
+      body {
+        background: var(--white);
+        padding: 0;
+      }
+      .doc-page {
+        margin: 0 auto;
+        padding: 1.2rem 1.6rem;
+        box-shadow: none;
+        border-radius: 0;
+      }
+      .no-print {
+        display: none !important;
+      }
+      .page-break {
+        page-break-before: always;
+        break-before: page;
+      }
+      h2 {
+        page-break-after: avoid;
+        break-after: avoid;
+      }
+      table, .diagram-card, .module-box, .structure-card {
+        page-break-inside: avoid;
+        break-inside: avoid;
+      }
+    }
+
+    /* Action bar */
+    .action-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 2rem;
+      padding-bottom: 1.25rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .badge-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      padding: 0.35rem 0.85rem;
+      border-radius: 9999px;
+      background: var(--accent-subtle);
+      color: var(--accent);
+    }
+
+    .badge-emerald {
+      background: var(--emerald-subtle);
+      color: var(--emerald);
+    }
+
+    .badge-amber {
+      background: var(--amber-subtle);
+      color: var(--amber);
+    }
+
+    .print-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: var(--primary);
+      color: var(--white);
+      padding: 0.65rem 1.35rem;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.85rem;
+      cursor: pointer;
+      border: none;
+      transition: all 0.2s;
+    }
+
+    .print-btn:hover {
+      background: var(--primary-light);
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(21, 27, 84, 0.25);
+    }
+
+    /* Cover Page */
+    .cover-container {
+      min-height: 800px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 2rem 1rem 1.5rem 1rem;
+      border-bottom: 2px solid var(--border);
+      margin-bottom: 2.5rem;
+    }
+
+    .cover-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .cover-logo {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+    }
+
+    .logo-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, var(--primary) 0%, #312e81 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--white);
+      font-weight: 800;
+      font-size: 1.3rem;
+      box-shadow: 0 4px 10px rgba(21, 27, 84, 0.3);
+    }
+
+    .logo-text {
+      font-size: 1.4rem;
+      font-weight: 800;
+      color: var(--primary);
+      letter-spacing: -0.02em;
+    }
+
+    .cover-title-area {
+      margin: 4rem 0 2.5rem 0;
+    }
+
+    .cover-kicker {
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      margin-bottom: 0.85rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    .cover-kicker::before {
+      content: '';
+      display: inline-block;
+      width: 24px;
+      height: 3px;
+      background: var(--accent);
+      border-radius: 2px;
+    }
+
+    .cover-title {
+      font-size: 2.85rem;
+      line-height: 1.15;
+      font-weight: 800;
+      color: var(--primary);
+      letter-spacing: -0.03em;
+      margin-bottom: 1rem;
+    }
+
+    .cover-subtitle {
+      font-size: 1.25rem;
+      line-height: 1.45;
+      color: var(--slate-600);
+      font-weight: 500;
+      max-width: 780px;
+      margin-bottom: 2rem;
+    }
+
+    .cover-tags {
+      display: flex;
+      gap: 0.65rem;
+      flex-wrap: wrap;
+    }
+
+    .cover-tag {
+      background: var(--slate-100);
+      color: var(--slate-700);
+      padding: 0.4rem 0.85rem;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      font-weight: 600;
+      border: 1px solid var(--slate-200);
+    }
+
+    .cover-metadata-card {
+      background: var(--slate-50);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.5rem 1.75rem;
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1.25rem;
+    }
+
+    .meta-item {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .meta-label {
+      font-size: 0.725rem;
+      font-weight: 700;
+      color: var(--slate-500);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 0.3rem;
+    }
+
+    .meta-val {
+      font-size: 0.925rem;
+      font-weight: 700;
+      color: var(--slate-900);
+    }
+
+    /* Section Headings */
+    .section-title {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      font-size: 1.5rem;
+      font-weight: 800;
+      color: var(--primary);
+      letter-spacing: -0.02em;
+      margin-top: 2.5rem;
+      margin-bottom: 1.2rem;
+      padding-bottom: 0.5rem;
+      border-bottom: 2px solid var(--slate-100);
+    }
+
+    .section-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 30px;
+      height: 30px;
+      border-radius: 8px;
+      background: var(--primary);
+      color: var(--white);
+      font-size: 0.85rem;
+      font-weight: 800;
+    }
+
+    h3 {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: var(--slate-900);
+      margin: 1.5rem 0 0.65rem 0;
+    }
+
+    h4 {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--slate-800);
+      margin: 1.2rem 0 0.5rem 0;
+    }
+
+    p {
+      margin-bottom: 0.85rem;
+      color: var(--slate-700);
+    }
+
+    /* Metric Boxes & Callouts */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1rem;
+      margin: 1.25rem 0;
+    }
+
+    .metric-card {
+      background: var(--slate-50);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.15rem 1.35rem;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .metric-card::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      width: 4px;
+      background: var(--accent);
+    }
+
+    .metric-card.emerald::before { background: var(--emerald); }
+    .metric-card.amber::before { background: var(--amber); }
+    .metric-card.purple::before { background: #7c3aed; }
+
+    .metric-card .num {
+      font-size: 1.7rem;
+      font-weight: 800;
+      color: var(--slate-900);
+      line-height: 1.2;
+    }
+
+    .metric-card .label {
+      font-size: 0.775rem;
+      font-weight: 700;
+      color: var(--slate-600);
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      margin-top: 0.3rem;
+    }
+
+    .metric-card .sub {
+      font-size: 0.725rem;
+      color: var(--slate-500);
+      margin-top: 0.2rem;
+    }
+
+    /* Neat Diagrams */
+    .diagram-card {
+      background: var(--slate-50);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.5rem;
+      margin: 1.5rem 0;
+    }
+
+    .diagram-caption {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--slate-600);
+      text-align: center;
+      margin-top: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+    }
+
+    /* Tables */
+    .table-container {
+      overflow-x: auto;
+      margin: 1.15rem 0 1.5rem 0;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--white);
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 0.825rem;
+    }
+
+    thead th {
+      background: var(--slate-50);
+      padding: 0.7rem 0.9rem;
+      font-weight: 700;
+      color: var(--slate-800);
+      border-bottom: 2px solid var(--border);
+      text-transform: uppercase;
+      font-size: 0.725rem;
+      letter-spacing: 0.04em;
+    }
+
+    tbody td {
+      padding: 0.65rem 0.9rem;
+      border-bottom: 1px solid var(--border);
+      color: var(--slate-700);
+      vertical-align: top;
+    }
+
+    tbody tr:last-child td {
+      border-bottom: none;
+    }
+
+    tbody tr:hover {
+      background: #f8fafc;
+    }
+
+    /* Modules Card Grid */
+    .module-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 1.15rem;
+      margin: 1.25rem 0;
+    }
+
+    .module-box {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.15rem 1.25rem;
+      background: var(--white);
+      transition: all 0.2s;
+    }
+
+    .module-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.5rem;
+    }
+
+    .module-title {
+      font-size: 0.925rem;
+      font-weight: 700;
+      color: var(--primary);
+    }
+
+    .module-tag {
+      font-size: 0.675rem;
+      font-weight: 700;
+      padding: 0.2rem 0.55rem;
+      border-radius: 4px;
+      background: var(--slate-100);
+      color: var(--slate-700);
+    }
+
+    .module-desc {
+      font-size: 0.775rem;
+      color: var(--slate-600);
+      margin-bottom: 0.55rem;
+    }
+
+    .module-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+    }
+
+    .module-list li {
+      font-size: 0.75rem;
+      color: var(--slate-700);
+      margin-bottom: 0.3rem;
+      display: flex;
+      align-items: flex-start;
+      gap: 0.4rem;
+    }
+
+    .module-list li::before {
+      content: '•';
+      color: var(--accent);
+      font-weight: bold;
+    }
+
+    /* Modern Architecture & Structure Cards */
+    .structure-card-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1.25rem;
+      margin: 1.25rem 0;
+    }
+
+    .structure-card {
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      background: var(--white);
+      overflow: hidden;
+      box-shadow: 0 2px 6px rgba(15, 23, 42, 0.04);
+    }
+
+    .structure-card-header {
+      padding: 0.75rem 1.1rem;
+      background: var(--slate-900);
+      color: var(--white);
+      font-weight: 700;
+      font-size: 0.85rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .structure-card-header.frontend {
+      background: #1e3a8a;
+    }
+
+    .structure-card-header.backend {
+      background: #151b54;
+    }
+
+    .structure-card-body {
+      padding: 1rem 1.1rem;
+    }
+
+    .structure-folder-item {
+      margin-bottom: 0.85rem;
+      padding-bottom: 0.65rem;
+      border-bottom: 1px dashed var(--slate-200);
+    }
+
+    .structure-folder-item:last-child {
+      margin-bottom: 0;
+      padding-bottom: 0;
+      border-bottom: none;
+    }
+
+    .folder-badge {
+      display: inline-block;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--accent);
+      background: var(--accent-subtle);
+      padding: 0.2rem 0.5rem;
+      border-radius: 4px;
+      margin-bottom: 0.3rem;
+    }
+
+    .folder-desc {
+      font-size: 0.75rem;
+      color: var(--slate-600);
+      line-height: 1.45;
+    }
+
+    .callout {
+      border-left: 4px solid var(--accent);
+      background: var(--accent-subtle);
+      padding: 0.9rem 1.15rem;
+      border-radius: 0 8px 8px 0;
+      margin: 1.15rem 0;
+      font-size: 0.8rem;
+    }
+
+    .callout-title {
+      font-weight: 700;
+      color: var(--primary);
+      margin-bottom: 0.2rem;
+    }
+
+    .callout.emerald {
+      border-color: var(--emerald);
+      background: var(--emerald-subtle);
+    }
+
+    .callout.emerald .callout-title {
+      color: #065f46;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="doc-page">
+
+    <!-- Top Action Bar for PDF Generation -->
+    <div class="action-bar no-print">
+      <div style="display: flex; align-items: center; gap: 0.75rem;">
+        <span class="badge-pill">Enterprise Startup Whitepaper</span>
+        <span style="font-size: 0.85rem; color: var(--slate-500); font-weight: 600;">Alliance College of Management & Harsha Perfect Solutions</span>
+      </div>
+      <button onclick="window.print()" class="print-btn">
+        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2m-12 0v4h12v-4M6 14h12"/></svg>
+        Print / Save as PDF
+      </button>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- 1. COVER PAGE                                                       -->
+    <!-- =================================================================== -->
+    <div class="cover-container">
+      <div class="cover-header">
+        <div class="cover-logo">
+          <div class="logo-icon">C</div>
+          <div>
+            <div class="logo-text">Campusly HMS</div>
+            <div style="font-size: 0.75rem; color: var(--slate-500); font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;">Hostel & Campus Living OS</div>
+          </div>
+        </div>
+        <span class="badge-pill badge-emerald">Production Ready • v1.2.0</span>
+      </div>
+
+      <div class="cover-title-area">
+        <div class="cover-kicker">Startup Engineering & Architecture Whitepaper</div>
+        <h1 class="cover-title">Full Project Documentation & UML Architecture</h1>
+        <p class="cover-subtitle">
+          An authoritative engineering manual, UML technical blueprint, modular project structure guide, and startup operations reference for residential campus management.
+        </p>
+
+        <div class="cover-tags">
+          <span class="cover-tag">UML Use Case Model</span>
+          <span class="cover-tag">UML Class Model</span>
+          <span class="cover-tag">UML Sequence Model</span>
+          <span class="cover-tag">Node.js / Express</span>
+          <span class="cover-tag">React 18 / Vite</span>
+          <span class="cover-tag">Prisma ORM</span>
+          <span class="cover-tag">Server-Sent Events</span>
+        </div>
+      </div>
+
+      <div class="cover-metadata-card">
+        <div class="meta-item">
+          <span class="meta-label">Project Name</span>
+          <span class="meta-val">Campusly HMS</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">Software Version</span>
+          <span class="meta-val">v1.2.0 (Stable)</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">Document Version</span>
+          <span class="meta-val">v1.2.0 (UML Edition)</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">Prepared By</span>
+          <span class="meta-val">HPS Core Team</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">Client Institution</span>
+          <span class="meta-val">Alliance College</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">Target Environment</span>
+          <span class="meta-val">VPS / Cloud Linux</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">Current Status</span>
+          <span class="meta-val" style="color: var(--emerald);">Active Production</span>
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">Last Updated</span>
+          <span class="meta-val">October 30, 2026</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="page-break"></div>
+
+    <!-- =================================================================== -->
+    <!-- 2. PROJECT SUMMARY                                                  -->
+    <!-- =================================================================== -->
+    <h2 class="section-title"><span class="section-num">2</span> Project Summary</h2>
+    
+    <p>
+      <strong>Campusly HMS</strong> is an all-in-one, enterprise-grade Hostel and Campus Living Management Platform built specifically for higher-education colleges, technical universities, and student residential campuses. It seamlessly unifies student room allocations, gate security passes, mess dining tokens, disciplinary and leave workflows, academic fee collection, and real-time administrative communications into one unified, responsive platform.
+    </p>
+
+    <div class="metrics-grid">
+      <div class="metric-card">
+        <div class="num">94+</div>
+        <div class="label">Students Managed</div>
+        <div class="sub">Across 4 major hostel blocks</div>
+      </div>
+      <div class="metric-card emerald">
+        <div class="num">100%</div>
+        <div class="label">Fee Ledger Visibility</div>
+        <div class="sub">Real-time payment tracking & dues</div>
+      </div>
+      <div class="metric-card amber">
+        <div class="num">4-Way</div>
+        <div class="label">Mess Kitchen Reconciliation</div>
+        <div class="sub">Zero-wastage indent forecasting</div>
+      </div>
+      <div class="metric-card purple">
+        <div class="num">&lt;25ms</div>
+        <div class="label">SSE Event Latency</div>
+        <div class="sub">Instant warden & student synchronization</div>
+      </div>
+    </div>
+
+    <h3>Target User Personas</h3>
+    <div class="table-container">
+      <table>
+        <thead>
+          <tr>
+            <th>User Role</th>
+            <th>Primary Access Portal</th>
+            <th>Core Responsibilities & Value Delivered</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Student Residents</strong></td>
+            <td>Student Self-Service Portal</td>
+            <td>Digital room status, QR mess token redemption, mobile outing/leave requests, instant fee ledger balance, and broadcast alerts.</td>
+          </tr>
+          <tr>
+            <td><strong>Hostel Wardens</strong></td>
+            <td>Warden Management Console</td>
+            <td>Real-time roll-call attendance, approving/rejecting transit requests, room inspection logs, and disciplinary tracking.</td>
+          </tr>
+          <tr>
+            <td><strong>Chief Wardens</strong></td>
+            <td>Supervisory Console</td>
+            <td>Campus-wide occupancy auditing, inter-block transfers, security escalations, and incident approvals.</td>
+          </tr>
+          <tr>
+            <td><strong>Finance & Office Staff</strong></td>
+            <td>Fee Accounting Console</td>
+            <td>Academic fee structures, offline/online collections (UPI/SBI Collect), fine assessments, extra fees, and Excel reconciliation.</td>
+          </tr>
+          <tr>
+            <td><strong>System Administrators</strong></td>
+            <td>Chief Admin Console</td>
+            <td>College configuration, user access provisioning, security role assignment, audit logs, and system diagnostics.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- 3. BUSINESS CONTEXT                                                 -->
+    <!-- =================================================================== -->
+    <h2 class="section-title"><span class="section-num">3</span> Business Context & Problem Solved</h2>
+
+    <p>
+      Higher education residential facilities historically suffer from fragmented, manual operations: physical paper logbooks at the hostel security gate, disconnected Excel spreadsheets for fee accounting, unmonitored meal production resulting in massive food wastage, and lack of real-time visibility for parents and administrators.
+    </p>
+
+    <div class="module-grid">
+      <div class="module-box" style="border-left: 3px solid var(--rose);">
+        <div class="module-header">
+          <span class="module-title" style="color: var(--rose);">The Legacy Challenge</span>
+          <span class="module-tag" style="background: var(--rose-subtle); color: var(--rose);">Pre-Campusly</span>
+        </div>
+        <ul class="module-list">
+          <li><strong>Gate Pass Vulnerabilities:</strong> Paper register logs get lost; lack of biometric timestamping permits proxy exits.</li>
+          <li><strong>Mess Budget Wastage:</strong> Fixed meal preparation estimates without dynamic token cut-offs lead to 20–35% food waste daily.</li>
+          <li><strong>Fee Revenue Leakage:</strong> Disjointed payment tracking across bank challans, cash receipts, and counter slips leads to uncollected arrears.</li>
+          <li><strong>Parental Anxiety:</strong> Absence of real-time SMS/email alerts when students leave campus during evening hours.</li>
+        </ul>
+      </div>
+
+      <div class="module-box" style="border-left: 3px solid var(--emerald);">
+        <div class="module-header">
+          <span class="module-title" style="color: var(--emerald);">The Campusly Solution</span>
+          <span class="module-tag" style="background: var(--emerald-subtle); color: var(--emerald);">Business Impact</span>
+        </div>
+        <ul class="module-list">
+          <li><strong>Automated Digital Clearance:</strong> Multi-tiered approval workflow (Student &rarr; Warden &rarr; Security Gate QR scan).</li>
+          <li><strong>Just-In-Time Mess Indents:</strong> Dynamic token booking with strict cutoff rules reduces mess catering costs by ~18%.</li>
+          <li><strong>Authoritative Financial Ledger:</strong> Single source of truth for total fee, payments, due balances, and instant receipts.</li>
+          <li><strong>Real-time Telemetry:</strong> Instant push notifications via Server-Sent Events (SSE) across active admin desks.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="page-break"></div>
+
+    <!-- =================================================================== -->
+    <!-- 4. SYSTEM OVERVIEW & UML USE CASE DIAGRAM                          -->
+    <!-- =================================================================== -->
+    <h2 class="section-title"><span class="section-num">4</span> System Overview & UML Use Case Model</h2>
+
+    <p>
+      The functional boundary of Campusly HMS is defined by distinct actor interactions. Below is the authoritative <strong>UML Use Case Diagram</strong> capturing the permissions and operations executed by Students, Wardens, Finance Officers, and System Administrators:
+    </p>
+
+    <!-- UML Use Case Diagram SVG -->
+    <div class="diagram-card">
+      <svg viewBox="0 0 880 430" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" style="font-family: 'Plus Jakarta Sans', sans-serif;">
+        <!-- Background -->
+        <rect width="880" height="430" rx="8" fill="#f8fafc" stroke="#e2e8f0"/>
+
+        <!-- System Boundary Box -->
+        <rect x="230" y="25" width="430" height="385" rx="8" fill="#ffffff" stroke="#151b54" stroke-width="2" stroke-dasharray="6,4"/>
+        <rect x="230" y="25" width="430" height="28" rx="8" fill="#151b54"/>
+        <text x="445" y="44" fill="#ffffff" font-size="11" font-weight="700" text-anchor="middle">CAMPUSLY HMS - SYSTEM BOUNDARY</text>
+
+        <!-- Left Actors: Student & Warden -->
+        <!-- Student Actor -->
+        <circle cx="90" cy="95" r="14" fill="#eff6ff" stroke="#2563eb" stroke-width="2"/>
+        <line x1="90" y1="109" x2="90" y2="140" stroke="#2563eb" stroke-width="2"/>
+        <line x1="70" y1="120" x2="110" y2="120" stroke="#2563eb" stroke-width="2"/>
+        <line x1="90" y1="140" x2="75" y2="165" stroke="#2563eb" stroke-width="2"/>
+        <line x1="90" y1="140" x2="105" y2="165" stroke="#2563eb" stroke-width="2"/>
+        <text x="90" y="185" fill="#1e3a8a" font-size="11" font-weight="700" text-anchor="middle">&laquo;Actor&raquo;</text>
+        <text x="90" y="200" fill="#0f172a" font-size="11" font-weight="800" text-anchor="middle">Student Resident</text>
+
+        <!-- Warden Actor -->
+        <circle cx="90" cy="275" r="14" fill="#eff6ff" stroke="#151b54" stroke-width="2"/>
+        <line x1="90" y1="289" x2="90" y2="320" stroke="#151b54" stroke-width="2"/>
+        <line x1="70" y1="300" x2="110" y2="300" stroke="#151b54" stroke-width="2"/>
+        <line x1="90" y1="320" x2="75" y2="345" stroke="#151b54" stroke-width="2"/>
+        <line x1="90" y1="320" x2="105" y2="345" stroke="#151b54" stroke-width="2"/>
+        <text x="90" y="365" fill="#151b54" font-size="11" font-weight="700" text-anchor="middle">&laquo;Actor&raquo;</text>
+        <text x="90" y="380" fill="#0f172a" font-size="11" font-weight="800" text-anchor="middle">Hostel Warden</text>
+
+        <!-- Right Actors: Finance & Admin -->
+        <!-- Finance Staff Actor -->
+        <circle cx="780" cy="115" r="14" fill="#ecfdf5" stroke="#059669" stroke-width="2"/>
+        <line x1="780" y1="129" x2="780" y2="160" stroke="#059669" stroke-width="2"/>
+        <line x1="760" y1="140" x2="800" y2="140" stroke="#059669" stroke-width="2"/>
+        <line x1="780" y1="160" x2="765" y2="185" stroke="#059669" stroke-width="2"/>
+        <line x1="780" y1="160" x2="795" y2="185" stroke="#059669" stroke-width="2"/>
+        <text x="780" y="205" fill="#047857" font-size="11" font-weight="700" text-anchor="middle">&laquo;Actor&raquo;</text>
+        <text x="780" y="220" fill="#0f172a" font-size="11" font-weight="800" text-anchor="middle">Finance / Office</text>
+
+        <!-- System Admin Actor -->
+        <circle cx="780" cy="275" r="14" fill="#fff1f2" stroke="#e11d48" stroke-width="2"/>
+        <line x1="780" y1="289" x2="780" y2="320" stroke="#e11d48" stroke-width="2"/>
+        <line x1="760" y1="300" x2="800" y2="300" stroke="#e11d48" stroke-width="2"/>
+        <line x1="780" y1="320" x2="765" y2="345" stroke="#e11d48" stroke-width="2"/>
+        <line x1="780" y1="320" x2="795" y2="345" stroke="#e11d48" stroke-width="2"/>
+        <text x="780" y="365" fill="#be123c" font-size="11" font-weight="700" text-anchor="middle">&laquo;Actor&raquo;</text>
+        <text x="780" y="380" fill="#0f172a" font-size="11" font-weight="800" text-anchor="middle">Chief Administrator</text>
+
+        <!-- Use Cases (Ellipses) inside boundary -->
+        <!-- UC 1: Login -->
+        <ellipse cx="445" cy="75" rx="90" ry="16" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5"/>
+        <text x="445" y="79" fill="#1e3a8a" font-size="10.5" font-weight="600" text-anchor="middle">UC-01: Authenticate & Login</text>
+
+        <!-- UC 2: Room Status -->
+        <ellipse cx="340" cy="120" rx="95" ry="16" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+        <text x="340" y="124" fill="#1e293b" font-size="10" font-weight="600" text-anchor="middle">UC-02: View Room & Bed</text>
+
+        <!-- UC 3: Mess Tokens -->
+        <ellipse cx="340" cy="165" rx="95" ry="16" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+        <text x="340" y="169" fill="#1e293b" font-size="10" font-weight="600" text-anchor="middle">UC-03: Book Mess QR Token</text>
+
+        <!-- UC 4: Outing Pass -->
+        <ellipse cx="350" cy="210" rx="100" ry="16" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5"/>
+        <text x="350" y="214" fill="#1e3a8a" font-size="10" font-weight="700" text-anchor="middle">UC-04: Request Outing Pass</text>
+
+        <!-- UC 5: Approve Outings -->
+        <ellipse cx="350" cy="260" rx="100" ry="16" fill="#fef3c7" stroke="#f59e0b" stroke-width="1.5"/>
+        <text x="350" y="264" fill="#92400e" font-size="10" font-weight="700" text-anchor="middle">UC-05: Approve / Reject Outing</text>
+
+        <!-- UC 6: Roll Call -->
+        <ellipse cx="350" cy="310" rx="100" ry="16" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+        <text x="350" y="314" fill="#1e293b" font-size="10" font-weight="600" text-anchor="middle">UC-06: Mark Room Roll-Call</text>
+
+        <!-- UC 7: Fee Collection -->
+        <ellipse cx="545" cy="130" rx="95" ry="16" fill="#ecfdf5" stroke="#10b981" stroke-width="1.5"/>
+        <text x="545" y="134" fill="#065f46" font-size="10" font-weight="700" text-anchor="middle">UC-07: Collect & Record Fee</text>
+
+        <!-- UC 8: View Fee Ledger -->
+        <ellipse cx="545" cy="180" rx="95" ry="16" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+        <text x="545" y="184" fill="#1e293b" font-size="10" font-weight="600" text-anchor="middle">UC-08: View Balance & Receipts</text>
+
+        <!-- UC 9: User Management -->
+        <ellipse cx="545" cy="245" rx="95" ry="16" fill="#fff1f2" stroke="#e11d48" stroke-width="1.5"/>
+        <text x="545" y="249" fill="#9f1239" font-size="10" font-weight="600" text-anchor="middle">UC-09: Provision Users & Roles</text>
+
+        <!-- UC 10: Hostel Admissions -->
+        <ellipse cx="545" cy="295" rx="95" ry="16" fill="#f8fafc" stroke="#cbd5e1" stroke-width="1.5"/>
+        <text x="545" y="299" fill="#1e293b" font-size="10" font-weight="600" text-anchor="middle">UC-10: Allocate Bed to Candidate</text>
+
+        <!-- UC 11: Real-time Telemetry -->
+        <ellipse cx="445" cy="355" rx="105" ry="17" fill="#151b54" stroke="#3b82f6" stroke-width="1.5"/>
+        <text x="445" y="359" fill="#ffffff" font-size="10" font-weight="700" text-anchor="middle">UC-11: Stream SSE Telemetry</text>
+
+        <!-- Association Lines -->
+        <!-- Student Lines -->
+        <line x1="120" y1="110" x2="355" y2="78" stroke="#3b82f6" stroke-width="1.2"/>
+        <line x1="120" y1="125" x2="245" y2="120" stroke="#3b82f6" stroke-width="1.2"/>
+        <line x1="120" y1="135" x2="245" y2="165" stroke="#3b82f6" stroke-width="1.2"/>
+        <line x1="120" y1="145" x2="250" y2="210" stroke="#3b82f6" stroke-width="1.5"/>
+        <line x1="120" y1="155" x2="450" y2="180" stroke="#3b82f6" stroke-width="1.2"/>
+
+        <!-- Warden Lines -->
+        <line x1="120" y1="285" x2="355" y2="78" stroke="#151b54" stroke-width="1.2"/>
+        <line x1="120" y1="300" x2="250" y2="260" stroke="#151b54" stroke-width="1.5"/>
+        <line x1="120" y1="315" x2="250" y2="310" stroke="#151b54" stroke-width="1.2"/>
+        <line x1="120" y1="330" x2="340" y2="355" stroke="#151b54" stroke-width="1.2"/>
+
+        <!-- Finance Lines -->
+        <line x1="750" y1="135" x2="535" y2="78" stroke="#059669" stroke-width="1.2"/>
+        <line x1="750" y1="145" x2="640" y2="130" stroke="#059669" stroke-width="1.5"/>
+        <line x1="750" y1="155" x2="640" y2="180" stroke="#059669" stroke-width="1.2"/>
+
+        <!-- Admin Lines -->
+        <line x1="750" y1="295" x2="535" y2="78" stroke="#e11d48" stroke-width="1.2"/>
+        <line x1="750" y1="305" x2="640" y2="245" stroke="#e11d48" stroke-width="1.5"/>
+        <line x1="750" y1="315" x2="640" y2="295" stroke="#e11d48" stroke-width="1.2"/>
+        <line x1="750" y1="325" x2="550" y2="355" stroke="#e11d48" stroke-width="1.2"/>
+      </svg>
+      <div class="diagram-caption">Figure 4.1: UML Use Case Diagram - Primary Actors & Functional System Boundary</div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- 5. TECHNOLOGY STACK                                                 -->
+    <!-- =================================================================== -->
+    <h2 class="section-title"><span class="section-num">5</span> Technology Stack & Architecture Rationale</h2>
+
+    <div class="table-container">
+      <table>
+        <thead>
+          <tr>
+            <th>Layer</th>
+            <th>Technology Chosen</th>
+            <th>Core Libraries / Tools</th>
+            <th>Architectural Justification</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Frontend</strong></td>
+            <td>React 18 (TypeScript) + Vite</td>
+            <td>Lucide Icons, Native Responsive CSS, SheetJS</td>
+            <td>Blazing-fast hot module replacement, 8.4s production compilation, complete end-to-end type safety, zero bloat, mobile-first design.</td>
+          </tr>
+          <tr>
+            <td><strong>Backend</strong></td>
+            <td>Node.js & Express.js (TS)</td>
+            <td>express-rate-limit, cors, dotenv, bcryptjs, jsonwebtoken</td>
+            <td>Asynchronous non-blocking event-driven loop ideal for handling simultaneous biometric turnstiles and live SSE client streams with tiny memory footprint.</td>
+          </tr>
+          <tr>
+            <td><strong>ORM & Persistence</strong></td>
+            <td>Prisma ORM (v5.x)</td>
+            <td>Prisma Client, Prisma Schema, Auto Migrations</td>
+            <td>Type-safe database generation eliminates SQL injection and runtime errors. Effortless portability between SQLite (local) and PostgreSQL (production).</td>
+          </tr>
+          <tr>
+            <td><strong>Real-Time Engine</strong></td>
+            <td>Server-Sent Events (SSE)</td>
+            <td>Native HTTP streams, auto-reconnect, 25s ping</td>
+            <td>Far lighter than heavy bi-directional WebSockets; traverses institutional enterprise firewalls effortlessly without protocol upgrade failures.</td>
+          </tr>
+          <tr>
+            <td><strong>Deployment & Host</strong></td>
+            <td>Ubuntu Linux VPS + Nginx</td>
+            <td>PM2 Process Manager, SSL Let's Encrypt Certbot</td>
+            <td>Battle-tested reverse proxy, zero-downtime rolling process reloads, automatic SSL renewals, and high concurrent HTTP/2 throughput.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="page-break"></div>
+
+    <!-- =================================================================== -->
+    <!-- 6. MAJOR SYSTEM MODULES                                             -->
+    <!-- =================================================================== -->
+    <h2 class="section-title"><span class="section-num">6</span> Major System Modules & Responsibilities</h2>
+
+    <div class="module-grid">
+      <!-- 1. Auth -->
+      <div class="module-box">
+        <div class="module-header">
+          <span class="module-title">1. Authentication & RBAC Engine</span>
+          <span class="module-tag">Core Security</span>
+        </div>
+        <p class="module-desc">Governs perimeter defense, multi-tenant college context, and granular role enforcement.</p>
+        <ul class="module-list">
+          <li>Unified login routing based on JNTU No. vs. staff username.</li>
+          <li>Rate limiting (10 attempts / 15 mins) preventing credential stuffing.</li>
+          <li>Cryptographic password hashing via bcrypt (salt rounds: 10).</li>
+          <li>Roles: STUDENT, WARDEN_BOYS, WARDEN_GIRLS, OFFICE_STAFF, ADMIN.</li>
+        </ul>
+      </div>
+
+      <!-- 2. Room & Bed -->
+      <div class="module-box">
+        <div class="module-header">
+          <span class="module-title">2. Block, Floor & Bed Inventory</span>
+          <span class="module-tag">Facility Engine</span>
+        </div>
+        <p class="module-desc">Real-time room occupancy, bed allocation, and asset tracking across blocks.</p>
+        <ul class="module-list">
+          <li>Visual room grids with AC / Non-AC and capacity classifications.</li>
+          <li>Atomic bed allocation locks preventing double-booking race conditions.</li>
+          <li>Vacant bed discovery, floor-wise occupancy percentages.</li>
+          <li>Inter-block and inter-room student transfer workflows.</li>
+        </ul>
+      </div>
+
+      <!-- 3. Mess -->
+      <div class="module-box">
+        <div class="module-header">
+          <span class="module-title">3. Mess & Dynamic Token System</span>
+          <span class="module-tag">Dining Ops</span>
+        </div>
+        <p class="module-desc">Automates daily dining tokens, meal cut-off thresholds, and kitchen attendance.</p>
+        <ul class="module-list">
+          <li>Daily meal tokens: Breakfast, Lunch, Snacks, Dinner with QR codes.</li>
+          <li>Dynamic booking cut-off rules preventing same-day food wastage.</li>
+          <li>4-Way reporting (Total Strength, Tokens Booked, Attended, Absent).</li>
+          <li>Guest meal billing and biometric turnstile integration.</li>
+        </ul>
+      </div>
+
+      <!-- 4. Outing & Transit -->
+      <div class="module-box">
+        <div class="module-header">
+          <span class="module-title">4. Outing & Transit Security</span>
+          <span class="module-tag">Campus Safety</span>
+        </div>
+        <p class="module-desc">Controls physical student exits, return checks, and automated warden approvals.</p>
+        <ul class="module-list">
+          <li>Monthly outing quota tracking (e.g., maximum 5 outings/month).</li>
+          <li>Warden verification with emergency contact display.</li>
+          <li>Digital gate pass generation with dynamic security QR code.</li>
+          <li>Outing log history with biometric gate entry/exit timestamps.</li>
+        </ul>
+      </div>
+
+      <!-- 5. Leave -->
+      <div class="module-box">
+        <div class="module-header">
+          <span class="module-title">5. Leave & Suspension Engine</span>
+          <span class="module-tag">Disciplinary</span>
+        </div>
+        <p class="module-desc">Multi-day student leave applications, parental consent records, and disciplinary holds.</p>
+        <ul class="module-list">
+          <li>Leave application lifecycle (PENDING &rarr; APPROVED / REJECTED).</li>
+          <li>Automatic room hold during approved extended leave periods.</li>
+          <li>Parent notification dispatch on departure and return.</li>
+          <li>Academic detention badges and disciplinary suspension flags.</li>
+        </ul>
+      </div>
+
+      <!-- 6. Fee Engine -->
+      <div class="module-box">
+        <div class="module-header">
+          <span class="module-title">6. Fee Structure & Collection Ledger</span>
+          <span class="module-tag">Finance & Billing</span>
+        </div>
+        <p class="module-desc">Authoritative billing engine supporting itemized fees, dues, and payment recording.</p>
+        <ul class="module-list">
+          <li>Academic year fee structures (Mess, Caution Deposit, Maintenance).</li>
+          <li>Dual-view responsive ledger (**Cards View** on mobile, **Table** on desktop).</li>
+          <li>Payment collection modal: UPI (PhonePe/GPay), Cheque, SBI Collect.</li>
+          <li>Itemized fee breakdown, excess payment tracking, and refund actions.</li>
+        </ul>
+      </div>
+
+      <!-- 7. SSE Engine -->
+      <div class="module-box">
+        <div class="module-header">
+          <span class="module-title">7. Real-Time SSE Event Hub</span>
+          <span class="module-tag">Streaming Telemetry</span>
+        </div>
+        <p class="module-desc">Live event distribution engine powering live updates without manual page reloads.</p>
+        <ul class="module-list">
+          <li>Dual SSE channels: `/api/management/events-stream` & `/api/student/events`.</li>
+          <li>Event topics: OUTING_REQUEST_CREATED, FEE_PAYMENT_COLLECTED, etc.</li>
+          <li>Automatic 25-second heartbeat keeping connections alive.</li>
+          <li>Targeted student scoping or global management broadcasting.</li>
+        </ul>
+      </div>
+
+      <!-- 8. Admissions -->
+      <div class="module-box">
+        <div class="module-header">
+          <span class="module-title">8. Hostel Admissions & Applications</span>
+          <span class="module-tag">Onboarding</span>
+        </div>
+        <p class="module-desc">Digital admission intake, document verification, and direct bed allocation pipeline.</p>
+        <ul class="module-list">
+          <li>Student hostel admission application form with preference capture.</li>
+          <li>Admin verification queue with document auditing.</li>
+          <li>Single-click transition from APPROVED application to Bed Allocation.</li>
+          <li>Automated initial fee invoice generation upon allocation.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="page-break"></div>
+
+    <!-- =================================================================== -->
+    <!-- 7. SYSTEM WORKFLOW & UML SEQUENCE DIAGRAM                           -->
+    <!-- =================================================================== -->
+    <h2 class="section-title"><span class="section-num">7</span> System Workflow & UML Sequence Diagram</h2>
+
+    <p>
+      The end-to-end operation of Campusly HMS relies on coordinated state transitions. Below is the <strong>UML Sequence Diagram</strong> representing the critical security and clearance lifecycle: Outing Request Submission, Warden SSE Push Approval, Digital Gate Pass Generation, and Biometric Turnstile Passage:
+    </p>
+
+    <!-- UML Sequence Diagram SVG -->
+    <div class="diagram-card">
+      <svg viewBox="0 0 880 430" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" style="font-family: 'Plus Jakarta Sans', sans-serif;">
+        <rect width="880" height="430" rx="8" fill="#f8fafc" stroke="#e2e8f0"/>
+
+        <!-- Lifelines Header Boxes -->
+        <!-- 1. Student -->
+        <rect x="25" y="20" width="115" height="34" rx="6" fill="#1e3a8a"/>
+        <text x="82" y="41" fill="#ffffff" font-size="10.5" font-weight="700" text-anchor="middle">:Student (App)</text>
+        <line x1="82" y1="54" x2="82" y2="395" stroke="#94a3b8" stroke-dasharray="4,4"/>
+
+        <!-- 2. Frontend SPA -->
+        <rect x="170" y="20" width="115" height="34" rx="6" fill="#0f172a"/>
+        <text x="227" y="41" fill="#ffffff" font-size="10.5" font-weight="700" text-anchor="middle">:Frontend SPA</text>
+        <line x1="227" y1="54" x2="227" y2="395" stroke="#94a3b8" stroke-dasharray="4,4"/>
+
+        <!-- 3. Backend API -->
+        <rect x="315" y="20" width="125" height="34" rx="6" fill="#151b54"/>
+        <text x="377" y="41" fill="#ffffff" font-size="10.5" font-weight="700" text-anchor="middle">:Express API (:5001)</text>
+        <line x1="377" y1="54" x2="377" y2="395" stroke="#94a3b8" stroke-dasharray="4,4"/>
+
+        <!-- 4. Prisma / DB -->
+        <rect x="470" y="20" width="115" height="34" rx="6" fill="#065f46"/>
+        <text x="527" y="41" fill="#ffffff" font-size="10.5" font-weight="700" text-anchor="middle">:Prisma / DB</text>
+        <line x1="527" y1="54" x2="527" y2="395" stroke="#94a3b8" stroke-dasharray="4,4"/>
+
+        <!-- 5. Warden Console -->
+        <rect x="615" y="20" width="125" height="34" rx="6" fill="#b45309"/>
+        <text x="677" y="41" fill="#ffffff" font-size="10.5" font-weight="700" text-anchor="middle">:Warden Console</text>
+        <line x1="677" y1="54" x2="677" y2="395" stroke="#94a3b8" stroke-dasharray="4,4"/>
+
+        <!-- 6. IoT Turnstile -->
+        <rect x="765" y="20" width="100" height="34" rx="6" fill="#475569"/>
+        <text x="815" y="41" fill="#ffffff" font-size="10.5" font-weight="700" text-anchor="middle">:Gate Turnstile</text>
+        <line x1="815" y1="54" x2="815" y2="395" stroke="#94a3b8" stroke-dasharray="4,4"/>
+
+        <!-- Sequence Messages -->
+        <!-- 1: Submit outing -->
+        <line x1="82" y1="80" x2="227" y2="80" stroke="#2563eb" stroke-width="1.8"/>
+        <polygon points="227,80 219,76 219,84" fill="#2563eb"/>
+        <text x="154" y="74" fill="#1e3a8a" font-size="9.5" font-weight="600" text-anchor="middle">1: submitOuting(purpose, returnTime)</text>
+
+        <!-- 2: POST /api/student/outings -->
+        <line x1="227" y1="105" x2="377" y2="105" stroke="#2563eb" stroke-width="1.8"/>
+        <polygon points="377,105 369,101 369,109" fill="#2563eb"/>
+        <text x="302" y="99" fill="#1e3a8a" font-size="9.5" font-weight="600" text-anchor="middle">2: POST /api/student/outings</text>
+
+        <!-- 3: Validate monthly quota -->
+        <line x1="377" y1="130" x2="527" y2="130" stroke="#059669" stroke-width="1.8"/>
+        <polygon points="527,130 519,126 519,134" fill="#059669"/>
+        <text x="452" y="124" fill="#065f46" font-size="9.5" font-weight="600" text-anchor="middle">3: checkMonthlyQuota(&lt;5) &amp; create(PENDING)</text>
+
+        <!-- 4: Prisma return -->
+        <line x1="527" y1="150" x2="377" y2="150" stroke="#94a3b8" stroke-width="1.5" stroke-dasharray="4,3"/>
+        <polygon points="377,150 385,146 385,154" fill="#94a3b8"/>
+        <text x="452" y="145" fill="#64748b" font-size="9" text-anchor="middle">4: return outingRecord</text>
+
+        <!-- 5: SSE Broadcast to Warden -->
+        <line x1="377" y1="180" x2="677" y2="180" stroke="#d97706" stroke-width="2"/>
+        <polygon points="677,180 669,176 669,184" fill="#d97706"/>
+        <text x="527" y="174" fill="#b45309" font-size="9.5" font-weight="700" text-anchor="middle">5: SSE pushEvent("OUTING_REQUEST_CREATED")</text>
+
+        <!-- 6: Warden approves -->
+        <line x1="677" y1="215" x2="377" y2="215" stroke="#d97706" stroke-width="1.8"/>
+        <polygon points="377,215 385,211 385,219" fill="#d97706"/>
+        <text x="527" y="209" fill="#b45309" font-size="9.5" font-weight="600" text-anchor="middle">6: PUT /api/management/outings/:id/approve</text>
+
+        <!-- 7: DB update status APPROVED -->
+        <line x1="377" y1="240" x2="527" y2="240" stroke="#059669" stroke-width="1.8"/>
+        <polygon points="527,240 519,236 519,244" fill="#059669"/>
+        <text x="452" y="234" fill="#065f46" font-size="9.5" font-weight="600" text-anchor="middle">7: update(status='APPROVED', generatePassQR)</text>
+
+        <!-- 8: SSE push to Student App -->
+        <line x1="377" y1="270" x2="227" y2="270" stroke="#2563eb" stroke-width="1.8"/>
+        <polygon points="227,270 235,266 235,274" fill="#2563eb"/>
+        <text x="302" y="264" fill="#1e3a8a" font-size="9.5" font-weight="600" text-anchor="middle">8: SSE event &rarr; Gate Pass Available</text>
+
+        <!-- 9: Render QR Pass on Student Phone -->
+        <line x1="227" y1="295" x2="82" y2="295" stroke="#2563eb" stroke-width="1.8"/>
+        <polygon points="82,295 90,291 90,299" fill="#2563eb"/>
+        <text x="154" y="289" fill="#1e3a8a" font-size="9.5" font-weight="600" text-anchor="middle">9: displayActiveQRPass()</text>
+
+        <!-- 10: Turnstile Scans QR -->
+        <line x1="82" y1="330" x2="815" y2="330" stroke="#475569" stroke-width="1.8"/>
+        <polygon points="815,330 807,326 807,334" fill="#475569"/>
+        <text x="448" y="324" fill="#334155" font-size="9.5" font-weight="700" text-anchor="middle">10: scanGatePassQR(passCode)</text>
+
+        <!-- 11: Turnstile verifies with API -->
+        <line x1="815" y1="355" x2="377" y2="355" stroke="#475569" stroke-width="1.8"/>
+        <polygon points="377,355 385,351 385,359" fill="#475569"/>
+        <text x="596" y="349" fill="#334155" font-size="9.5" font-weight="600" text-anchor="middle">11: POST /api/turnstile/verify {passCode}</text>
+
+        <!-- 12: Unlock turnstile -->
+        <line x1="377" y1="380" x2="815" y2="380" stroke="#059669" stroke-width="2"/>
+        <polygon points="815,380 807,376 807,384" fill="#059669"/>
+        <text x="596" y="374" fill="#065f46" font-size="9.5" font-weight="800" text-anchor="middle">12: 200 OK &rarr; unlockTurnstile() [Log outTime, status='ACTIVE']</text>
+      </svg>
+      <div class="diagram-caption">Figure 7.1: UML Sequence Diagram - Outing Authorization, SSE Telemetry & Turnstile Flow</div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- 8. DATA MODEL & UML CLASS DIAGRAM                                   -->
+    <!-- =================================================================== -->
+    <h2 class="section-title"><span class="section-num">8</span> Data Model & UML Class Diagram</h2>
+
+    <p>
+      The core domain architecture is structured around standard object-oriented relational entities. Below is the <strong>UML Class Diagram</strong> specifying entities, primary attributes, operations, and multiplicity associations:
+    </p>
+
+    <!-- UML Class Diagram SVG -->
+    <div class="diagram-card">
+      <svg viewBox="0 0 880 430" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" style="font-family: 'Plus Jakarta Sans', sans-serif;">
+        <rect width="880" height="430" rx="8" fill="#f8fafc" stroke="#e2e8f0"/>
+
+        <!-- Class 1: College (Top Left) -->
+        <g transform="translate(30, 25)">
+          <rect width="180" height="90" rx="4" fill="#ffffff" stroke="#151b54" stroke-width="1.5"/>
+          <rect width="180" height="24" rx="4" fill="#151b54"/>
+          <text x="90" y="16" fill="#ffffff" font-size="10.5" font-weight="700" text-anchor="middle">College</text>
+          <!-- Attributes -->
+          <text x="8" y="38" fill="#1e293b" font-size="8.5">- id: UUID [PK]</text>
+          <text x="8" y="50" fill="#1e293b" font-size="8.5">- code: String [UK]</text>
+          <text x="8" y="62" fill="#1e293b" font-size="8.5">- name: String</text>
+          <line x1="0" y1="68" x2="180" y2="68" stroke="#e2e8f0"/>
+          <!-- Methods -->
+          <text x="8" y="81" fill="#475569" font-size="8.5">+ getBlocks(): Block[]</text>
+        </g>
+
+        <!-- Class 2: Block & Floor (Center Top) -->
+        <g transform="translate(260, 25)">
+          <rect width="180" height="90" rx="4" fill="#ffffff" stroke="#151b54" stroke-width="1.5"/>
+          <rect width="180" height="24" rx="4" fill="#151b54"/>
+          <text x="90" y="16" fill="#ffffff" font-size="10.5" font-weight="700" text-anchor="middle">Block</text>
+          <text x="8" y="38" fill="#1e293b" font-size="8.5">- id: UUID [PK]</text>
+          <text x="8" y="50" fill="#1e293b" font-size="8.5">- name: String ("BH-1")</text>
+          <text x="8" y="62" fill="#1e293b" font-size="8.5">- gender: Gender</text>
+          <line x1="0" y1="68" x2="180" y2="68" stroke="#e2e8f0"/>
+          <text x="8" y="81" fill="#475569" font-size="8.5">+ getOccupancy(): Float</text>
+        </g>
+
+        <!-- Class 3: Room & Bed (Right Top) -->
+        <g transform="translate(490, 25)">
+          <rect width="180" height="90" rx="4" fill="#ffffff" stroke="#151b54" stroke-width="1.5"/>
+          <rect width="180" height="24" rx="4" fill="#151b54"/>
+          <text x="90" y="16" fill="#ffffff" font-size="10.5" font-weight="700" text-anchor="middle">Room</text>
+          <text x="8" y="38" fill="#1e293b" font-size="8.5">- id: UUID [PK]</text>
+          <text x="8" y="50" fill="#1e293b" font-size="8.5">- roomNumber: String</text>
+          <text x="8" y="62" fill="#1e293b" font-size="8.5">- capacity: Int (2)</text>
+          <line x1="0" y1="68" x2="180" y2="68" stroke="#e2e8f0"/>
+          <text x="8" y="81" fill="#475569" font-size="8.5">+ allocateBed(studentId)</text>
+        </g>
+
+        <!-- Class 4: Student (Central Left) -->
+        <g transform="translate(30, 165)">
+          <rect width="210" height="130" rx="4" fill="#ffffff" stroke="#2563eb" stroke-width="2"/>
+          <rect width="210" height="26" rx="4" fill="#2563eb"/>
+          <text x="105" y="17" fill="#ffffff" font-size="11" font-weight="700" text-anchor="middle">Student</text>
+          <text x="8" y="42" fill="#1e293b" font-size="8.5">- id: UUID [PK]</text>
+          <text x="8" y="54" fill="#1e293b" font-size="8.5">- jntuNo: String [UK]</text>
+          <text x="8" y="66" fill="#1e293b" font-size="8.5">- name: String</text>
+          <text x="8" y="78" fill="#1e293b" font-size="8.5">- allocationStatus: Status</text>
+          <text x="8" y="90" fill="#1e293b" font-size="8.5">- role: Role</text>
+          <line x1="0" y1="96" x2="210" y2="96" stroke="#e2e8f0"/>
+          <text x="8" y="109" fill="#475569" font-size="8.5">+ requestOuting(): Outing</text>
+          <text x="8" y="121" fill="#475569" font-size="8.5">+ bookMessToken(): Token</text>
+        </g>
+
+        <!-- Class 5: OutingRequest (Central Right) -->
+        <g transform="translate(300, 165)">
+          <rect width="180" height="110" rx="4" fill="#ffffff" stroke="#d97706" stroke-width="1.5"/>
+          <rect width="180" height="24" rx="4" fill="#d97706"/>
+          <text x="90" y="16" fill="#ffffff" font-size="10.5" font-weight="700" text-anchor="middle">OutingRequest</text>
+          <text x="8" y="38" fill="#1e293b" font-size="8.5">- id: UUID [PK]</text>
+          <text x="8" y="50" fill="#1e293b" font-size="8.5">- passNumber: String [UK]</text>
+          <text x="8" y="62" fill="#1e293b" font-size="8.5">- status: OutingStatus</text>
+          <text x="8" y="74" fill="#1e293b" font-size="8.5">- outTime / inTime: DateTime</text>
+          <line x1="0" y1="80" x2="180" y2="80" stroke="#e2e8f0"/>
+          <text x="8" y="93" fill="#475569" font-size="8.5">+ approve(wardenId)</text>
+          <text x="8" y="103" fill="#475569" font-size="8.5">+ scanTurnstileExit()</text>
+        </g>
+
+        <!-- Class 6: MessToken (Right Center) -->
+        <g transform="translate(530, 165)">
+          <rect width="170" height="100" rx="4" fill="#ffffff" stroke="#151b54" stroke-width="1.5"/>
+          <rect width="170" height="24" rx="4" fill="#151b54"/>
+          <text x="85" y="16" fill="#ffffff" font-size="10.5" font-weight="700" text-anchor="middle">MessToken</text>
+          <text x="8" y="38" fill="#1e293b" font-size="8.5">- id: UUID [PK]</text>
+          <text x="8" y="50" fill="#1e293b" font-size="8.5">- mealDate: DateTime</text>
+          <text x="8" y="62" fill="#1e293b" font-size="8.5">- mealType: MealType</text>
+          <text x="8" y="74" fill="#1e293b" font-size="8.5">- isAttended: Boolean</text>
+          <line x1="0" y1="80" x2="170" y2="80" stroke="#e2e8f0"/>
+          <text x="8" y="93" fill="#475569" font-size="8.5">+ redeemTokenQR()</text>
+        </g>
+
+        <!-- Class 7: StudentFeeAllocation (Bottom Left) -->
+        <g transform="translate(30, 320)">
+          <rect width="210" height="95" rx="4" fill="#ffffff" stroke="#059669" stroke-width="1.5"/>
+          <rect width="210" height="24" rx="4" fill="#059669"/>
+          <text x="105" y="16" fill="#ffffff" font-size="10.5" font-weight="700" text-anchor="middle">StudentFeeAllocation</text>
+          <text x="8" y="38" fill="#1e293b" font-size="8.5">- totalFee: Decimal</text>
+          <text x="8" y="50" fill="#1e293b" font-size="8.5">- paidAmount: Decimal</text>
+          <text x="8" y="62" fill="#1e293b" font-size="8.5">- dueAmount: Decimal</text>
+          <line x1="0" y1="68" x2="210" y2="68" stroke="#e2e8f0"/>
+          <text x="8" y="81" fill="#475569" font-size="8.5">+ getOverallStatus(): Status</text>
+        </g>
+
+        <!-- Class 8: PaymentTransaction (Bottom Right) -->
+        <g transform="translate(300, 320)">
+          <rect width="200" height="95" rx="4" fill="#ffffff" stroke="#059669" stroke-width="1.5"/>
+          <rect width="200" height="24" rx="4" fill="#059669"/>
+          <text x="100" y="16" fill="#ffffff" font-size="10.5" font-weight="700" text-anchor="middle">PaymentTransaction</text>
+          <text x="8" y="38" fill="#1e293b" font-size="8.5">- receiptNumber: String [UK]</text>
+          <text x="8" y="50" fill="#1e293b" font-size="8.5">- amount: Decimal</text>
+          <text x="8" y="62" fill="#1e293b" font-size="8.5">- method: PaymentMethod</text>
+          <line x1="0" y1="68" x2="200" y2="68" stroke="#e2e8f0"/>
+          <text x="8" y="81" fill="#475569" font-size="8.5">+ issuePDFReceipt()</text>
+        </g>
+
+        <!-- Multiplicity & Association Lines -->
+        <!-- College -> Block (1 to N) -->
+        <line x1="210" y1="70" x2="260" y2="70" stroke="#151b54" stroke-width="1.5"/>
+        <text x="215" y="65" fill="#64748b" font-size="8">1</text>
+        <text x="245" y="65" fill="#64748b" font-size="8">1..*</text>
+
+        <!-- Block -> Room (1 to N) -->
+        <line x1="440" y1="70" x2="490" y2="70" stroke="#151b54" stroke-width="1.5"/>
+        <text x="445" y="65" fill="#64748b" font-size="8">1</text>
+        <text x="475" y="65" fill="#64748b" font-size="8">1..*</text>
+
+        <!-- Student -> Room (N to 1) -->
+        <path d="M 240 190 L 580 190 L 580 115" stroke="#2563eb" stroke-width="1.2" fill="none" stroke-dasharray="3,3"/>
+        <text x="560" y="130" fill="#64748b" font-size="8">0..1</text>
+
+        <!-- Student -> OutingRequest (1 to N) -->
+        <line x1="240" y1="210" x2="300" y2="210" stroke="#2563eb" stroke-width="1.5"/>
+        <text x="245" y="205" fill="#64748b" font-size="8">1</text>
+        <text x="285" y="205" fill="#64748b" font-size="8">0..*</text>
+
+        <!-- Student -> MessToken (1 to N) -->
+        <path d="M 240 230 L 530 230" stroke="#2563eb" stroke-width="1.2"/>
+        <text x="245" y="225" fill="#64748b" font-size="8">1</text>
+        <text x="515" y="225" fill="#64748b" font-size="8">0..*</text>
+
+        <!-- Student -> FeeAllocation (1 to N) -->
+        <line x1="135" y1="295" x2="135" y2="320" stroke="#059669" stroke-width="1.5"/>
+        <text x="140" y="305" fill="#64748b" font-size="8">1</text>
+        <text x="140" y="315" fill="#64748b" font-size="8">1..*</text>
+
+        <!-- FeeAllocation -> PaymentTransaction (1 to N) -->
+        <line x1="240" y1="365" x2="300" y2="365" stroke="#059669" stroke-width="1.5"/>
+        <text x="245" y="360" fill="#64748b" font-size="8">1</text>
+        <text x="285" y="360" fill="#64748b" font-size="8">0..*</text>
+      </svg>
+      <div class="diagram-caption">Figure 8.1: UML Class Diagram - Domain Entities, Attributes, Methods & Multiplicities</div>
+    </div>
+
+    <div class="page-break"></div>
+
+    <!-- =================================================================== -->
+    <!-- 9. EXTERNAL INTEGRATIONS                                            -->
+    <!-- =================================================================== -->
+    <h2 class="section-title"><span class="section-num">9</span> External Integrations</h2>
+
+    <div class="module-grid">
+      <div class="module-box">
+        <div class="module-header">
+          <span class="module-title">SBI Collect & Dynamic UPI QR</span>
+          <span class="module-tag">Payments</span>
+        </div>
+        <p class="module-desc">Facilitates institutional fee remittances with automated bank reconciliation.</p>
+        <ul class="module-list">
+          <li>Supports SBI Collect reference validation and counter verification.</li>
+          <li>Dynamic UPI payment intents compatible with PhonePe, Google Pay, and Paytm.</li>
+          <li>Direct association with institutional bank account ledgers.</li>
+        </ul>
+      </div>
+
+      <div class="module-box">
+        <div class="module-header">
+          <span class="module-title">Biometric Turnstile & eSSL Sync</span>
+          <span class="module-tag">Hardware / IoT</span>
+        </div>
+        <p class="module-desc">Direct interface with campus physical turnstile hardware and biometric readers.</p>
+        <ul class="module-list">
+          <li>TCP / HTTP bridge accepting fingerprint and facial recognition events.</li>
+          <li>Instant gate pass validation against authorized outing records.</li>
+          <li>Automated out-time and in-time logging without manual security desk typing.</li>
+        </ul>
+      </div>
+
+      <div class="module-box">
+        <div class="module-header">
+          <span class="module-title">SMTP Mailer & SMS Gateway</span>
+          <span class="module-tag">Communications</span>
+        </div>
+        <p class="module-desc">Asynchronous notification dispatch for student safety and institutional announcements.</p>
+        <ul class="module-list">
+          <li>Automated parent notifications when evening outings are approved.</li>
+          <li>Immediate security breach alerts for overdue student returns.</li>
+          <li>Configurable SMTP Nodemailer driver with retry queues.</li>
+        </ul>
+      </div>
+
+      <div class="module-box">
+        <div class="module-header">
+          <span class="module-title">SheetJS Excel Analytics Engine</span>
+          <span class="module-tag">Data Ingestion</span>
+        </div>
+        <p class="module-desc">High-speed spreadsheet parser and report generation engine.</p>
+        <ul class="module-list">
+          <li>Bulk student demographic and room allocation Excel imports.</li>
+          <li>One-click export of complete fee collection ledgers for university auditors.</li>
+          <li>Standardized templates with built-in validation error reporting.</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- 10. SYSTEM CONFIGURATION & ENVIRONMENT                              -->
+    <!-- =================================================================== -->
+    <h2 class="section-title"><span class="section-num">10</span> Configuration & Environment Variables</h2>
+
+    <p>
+      The platform strictly enforces the <em>12-Factor App</em> methodology. Secrets and environmental configs are injected via root and backend <code>.env</code> files:
+    </p>
+
+    <div class="table-container">
+      <table>
+        <thead>
+          <tr>
+            <th>Environment Variable</th>
+            <th>Required Context</th>
+            <th>Default / Example Value</th>
+            <th>Purpose & Architectural Scope</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>NODE_ENV</code></td>
+            <td>Backend</td>
+            <td><code>development</code> / <code>production</code></td>
+            <td>Switches Express logging verbosity, CORS origins, and error stack trace sanitization.</td>
+          </tr>
+          <tr>
+            <td><code>PORT</code></td>
+            <td>Backend</td>
+            <td><code>5001</code></td>
+            <td>Port on which the Express.js API server listens.</td>
+          </tr>
+          <tr>
+            <td><code>DATABASE_URL</code></td>
+            <td>Prisma & DB</td>
+            <td><code>file:./dev.db</code> or <code>postgresql://...</code></td>
+            <td>Database connection string used by Prisma Client to execute relational queries.</td>
+          </tr>
+          <tr>
+            <td><code>JWT_SECRET</code></td>
+            <td>Backend Security</td>
+            <td><em>[Cryptographic Key]</em></td>
+            <td>Symmetric secret key used for signing and verifying JSON Web Tokens.</td>
+          </tr>
+          <tr>
+            <td><code>CORS_ORIGIN</code></td>
+            <td>Backend Security</td>
+            <td><code>http://localhost:3000</code> or <code>https://campusly.thehps.in</code></td>
+            <td>Restricts allowed cross-origin web requests to authorized frontend origins.</td>
+          </tr>
+          <tr>
+            <td><code>SMTP_HOST</code> / <code>SMTP_PORT</code></td>
+            <td>Email Service</td>
+            <td><code>smtp.mailtrap.io</code> / <code>587</code></td>
+            <td>Outbound mail transfer agent host and port for notification delivery.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="page-break"></div>
+
+    <!-- =================================================================== -->
+    <!-- 11. DEPLOYMENT OVERVIEW & RUNBOOKS                                  -->
+    <!-- =================================================================== -->
+    <h2 class="section-title"><span class="section-num">11</span> Deployment Overview & Infrastructure Topology</h2>
+
+    <p>
+      Campusly HMS is engineered for high availability and straightforward deployment across local workstations, institutional on-premise servers, and cloud virtual private servers (VPS).
+    </p>
+
+    <div class="diagram-card">
+      <svg viewBox="0 0 880 180" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" style="font-family: 'Plus Jakarta Sans', sans-serif;">
+        <rect width="880" height="180" rx="8" fill="#f8fafc" stroke="#e2e8f0"/>
+
+        <!-- User / DNS -->
+        <rect x="25" y="35" width="130" height="100" rx="6" fill="#ffffff" stroke="#cbd5e1"/>
+        <text x="90" y="65" fill="#0f172a" font-size="11" font-weight="700" text-anchor="middle">Users & Clients</text>
+        <text x="90" y="85" fill="#475569" font-size="9" text-anchor="middle">Mobile Web & Desktop</text>
+        <text x="90" y="110" fill="#2563eb" font-size="9" font-weight="600" text-anchor="middle">HTTPS (Port 443)</text>
+
+        <!-- Arrow -->
+        <path d="M 155 85 L 210 85" stroke="#3b82f6" stroke-width="2"/>
+
+        <!-- Nginx -->
+        <rect x="215" y="25" width="180" height="120" rx="6" fill="#151b54"/>
+        <text x="305" y="52" fill="#ffffff" font-size="11.5" font-weight="700" text-anchor="middle">NGINX REVERSE PROXY</text>
+        <text x="305" y="68" fill="#93c5fd" font-size="8.5" text-anchor="middle">SSL Certbot / Gzip / Rate Limit</text>
+        
+        <rect x="230" y="80" width="150" height="24" rx="4" fill="#1e293b"/>
+        <text x="305" y="96" fill="#e2e8f0" font-size="8" text-anchor="middle">/ &rarr; Frontend Static SPA</text>
+        <rect x="230" y="110" width="150" height="24" rx="4" fill="#1e293b"/>
+        <text x="305" y="126" fill="#e2e8f0" font-size="8" text-anchor="middle">/api &rarr; Proxy Port 5001</text>
+
+        <!-- Arrows -->
+        <path d="M 395 90 L 450 65" stroke="#10b981" stroke-width="2"/>
+        <path d="M 395 120 L 450 120" stroke="#3b82f6" stroke-width="2"/>
+
+        <!-- Static Files -->
+        <rect x="455" y="40" width="170" height="50" rx="6" fill="#ffffff" stroke="#cbd5e1"/>
+        <text x="540" y="62" fill="#047857" font-size="10" font-weight="700" text-anchor="middle">Frontend Assets</text>
+        <text x="540" y="76" fill="#64748b" font-size="8" text-anchor="middle">Vite Production /dist bundle</text>
+
+        <!-- PM2 Backend -->
+        <rect x="455" y="100" width="170" height="55" rx="6" fill="#ffffff" stroke="#cbd5e1"/>
+        <text x="540" y="122" fill="#151b54" font-size="10" font-weight="700" text-anchor="middle">PM2 Node.js Process</text>
+        <text x="540" y="136" fill="#64748b" font-size="8" text-anchor="middle">Express Server :5001 (Cluster)</text>
+
+        <!-- Arrow to DB -->
+        <path d="M 625 125 L 685 125" stroke="#3b82f6" stroke-width="2"/>
+
+        <!-- Database -->
+        <rect x="690" y="95" width="165" height="65" rx="6" fill="#ffffff" stroke="#cbd5e1"/>
+        <text x="772" y="120" fill="#0f172a" font-size="10.5" font-weight="700" text-anchor="middle">Relational Storage</text>
+        <text x="772" y="135" fill="#64748b" font-size="8" text-anchor="middle">PostgreSQL / SQLite</text>
+        <text x="772" y="148" fill="#2563eb" font-size="8" text-anchor="middle">Prisma Engine Connection</text>
+      </svg>
+      <div class="diagram-caption">Figure 11.1: Production Cloud VPS Deployment & Nginx Reverse Proxy Architecture</div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- 12. PROJECT CODEBASE STRUCTURE (MODERN & EASY TO UNDERSTAND)       -->
+    <!-- =================================================================== -->
+    <h2 class="section-title"><span class="section-num">12</span> Project Codebase Structure (Modular Architecture)</h2>
+
+    <p>
+      The codebase is architected as an intuitive, cleanly decoupled monorepo. Instead of confusing directory nesting, responsibilities are partitioned into two core application domains: <strong>Frontend Client (`/frontend`)</strong> and <strong>Backend API (`/backend`)</strong>:
+    </p>
+
+    <!-- Visual Architecture Map -->
+    <div class="diagram-card" style="padding: 1.25rem;">
+      <svg viewBox="0 0 880 140" width="100%" height="auto" xmlns="http://www.w3.org/2000/svg" style="font-family: 'Plus Jakarta Sans', sans-serif;">
+        <rect width="880" height="140" rx="8" fill="#ffffff" stroke="#cbd5e1"/>
+        
+        <!-- Root Project -->
+        <rect x="20" y="45" width="120" height="50" rx="6" fill="#0f172a"/>
+        <text x="80" y="68" fill="#ffffff" font-size="11" font-weight="800" text-anchor="middle">HMS ROOT</text>
+        <text x="80" y="82" fill="#94a3b8" font-size="8" text-anchor="middle">start-dev.mjs</text>
+
+        <!-- Connector lines -->
+        <path d="M 140 70 L 195 40" stroke="#3b82f6" stroke-width="2"/>
+        <path d="M 140 70 L 195 100" stroke="#151b54" stroke-width="2"/>
+
+        <!-- Frontend Block -->
+        <rect x="200" y="15" width="310" height="50" rx="6" fill="#eff6ff" stroke="#3b82f6" stroke-width="1.5"/>
+        <text x="215" y="35" fill="#1e3a8a" font-size="11" font-weight="700">frontend/ (React 18 + Vite SPA)</text>
+        <text x="215" y="52" fill="#475569" font-size="9">Pages, Components, Context, Services, Responsive Styles</text>
+
+        <!-- Backend Block -->
+        <rect x="200" y="75" width="310" height="50" rx="6" fill="#f8fafc" stroke="#151b54" stroke-width="1.5"/>
+        <text x="215" y="95" fill="#151b54" font-size="11" font-weight="700">backend/ (Node.js + Express + Prisma)</text>
+        <text x="215" y="112" fill="#475569" font-size="9">Controllers, Auth Middleware, Domain Services, SSE Hub</text>
+
+        <!-- Arrows to Operational Targets -->
+        <path d="M 510 40 L 570 40" stroke="#3b82f6" stroke-width="2"/>
+        <path d="M 510 100 L 570 100" stroke="#151b54" stroke-width="2"/>
+
+        <!-- Target 1: Web / Mobile Browser -->
+        <rect x="575" y="15" width="280" height="50" rx="6" fill="#f0fdf4" stroke="#10b981"/>
+        <text x="590" y="35" fill="#065f46" font-size="11" font-weight="700">Student & Warden Browser UI</text>
+        <text x="590" y="52" fill="#475569" font-size="9">Dual Mode: Cards View (Mobile) & Table (Desktop)</text>
+
+        <!-- Target 2: Database & Hardware -->
+        <rect x="575" y="75" width="280" height="50" rx="6" fill="#fef3c7" stroke="#f59e0b"/>
+        <text x="590" y="95" fill="#92400e" font-size="11" font-weight="700">Relational Database & IoT Devices</text>
+        <text x="590" y="112" fill="#475569" font-size="9">Prisma SQLite / Postgres, Turnstiles, SBI Collect</text>
+      </svg>
+    </div>
+
+    <!-- Structured Functional Cards -->
+    <div class="structure-card-grid">
+      <!-- Frontend Card -->
+      <div class="structure-card">
+        <div class="structure-card-header frontend">
+          <span>FRONTEND SUBSYSTEM (/frontend)</span>
+          <span style="font-size: 0.7rem; font-weight: 600; opacity: 0.85;">Client Presentation</span>
+        </div>
+        <div class="structure-card-body">
+          <div class="structure-folder-item">
+            <span class="folder-badge">src/pages/</span>
+            <div class="folder-desc">
+              <strong>Individual Screen Views:</strong>
+              • <code>UnifiedLoginPage.tsx</code>: Smart login detecting student vs admin.<br>
+              • <code>DashboardPage.tsx</code>: Student personal residence hub.<br>
+              • <code>FeeCollectionPage.tsx</code>: Dual-view (Cards/Table) fee ledger.<br>
+              • <code>MyRoomPage.tsx</code>, <code>MessTokensPage.tsx</code>, <code>OutingRequestsPage.tsx</code>.<br>
+              • <code>RoomManagementPage.tsx</code>, <code>BlockManagementPage.tsx</code>.
+            </div>
+          </div>
+
+          <div class="structure-folder-item">
+            <span class="folder-badge">src/components/</span>
+            <div class="folder-desc">
+              <strong>Reusable UI Elements:</strong> Navigation sidebars (<code>Sidebar.tsx</code>, <code>ManagementSidebar.tsx</code>), top status headers, notification bell badges, and dialog modals.
+            </div>
+          </div>
+
+          <div class="structure-folder-item">
+            <span class="folder-badge">src/services/</span>
+            <div class="folder-desc">
+              <strong>Network & Telemetry:</strong> <code>api.ts</code> encapsulating all REST API calls and SSE listener subscription management.
+            </div>
+          </div>
+
+          <div class="structure-folder-item">
+            <span class="folder-badge">src/context/</span>
+            <div class="folder-desc">
+              <strong>Global State:</strong> <code>AuthContext.tsx</code> and <code>ManagementAuthContext.tsx</code> for persistent role-based JWT sessions.
+            </div>
+          </div>
+
+          <div class="structure-folder-item">
+            <span class="folder-badge">src/styles/</span>
+            <div class="folder-desc">
+              <strong>Styling Tokens:</strong> <code>FeeModules.css</code>, <code>Portal.css</code>, and responsive mobile-first rules.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Backend Card -->
+      <div class="structure-card">
+        <div class="structure-card-header backend">
+          <span>BACKEND SUBSYSTEM (/backend)</span>
+          <span style="font-size: 0.7rem; font-weight: 600; opacity: 0.85;">Domain API & Data Tier</span>
+        </div>
+        <div class="structure-card-body">
+          <div class="structure-folder-item">
+            <span class="folder-badge">src/controllers/</span>
+            <div class="folder-desc">
+              <strong>HTTP Request Handlers:</strong>
+              • <code>auth.controller.ts</code>: Login verification & JWT issuance.<br>
+              • <code>fee-collection.controller.ts</code>: Payments, receipts & dues.<br>
+              • <code>outing.controller.ts</code>: Student passes & approvals.<br>
+              • <code>room.controller.ts</code>, <code>block.controller.ts</code>, <code>mess.controller.ts</code>.
+            </div>
+          </div>
+
+          <div class="structure-folder-item">
+            <span class="folder-badge">src/middleware/</span>
+            <div class="folder-desc">
+              <strong>Security Perimeter:</strong> <code>auth.ts</code> (JWT Bearer token verification), <code>rate-limiter.ts</code> (brute force defense), and role authorization filters.
+            </div>
+          </div>
+
+          <div class="structure-folder-item">
+            <span class="folder-badge">src/services/</span>
+            <div class="folder-desc">
+              <strong>Event Engine:</strong> <code>events.service.ts</code> managing the in-memory Server-Sent Events (SSE) stream channels.
+            </div>
+          </div>
+
+          <div class="structure-folder-item">
+            <span class="folder-badge">prisma/</span>
+            <div class="folder-desc">
+              <strong>Persistence Blueprint:</strong> <code>schema.prisma</code> (relational schema models), <code>seed.ts</code> (test accounts & master records), and automated migration scripts.
+            </div>
+          </div>
+
+          <div class="structure-folder-item">
+            <span class="folder-badge">scripts/ & Root</span>
+            <div class="folder-desc">
+              <strong>DevOps & Runners:</strong> <code>start-dev.mjs</code> (concurrent dev runner), <code>setup-vps.sh</code> (Ubuntu VPS installer), and <code>ecosystem.config.cjs</code> (PM2).
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="page-break"></div>
+
+    <!-- =================================================================== -->
+    <!-- 13. KNOWN LIMITATIONS & TECHNICAL DEBT                              -->
+    <!-- =================================================================== -->
+    <h2 class="section-title"><span class="section-num">13</span> Known Limitations & Technical Debt</h2>
+
+    <div class="module-grid">
+      <div class="module-box">
+        <div class="module-header">
+          <span class="module-title">SQLite Local Write Locks</span>
+          <span class="module-tag" style="background: var(--amber-subtle); color: var(--amber);">Concurrency</span>
+        </div>
+        <p class="module-desc">While ideal for zero-config local testing, SQLite serializes file writes. High concurrent workloads on cloud must strictly utilize PostgreSQL (already supported via Prisma).</p>
+      </div>
+
+      <div class="module-box">
+        <div class="module-header">
+          <span class="module-title">In-Memory SSE Clustering</span>
+          <span class="module-tag" style="background: var(--amber-subtle); color: var(--amber);">Horizontal Scaling</span>
+        </div>
+        <p class="module-desc">The SSE event bus currently stores active client streams in Node process memory. If scaled across multiple PM2 worker clusters, a Redis Pub/Sub adapter should be connected.</p>
+      </div>
+
+      <div class="module-box">
+        <div class="module-header">
+          <span class="module-title">Mobile Push Notifications</span>
+          <span class="module-tag">Mobile Native</span>
+        </div>
+        <p class="module-desc">Currently web-based SSE triggers notifications when the browser tab is open. A dedicated Service Worker (PWA) with Web Push API is scheduled for the upcoming release.</p>
+      </div>
+
+      <div class="module-box">
+        <div class="module-header">
+          <span class="module-title">Automated Bank Webhook Reconciliation</span>
+          <span class="module-tag">Banking</span>
+        </div>
+        <p class="module-desc">SBI Collect payments currently utilize staff reference verification and batch Excel reconciliation. Direct bilateral bank webhooks are planned for Phase 2 integration.</p>
+      </div>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- 14. MAINTENANCE RUNBOOKS & OPERATIONS                               -->
+    <!-- =================================================================== -->
+    <h2 class="section-title"><span class="section-num">14</span> Maintenance Notes & Troubleshooting Runbook</h2>
+
+    <div class="table-container">
+      <table>
+        <thead>
+          <tr>
+            <th>Scenario / Symptom</th>
+            <th>Probable Cause</th>
+            <th>Diagnostic Command / Action</th>
+            <th>Resolution Runbook</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Port Collision (EADDRINUSE: 5001)</strong></td>
+            <td>Zombie node process holding backend port.</td>
+            <td><code>netstat -ano | findstr :5001</code></td>
+            <td>Kill the rogue PID using <code>taskkill /F /PID &lt;PID&gt;</code> or use PM2 restart.</td>
+          </tr>
+          <tr>
+            <td><strong>Database Lock / Stale Migrations</strong></td>
+            <td>Prisma schema modified without client regeneration.</td>
+            <td><code>npx prisma migrate status</code></td>
+            <td>Execute <code>npx prisma generate</code> followed by <code>npx prisma db push</code>.</td>
+          </tr>
+          <tr>
+            <td><strong>SSE Event Disconnects</strong></td>
+            <td>Nginx buffering streaming response.</td>
+            <td>Inspect browser devtools Network EventStream</td>
+            <td>Verify Nginx config includes <code>proxy_buffering off;</code> and <code>proxy_set_header Connection '';</code>.</td>
+          </tr>
+          <tr>
+            <td><strong>Excel Import Validation Errors</strong></td>
+            <td>Mismatched column headers or duplicate JNTU numbers.</td>
+            <td>Check import error modal feedback</td>
+            <td>Download the provided standardized template and ensure required fields (name, jntuNo) are populated.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Scheduled Jobs -->
+    <h3>Automated Maintenance Schedules</h3>
+    <ul class="module-list" style="margin-bottom: 1.5rem;">
+      <li><strong>Nightly Mess Cut-Off (22:00 IST):</strong> Automatically closes breakfast & lunch token bookings for the subsequent day and aggregates kitchen indent tallies.</li>
+      <li><strong>Database Backup Cron (02:00 IST):</strong> Daily automated SQLite copy / PostgreSQL pg_dump exported to encrypted local and offsite storage.</li>
+      <li><strong>Outing Overdue Audit (Hourly):</strong> Flags students who have not returned past their approved gate pass time and triggers urgent notifications on the warden console.</li>
+    </ul>
+
+    <div class="page-break"></div>
+
+    <!-- =================================================================== -->
+    <!-- 15. CHANGELOG & VERSION HISTORY                                     -->
+    <!-- =================================================================== -->
+    <h2 class="section-title"><span class="section-num">15</span> Changelog & Version History</h2>
+
+    <div class="table-container">
+      <table>
+        <thead>
+          <tr>
+            <th>Version</th>
+            <th>Release Date</th>
+            <th>Key Milestones & Changes Delivered</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong style="color: var(--primary);">v1.2.0</strong></td>
+            <td>October 30, 2026</td>
+            <td>
+              • Fully responsive Student Fee Ledger with automated **Cards View** for mobile/tablets and **Table View** for desktop.<br>
+              • Real-time SSE synchronization across student and management portal headers.<br>
+              • Production hardening: zero build errors in <code>tsc -b && vite build</code> (2064 modules).<br>
+              • Comprehensive end-to-end verification of all student and management modules.<br>
+              • Official UML architectural model suite (Use Case, Sequence, Class models).
+            </td>
+          </tr>
+          <tr>
+            <td><strong>v1.1.0</strong></td>
+            <td>October 20, 2026</td>
+            <td>
+              • Financial fee collection module: itemized fee breakdown, excess payments, and refund processing.<br>
+              • Dynamic mess tokens with QR verification and 4-way kitchen reporting.<br>
+              • Security gate pass generation and outing log history tracking.
+            </td>
+          </tr>
+          <tr>
+            <td><strong>v1.0.0</strong></td>
+            <td>September 15, 2026</td>
+            <td>
+              • Initial MVP Launch: Student and Management portals, Block/Room allocation engine, Prisma schema, and role-based JWT authentication.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- =================================================================== -->
+    <!-- 16. REFERENCES & COMPANION DOCUMENTATION                            -->
+    <!-- =================================================================== -->
+    <h2 class="section-title"><span class="section-num">16</span> References & Separate Companion Documents</h2>
+
+    <p>
+      In accordance with engineering documentation standards, specialized implementation manuals are maintained as separate companion references:
+    </p>
+
+    <div class="table-container">
+      <table>
+        <thead>
+          <tr>
+            <th>Document</th>
+            <th>Location / File Path</th>
+            <th>Target Audience & Purpose</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>System Architecture & Codebase Guide</strong></td>
+            <td><code>docs/codebase-architecture-and-structure-guide.html</code></td>
+            <td>Engineering onboarding, deep architectural design, and subsystem breakdown.</td>
+          </tr>
+          <tr>
+            <td><strong>Codebase Review & Quality Audit Report</strong></td>
+            <td><code>docs/codebase-review-and-audit-report.html</code></td>
+            <td>Security audit, performance benchmarks, and code review certifications.</td>
+          </tr>
+          <tr>
+            <td><strong>Fee Management Implementation Plan</strong></td>
+            <td><code>docs/fee-management-implementation-plan.md</code></td>
+            <td>Financial algorithms, fee head schemas, and bank account mapping.</td>
+          </tr>
+          <tr>
+            <td><strong>VPS Deployment & Hosting Scripts</strong></td>
+            <td><code>scripts/setup-vps.sh</code> & <code>scripts/deploy-remote.sh</code></td>
+            <td>DevOps runbooks for automated Nginx, PM2, and SSL Certbot setup on Ubuntu Linux.</td>
+          </tr>
+          <tr>
+            <td><strong>Root System Manual & Quickstart</strong></td>
+            <td><code>README.md</code></td>
+            <td>Primary developer quickstart, environment configurations, and command references.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="callout emerald" style="margin-top: 2rem;">
+      <div class="callout-title">Document Sign-off & Authority</div>
+      This document constitutes the official architectural baseline, UML engineering specification, and operational documentation for the Campusly Hostel Management System (v1.2.0), prepared and validated for production deployment by Harsha Perfect Solutions and Alliance College of Management.
+    </div>
+
+  </div>
+
+</body>
+</html>

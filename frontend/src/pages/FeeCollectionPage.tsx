@@ -19,6 +19,8 @@ import {
   Sliders,
   Calendar,
   Clock,
+  LayoutGrid,
+  List,
 } from 'lucide-react';
 import {
   managementApiService,
@@ -58,6 +60,14 @@ export const FeeCollectionPage: React.FC<FeeCollectionPageProps> = () => {
   const [paymentStatusFilter, setPaymentStatusFilter] = useState<string>('ALL');
   const [dueStatusFilter, setDueStatusFilter] = useState<string>('ALL');
   const [pagination, setPagination] = useState({ page: 1, limit: 20, total: 0, totalPages: 1 });
+
+  // Responsive View Mode: 'cards' on mobile/tablets, 'table' on desktop
+  const [viewMode, setViewMode] = useState<'cards' | 'table'>(() => {
+    if (typeof window !== 'undefined') {
+      return window.innerWidth <= 850 ? 'cards' : 'table';
+    }
+    return 'table';
+  });
 
   // Table Horizontal Scroll Ref & Control
   const tableResponsiveRef = useRef<HTMLDivElement>(null);
@@ -193,11 +203,10 @@ export const FeeCollectionPage: React.FC<FeeCollectionPageProps> = () => {
 
   // 3. Load Student Fee Collection Data
   const loadStudentFees = useCallback(async () => {
-    if (!selectedYearId) return;
     setIsLoading(true);
     try {
       const res = await managementApiService.getStudentsWithFees({
-        academicYearId: selectedYearId,
+        academicYearId: selectedYearId || undefined,
         search,
         module: moduleFilter,
         paymentStatus: paymentStatusFilter,
@@ -208,6 +217,9 @@ export const FeeCollectionPage: React.FC<FeeCollectionPageProps> = () => {
 
       if (res.success) {
         setStudents(res.students);
+        if (!selectedYearId && res.academicYear?.id) {
+          setSelectedYearId(res.academicYear.id);
+        }
         setPagination({
           page: res.pagination.page,
           limit: res.pagination.limit,
@@ -934,332 +946,603 @@ export const FeeCollectionPage: React.FC<FeeCollectionPageProps> = () => {
             <span className="fee-table-count">({pagination.total || students.length} students)</span>
           </div>
 
-          <div className="fee-table-scroll-controls">
-            <span className="fee-scroll-hint">
-              <ArrowLeftRight size={13} />
-              Scroll Table
-            </span>
-            <button
-              type="button"
-              className="fee-scroll-nav-btn"
-              onClick={() => scrollTable('left')}
-              title="Scroll table left"
-            >
-              <ChevronLeft size={16} />
-              Left
-            </button>
-            <button
-              type="button"
-              className="fee-scroll-nav-btn"
-              onClick={() => scrollTable('right')}
-              title="Scroll table right"
-            >
-              Right
-              <ChevronRight size={16} />
-            </button>
+          <div className="fee-table-header-controls">
+            {/* View Mode Toggle: Cards (Mobile/Responsive) vs Table (Desktop) */}
+            <div className="fee-view-toggle" role="group" aria-label="Display View Mode">
+              <button
+                type="button"
+                className={`fee-view-btn ${viewMode === 'cards' ? 'active' : ''}`}
+                onClick={() => setViewMode('cards')}
+                title="Cards view (recommended for mobile & tablet devices)"
+              >
+                <LayoutGrid size={14} />
+                <span>Cards</span>
+              </button>
+              <button
+                type="button"
+                className={`fee-view-btn ${viewMode === 'table' ? 'active' : ''}`}
+                onClick={() => setViewMode('table')}
+                title="Table view (full spreadsheet ledger)"
+              >
+                <List size={14} />
+                <span>Table</span>
+              </button>
+            </div>
+
+            {viewMode === 'table' && (
+              <div className="fee-table-scroll-controls">
+                <span className="fee-scroll-hint">
+                  <ArrowLeftRight size={13} />
+                  Scroll Table
+                </span>
+                <button
+                  type="button"
+                  className="fee-scroll-nav-btn"
+                  onClick={() => scrollTable('left')}
+                  title="Scroll table left"
+                >
+                  <ChevronLeft size={16} />
+                  Left
+                </button>
+                <button
+                  type="button"
+                  className="fee-scroll-nav-btn"
+                  onClick={() => scrollTable('right')}
+                  title="Scroll table right"
+                >
+                  Right
+                  <ChevronRight size={16} />
+                </button>
+              </div>
+            )}
           </div>
         </div>
 
-        <div className="fee-table-responsive" ref={tableResponsiveRef}>
-          <table className="fee-data-table">
-            <thead>
-              <tr>
-                <th style={{ width: '44px', textAlign: 'center' }} className="th-center col-sticky-1">
-                  <input
-                    type="checkbox"
-                    checked={students.length > 0 && selectedStudentIds.length === students.length}
-                    onChange={() => {
-                      if (selectedStudentIds.length === students.length) {
-                        setSelectedStudentIds([]);
-                      } else {
-                        setSelectedStudentIds(students.map((s) => s.student.id));
-                      }
-                    }}
-                    title="Select all students on page"
-                    style={{ cursor: 'pointer', width: '16px', height: '16px' }}
-                  />
-                </th>
-                <th style={{ width: '38px', textAlign: 'center' }} className="th-center col-sticky-2"></th>
-                <th className="th-student col-sticky-3" style={{ width: '230px' }}>Student</th>
-                <th className="th-center" style={{ width: '110px' }}>Academic Year</th>
-                <th className="th-amount" style={{ width: '105px' }}>Total Fee</th>
-                <th className="th-amount" style={{ width: '95px' }}>Paid</th>
-                <th className="th-amount" style={{ width: '100px' }}>Due</th>
-                <th className="th-amount" style={{ width: '95px' }}>Excess Paid</th>
-                <th className="th-amount" style={{ width: '85px' }}>Refund</th>
-                <th className="th-center" style={{ width: '115px' }}>Paid %</th>
-                <th className="th-center" style={{ width: '105px' }}>Status</th>
-                <th className="th-actions" style={{ width: '205px' }}>Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {students.length === 0 ? (
-                <tr>
-                  <td colSpan={12} style={{ textAlign: 'center', padding: '3.5rem 1rem', color: '#64748b' }}>
-                    {isLoading ? (
-                      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.75rem' }}>
-                        <RefreshCw size={24} className="animate-spin" style={{ color: '#2563eb' }} />
-                        <span>Loading authoritative student fees from database...</span>
-                      </div>
-                    ) : (
-                      'No student records found.'
-                    )}
-                  </td>
-                </tr>
-              ) : (
-                students.map((st) => {
-                  const isExpanded = !!expandedStudents[st.student.id];
-                  const isSelected = selectedStudentIds.includes(st.student.id);
+        {viewMode === 'cards' ? (
+          <div className="fee-mobile-cards-container">
+            {students.length === 0 ? (
+              <div style={{ textAlign: 'center', padding: '3.5rem 1rem', color: '#64748b' }}>
+                {isLoading ? (
+                  <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.75rem' }}>
+                    <RefreshCw size={24} className="animate-spin" style={{ color: '#2563eb' }} />
+                    <span>Loading authoritative student fees from database...</span>
+                  </div>
+                ) : (
+                  'No student records found.'
+                )}
+              </div>
+            ) : (
+              students.map((st) => {
+                const isExpanded = !!expandedStudents[st.student.id];
+                const isSelected = selectedStudentIds.includes(st.student.id);
 
-                  return (
-                    <React.Fragment key={st.student.id}>
-                      <tr className={`${isSelected ? 'row-selected' : ''} ${isExpanded ? 'row-expanded' : ''}`}>
-                        <td className="cell-center col-sticky-1">
-                          <input
-                            type="checkbox"
-                            checked={isSelected}
-                            onChange={() => {
-                              setSelectedStudentIds((prev) =>
-                                prev.includes(st.student.id)
-                                  ? prev.filter((id) => id !== st.student.id)
-                                  : [...prev, st.student.id]
-                              );
-                            }}
-                            style={{ cursor: 'pointer', width: '16px', height: '16px' }}
-                          />
-                        </td>
-                        <td className="cell-center col-sticky-2">
+                return (
+                  <div
+                    key={st.student.id}
+                    className={`fee-student-card ${isSelected ? 'card-selected' : ''}`}
+                  >
+                    {/* Card Top: Checkbox, Name, Room/Block, Status Badge */}
+                    <div className="fee-card-top">
+                      <div className="fee-card-identity">
+                        <input
+                          type="checkbox"
+                          checked={isSelected}
+                          onChange={() => {
+                            setSelectedStudentIds((prev) =>
+                              prev.includes(st.student.id)
+                                ? prev.filter((id) => id !== st.student.id)
+                                : [...prev, st.student.id]
+                            );
+                          }}
+                          className="fee-card-checkbox"
+                          title="Select student"
+                        />
+                        <div>
+                          <h4 className="fee-card-name">{st.student.name}</h4>
+                          <div className="fee-card-meta">
+                            <span className="fee-meta-jntu">{st.student.jntuNo}</span>
+                            <span className="fee-meta-sep">•</span>
+                            <span className="fee-meta-room">{st.student.blockName || 'Main'} / {st.student.roomNumber || '—'}</span>
+                            <span className="fee-card-year-pill">{st.academicYear.code}</span>
+                          </div>
+                          {st.hasActiveDetention && (
+                            <span className="fee-detention-badge">
+                              DETENTION: {st.detentionDetails?.detainedYearOfStudy}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <span
+                        className={`fee-badge ${
+                          st.overallStatus === 'PAID'
+                            ? 'badge-paid'
+                            : st.overallStatus === 'PARTIAL'
+                            ? 'badge-partial'
+                            : st.overallStatus === 'OVERPAID'
+                            ? 'badge-overpaid'
+                            : 'badge-unpaid'
+                        }`}
+                      >
+                        {st.overallStatus}
+                      </span>
+                    </div>
+
+                    {/* Card Middle: Primary Financial Metrics Grid */}
+                    <div className="fee-card-metrics-grid">
+                      <div className="fee-metric-box">
+                        <span className="fee-metric-label">Total Fee</span>
+                        <span className="fee-metric-val">₹{st.totalFee.toLocaleString('en-IN')}</span>
+                      </div>
+                      <div className="fee-metric-box">
+                        <span className="fee-metric-label">Paid</span>
+                        <span className="fee-metric-val val-paid">₹{st.paidAmount.toLocaleString('en-IN')}</span>
+                      </div>
+                      <div className="fee-metric-box val-due-box">
+                        <span className="fee-metric-label">Due</span>
+                        <span className={`fee-metric-val ${st.dueAmount > 0 ? 'text-due-positive' : 'text-due-zero'}`}>
+                          ₹{st.dueAmount.toLocaleString('en-IN')}
+                        </span>
+                      </div>
+                    </div>
+
+                    {/* Secondary metrics (excess / refund if > 0) */}
+                    {(st.excessPaid > 0 || st.refundedAmount > 0) && (
+                      <div className="fee-card-extra-metrics">
+                        {st.excessPaid > 0 && (
+                          <span>Excess Paid: <strong>₹{st.excessPaid.toLocaleString('en-IN')}</strong></span>
+                        )}
+                        {st.refundedAmount > 0 && (
+                          <span>Refunded: <strong>₹{st.refundedAmount.toLocaleString('en-IN')}</strong></span>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Paid % Progress Bar */}
+                    <div className="fee-card-progress">
+                      <div className="fee-card-progress-bar">
+                        <div
+                          className="fee-card-progress-fill"
+                          style={{
+                            width: `${Math.min(100, Math.max(0, st.paidPercent))}%`,
+                            backgroundColor: st.paidPercent === 100 ? '#059669' : '#3b82f6',
+                          }}
+                        />
+                      </div>
+                      <span className="fee-card-progress-label">{st.paidPercent}% Paid</span>
+                    </div>
+
+                    {/* Actions & Expand Toggle */}
+                    <div className="fee-card-actions-bar">
+                      <div className="fee-card-action-btns">
+                        {st.dueAmount > 0 && (
                           <button
                             type="button"
-                            className="fee-expand-btn"
-                            onClick={() => toggleExpand(st.student.id)}
-                            title="Expand fee items"
+                            className="fee-btn-pay"
+                            onClick={() => handleOpenPayment(st)}
                           >
-                            {isExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                            Pay
                           </button>
-                        </td>
-                        <td className="cell-student col-sticky-3">
-                          <div className="fee-student-info">
-                            <strong className="fee-student-name">{st.student.name}</strong>
-                            <div className="fee-student-meta">
-                              <span>{st.student.jntuNo}</span>
-                              <span className="fee-meta-sep">•</span>
-                              <span>{st.student.blockName || 'Main'} / {st.student.roomNumber || '—'}</span>
-                            </div>
-                            {st.hasActiveDetention && (
-                              <span className="fee-detention-badge">
-                                DETENTION: {st.detentionDetails?.detainedYearOfStudy}
-                              </span>
-                            )}
-                          </div>
-                        </td>
-                        <td className="cell-center">
-                          <span className="fee-year-badge">{st.academicYear.code}</span>
-                        </td>
-                        <td className="cell-amount">
-                          <strong>₹{st.totalFee.toLocaleString('en-IN')}</strong>
-                        </td>
-                        <td className="cell-amount text-due-zero" style={{ fontWeight: 600 }}>
-                          ₹{st.paidAmount.toLocaleString('en-IN')}
-                        </td>
-                        <td className="cell-amount">
-                          <strong className={st.dueAmount > 0 ? 'text-due-positive' : 'text-due-zero'}>
-                            ₹{st.dueAmount.toLocaleString('en-IN')}
-                          </strong>
-                        </td>
-                        <td className="cell-amount">
-                          {st.excessPaid > 0 ? `₹${st.excessPaid.toLocaleString('en-IN')}` : '—'}
-                        </td>
-                        <td className="cell-amount">
-                          {st.refundedAmount > 0 ? `₹${st.refundedAmount.toLocaleString('en-IN')}` : '—'}
-                        </td>
-                        <td className="cell-center">
-                          <div className="fee-progress-wrapper">
-                            <div className="fee-progress-track">
-                              <div
-                                className="fee-progress-fill"
-                                style={{
-                                  width: `${Math.min(100, Math.max(0, st.paidPercent))}%`,
-                                  backgroundColor: st.paidPercent === 100 ? '#059669' : '#3b82f6',
-                                }}
-                              />
-                            </div>
-                            <span className="fee-progress-text">{st.paidPercent}%</span>
-                          </div>
-                        </td>
-                        <td className="cell-center">
-                          <span
-                            className={`fee-badge ${
-                              st.overallStatus === 'PAID'
-                                ? 'badge-paid'
-                                : st.overallStatus === 'PARTIAL'
-                                ? 'badge-partial'
-                                : st.overallStatus === 'OVERPAID'
-                                ? 'badge-overpaid'
-                                : 'badge-unpaid'
-                            }`}
-                          >
-                            {st.overallStatus}
-                          </span>
-                        </td>
-                        <td className="cell-actions">
-                          <div className="fee-actions-group">
-                            {st.dueAmount > 0 && (
-                              <button
-                                type="button"
-                                className="fee-btn-pay"
-                                onClick={() => handleOpenPayment(st)}
-                              >
-                                Pay
-                              </button>
-                            )}
-                            <button
-                              type="button"
-                              className="fee-btn-action-secondary"
-                              onClick={() => handleOpenHistory(st)}
-                              title="View Payment Details & History"
-                            >
-                              <History size={13} />
-                              History
-                            </button>
-                            <button
-                              type="button"
-                              className="fee-btn-action-outline"
-                              onClick={() => handleOpenFine(st)}
-                              title="Add Fine to Student"
-                            >
-                              + Fine
-                            </button>
-                            <button
-                              type="button"
-                              className="fee-btn-action-outline"
-                              onClick={() => {
-                                setExtraFeeStudent(st);
-                                setExtraFeeForm({
-                                  feeType: 'Annual Hostel Mess & Dining Charges',
-                                  customFeeType: '',
-                                  module: 'HOSTEL',
-                                  amount: '',
-                                  isBiometricAttendance: false,
-                                  startDate: '',
-                                  endDate: '',
-                                  workingDays: '30',
-                                  dailyRate: '150',
-                                  markAsPaid: false,
-                                  paymentMethod: 'UPI',
-                                  bankAccountId: bankAccounts[0]?.id || '',
-                                  upiApp: 'PhonePe',
-                                  upiReference: '',
-                                  chequeNumber: '',
-                                  chequeBankName: '',
-                                  sbiCollectReference: '',
-                                });
-                                setShowExtraFeeModal(true);
-                              }}
-                              title="Add Extra Fee"
-                            >
-                              <Plus size={13} />
-                              Extra
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
+                        )}
+                        <button
+                          type="button"
+                          className="fee-btn-action-secondary"
+                          onClick={() => handleOpenHistory(st)}
+                          title="View Payment Details & History"
+                        >
+                          <History size={13} />
+                          History
+                        </button>
+                        <button
+                          type="button"
+                          className="fee-btn-action-outline"
+                          onClick={() => handleOpenFine(st)}
+                          title="Add Fine"
+                        >
+                          + Fine
+                        </button>
+                        <button
+                          type="button"
+                          className="fee-btn-action-outline"
+                          onClick={() => {
+                            setExtraFeeStudent(st);
+                            setExtraFeeForm({
+                              feeType: 'Annual Hostel Mess & Dining Charges',
+                              customFeeType: '',
+                              module: 'HOSTEL',
+                              amount: '',
+                              isBiometricAttendance: false,
+                              startDate: '',
+                              endDate: '',
+                              workingDays: '30',
+                              dailyRate: '150',
+                              markAsPaid: false,
+                              paymentMethod: 'UPI',
+                              bankAccountId: bankAccounts[0]?.id || '',
+                              upiApp: 'PhonePe',
+                              upiReference: '',
+                              chequeNumber: '',
+                              chequeBankName: '',
+                              sbiCollectReference: '',
+                            });
+                            setShowExtraFeeModal(true);
+                          }}
+                          title="Add Extra Fee"
+                        >
+                          <Plus size={13} />
+                          Extra
+                        </button>
+                      </div>
 
-                      {/* Expanded Breakdown Rows */}
-                      {isExpanded && (
-                        <tr>
-                          <td colSpan={12} className="cell-breakdown">
-                            <div className="fee-breakdown-card">
-                              <div className="fee-breakdown-header">
-                                <div className="fee-breakdown-title">
-                                  <span className="fee-breakdown-dot"></span>
-                                  <strong>Itemized Fee Breakdown for {st.student.name}</strong>
-                                  <span className="fee-breakdown-count">({st.items.length} item{st.items.length === 1 ? '' : 's'})</span>
+                      <button
+                        type="button"
+                        className="fee-card-breakdown-toggle"
+                        onClick={() => toggleExpand(st.student.id)}
+                        title={isExpanded ? 'Hide itemized fee breakdown' : 'View itemized fee breakdown'}
+                      >
+                        <span>{isExpanded ? 'Hide Details' : 'Fee Breakdown'}</span>
+                        <span className="fee-breakdown-pill">({st.items.length})</span>
+                        {isExpanded ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+                      </button>
+                    </div>
+
+                    {/* Expanded Itemized Breakdown on Mobile Card */}
+                    {isExpanded && (
+                      <div className="fee-card-breakdown-section">
+                        <h5 className="fee-card-breakdown-heading">Itemized Fee Details</h5>
+                        <div className="fee-card-items-list">
+                          {st.items.map((item) => (
+                            <div key={item.id} className="fee-card-item-row">
+                              <div className="fee-card-item-info">
+                                <div className="fee-card-item-title">
+                                  <strong>{item.feeType}</strong>
+                                  {item.isExtraFee && <span className="fee-extra-tag">EXTRA</span>}
+                                  <span className="fee-module-pill">{item.module}</span>
+                                </div>
+                                <div className="fee-card-item-amounts">
+                                  <span>Total: ₹{item.totalFee.toLocaleString('en-IN')}</span>
+                                  <span className="val-paid">Paid: ₹{item.paidAmount.toLocaleString('en-IN')}</span>
+                                  <span className={item.dueAmount > 0 ? 'text-due-positive' : 'text-due-zero'}>
+                                    Due: ₹{item.dueAmount.toLocaleString('en-IN')}
+                                  </span>
                                 </div>
                               </div>
-                              <div className="fee-subtable-responsive">
-                                <table className="fee-subtable">
-                                  <thead>
-                                    <tr>
-                                      <th className="sub-th-type">Fee Type</th>
-                                      <th className="sub-th-module">Module</th>
-                                      <th className="sub-th-num">Total Fee</th>
-                                      <th className="sub-th-num">Paid</th>
-                                      <th className="sub-th-num">Concession</th>
-                                      <th className="sub-th-num">Due</th>
-                                      <th className="sub-th-num">Excess</th>
-                                      <th className="sub-th-num">Refund</th>
-                                      <th className="sub-th-status">Status</th>
-                                      <th className="sub-th-actions">Actions</th>
-                                    </tr>
-                                  </thead>
-                                  <tbody>
-                                    {st.items.map((item) => (
-                                      <tr key={item.id}>
-                                        <td className="sub-td-type">
-                                          <strong>{item.feeType}</strong>
-                                          {item.isExtraFee && (
-                                            <span className="fee-extra-tag">
-                                              EXTRA
-                                            </span>
-                                          )}
-                                        </td>
-                                        <td className="sub-td-module">
-                                          <span className="fee-module-pill">{item.module}</span>
-                                        </td>
-                                        <td className="sub-td-num">₹{item.totalFee.toLocaleString('en-IN')}</td>
-                                        <td className="sub-td-num" style={{ color: '#059669', fontWeight: 600 }}>
-                                          ₹{item.paidAmount.toLocaleString('en-IN')}
-                                        </td>
-                                        <td className="sub-td-num">₹{item.concessionAmount.toLocaleString('en-IN')}</td>
-                                        <td className="sub-td-num" style={{ fontWeight: 600, color: item.dueAmount > 0 ? '#e11d48' : '#059669' }}>
-                                          ₹{item.dueAmount.toLocaleString('en-IN')}
-                                        </td>
-                                        <td className="sub-td-num">{item.excessPaid > 0 ? `₹${item.excessPaid.toLocaleString('en-IN')}` : '0'}</td>
-                                        <td className="sub-td-num">{item.refundedAmount > 0 ? `₹${item.refundedAmount.toLocaleString('en-IN')}` : '0'}</td>
-                                        <td className="sub-td-status">
-                                          <span className={`fee-badge ${item.status === 'PAID' ? 'badge-paid' : item.status === 'PARTIAL' ? 'badge-partial' : 'badge-unpaid'}`}>
-                                            {item.status}
-                                          </span>
-                                        </td>
-                                        <td className="sub-td-actions">
-                                          <div className="sub-actions-group">
-                                            {item.dueAmount > 0 && (
-                                              <button
-                                                type="button"
-                                                className="fee-btn-collect"
-                                                onClick={() => handleOpenPayment(st, item)}
-                                              >
-                                                Collect
-                                              </button>
-                                            )}
-                                            {item.paidAmount > item.refundedAmount && (
-                                              <button
-                                                type="button"
-                                                className="fee-btn-refund"
-                                                onClick={() => handleProcessRefund(item.id)}
-                                              >
-                                                Refund
-                                              </button>
-                                            )}
-                                          </div>
-                                        </td>
-                                      </tr>
-                                    ))}
-                                  </tbody>
-                                </table>
+
+                              <div className="fee-card-item-actions">
+                                <span className={`fee-badge ${item.status === 'PAID' ? 'badge-paid' : item.status === 'PARTIAL' ? 'badge-partial' : 'badge-unpaid'}`}>
+                                  {item.status}
+                                </span>
+                                {item.dueAmount > 0 && (
+                                  <button
+                                    type="button"
+                                    className="fee-btn-collect"
+                                    onClick={() => handleOpenPayment(st, item)}
+                                  >
+                                    Collect
+                                  </button>
+                                )}
+                                {item.paidAmount > item.refundedAmount && (
+                                  <button
+                                    type="button"
+                                    className="fee-btn-refund"
+                                    onClick={() => handleProcessRefund(item.id)}
+                                  >
+                                    Refund
+                                  </button>
+                                )}
                               </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })
+            )}
+          </div>
+        ) : (
+          <div className="fee-table-responsive" ref={tableResponsiveRef}>
+            <table className="fee-data-table">
+              <thead>
+                <tr>
+                  <th style={{ width: '44px', textAlign: 'center' }} className="th-center col-sticky-1">
+                    <input
+                      type="checkbox"
+                      checked={students.length > 0 && selectedStudentIds.length === students.length}
+                      onChange={() => {
+                        if (selectedStudentIds.length === students.length) {
+                          setSelectedStudentIds([]);
+                        } else {
+                          setSelectedStudentIds(students.map((s) => s.student.id));
+                        }
+                      }}
+                      title="Select all students on page"
+                      style={{ cursor: 'pointer', width: '16px', height: '16px' }}
+                    />
+                  </th>
+                  <th style={{ width: '38px', textAlign: 'center' }} className="th-center col-sticky-2"></th>
+                  <th className="th-student col-sticky-3" style={{ width: '230px' }}>Student</th>
+                  <th className="th-center" style={{ width: '110px' }}>Academic Year</th>
+                  <th className="th-amount" style={{ width: '105px' }}>Total Fee</th>
+                  <th className="th-amount" style={{ width: '95px' }}>Paid</th>
+                  <th className="th-amount" style={{ width: '100px' }}>Due</th>
+                  <th className="th-amount" style={{ width: '95px' }}>Excess Paid</th>
+                  <th className="th-amount" style={{ width: '85px' }}>Refund</th>
+                  <th className="th-center" style={{ width: '115px' }}>Paid %</th>
+                  <th className="th-center" style={{ width: '105px' }}>Status</th>
+                  <th className="th-actions" style={{ width: '205px' }}>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {students.length === 0 ? (
+                  <tr>
+                    <td colSpan={12} style={{ textAlign: 'center', padding: '3.5rem 1rem', color: '#64748b' }}>
+                      {isLoading ? (
+                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: '0.75rem' }}>
+                          <RefreshCw size={24} className="animate-spin" style={{ color: '#2563eb' }} />
+                          <span>Loading authoritative student fees from database...</span>
+                        </div>
+                      ) : (
+                        'No student records found.'
+                      )}
+                    </td>
+                  </tr>
+                ) : (
+                  students.map((st) => {
+                    const isExpanded = !!expandedStudents[st.student.id];
+                    const isSelected = selectedStudentIds.includes(st.student.id);
+
+                    return (
+                      <React.Fragment key={st.student.id}>
+                        <tr className={`${isSelected ? 'row-selected' : ''} ${isExpanded ? 'row-expanded' : ''}`}>
+                          <td className="cell-center col-sticky-1">
+                            <input
+                              type="checkbox"
+                              checked={isSelected}
+                              onChange={() => {
+                                setSelectedStudentIds((prev) =>
+                                  prev.includes(st.student.id)
+                                    ? prev.filter((id) => id !== st.student.id)
+                                    : [...prev, st.student.id]
+                                );
+                              }}
+                              style={{ cursor: 'pointer', width: '16px', height: '16px' }}
+                            />
+                          </td>
+                          <td className="cell-center col-sticky-2">
+                            <button
+                              type="button"
+                              className="fee-expand-btn"
+                              onClick={() => toggleExpand(st.student.id)}
+                              title="Expand fee items"
+                            >
+                              {isExpanded ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                            </button>
+                          </td>
+                          <td className="cell-student col-sticky-3">
+                            <div className="fee-student-info">
+                              <strong className="fee-student-name">{st.student.name}</strong>
+                              <div className="fee-student-meta">
+                                <span>{st.student.jntuNo}</span>
+                                <span className="fee-meta-sep">•</span>
+                                <span>{st.student.blockName || 'Main'} / {st.student.roomNumber || '—'}</span>
+                              </div>
+                              {st.hasActiveDetention && (
+                                <span className="fee-detention-badge">
+                                  DETENTION: {st.detentionDetails?.detainedYearOfStudy}
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="cell-center">
+                            <span className="fee-year-badge">{st.academicYear.code}</span>
+                          </td>
+                          <td className="cell-amount">
+                            <strong>₹{st.totalFee.toLocaleString('en-IN')}</strong>
+                          </td>
+                          <td className="cell-amount text-due-zero" style={{ fontWeight: 600 }}>
+                            ₹{st.paidAmount.toLocaleString('en-IN')}
+                          </td>
+                          <td className="cell-amount">
+                            <strong className={st.dueAmount > 0 ? 'text-due-positive' : 'text-due-zero'}>
+                              ₹{st.dueAmount.toLocaleString('en-IN')}
+                            </strong>
+                          </td>
+                          <td className="cell-amount">
+                            {st.excessPaid > 0 ? `₹${st.excessPaid.toLocaleString('en-IN')}` : '—'}
+                          </td>
+                          <td className="cell-amount">
+                            {st.refundedAmount > 0 ? `₹${st.refundedAmount.toLocaleString('en-IN')}` : '—'}
+                          </td>
+                          <td className="cell-center">
+                            <div className="fee-progress-wrapper">
+                              <div className="fee-progress-track">
+                                <div
+                                  className="fee-progress-fill"
+                                  style={{
+                                    width: `${Math.min(100, Math.max(0, st.paidPercent))}%`,
+                                    backgroundColor: st.paidPercent === 100 ? '#059669' : '#3b82f6',
+                                  }}
+                                />
+                              </div>
+                              <span className="fee-progress-text">{st.paidPercent}%</span>
+                            </div>
+                          </td>
+                          <td className="cell-center">
+                            <span
+                              className={`fee-badge ${
+                                st.overallStatus === 'PAID'
+                                  ? 'badge-paid'
+                                  : st.overallStatus === 'PARTIAL'
+                                  ? 'badge-partial'
+                                  : st.overallStatus === 'OVERPAID'
+                                  ? 'badge-overpaid'
+                                  : 'badge-unpaid'
+                              }`}
+                            >
+                              {st.overallStatus}
+                            </span>
+                          </td>
+                          <td className="cell-actions">
+                            <div className="fee-actions-group">
+                              {st.dueAmount > 0 && (
+                                <button
+                                  type="button"
+                                  className="fee-btn-pay"
+                                  onClick={() => handleOpenPayment(st)}
+                                >
+                                  Pay
+                                </button>
+                              )}
+                              <button
+                                type="button"
+                                className="fee-btn-action-secondary"
+                                onClick={() => handleOpenHistory(st)}
+                                title="View Payment Details & History"
+                              >
+                                <History size={13} />
+                                History
+                              </button>
+                              <button
+                                type="button"
+                                className="fee-btn-action-outline"
+                                onClick={() => handleOpenFine(st)}
+                                title="Add Fine to Student"
+                              >
+                                + Fine
+                              </button>
+                              <button
+                                type="button"
+                                className="fee-btn-action-outline"
+                                onClick={() => {
+                                  setExtraFeeStudent(st);
+                                  setExtraFeeForm({
+                                    feeType: 'Annual Hostel Mess & Dining Charges',
+                                    customFeeType: '',
+                                    module: 'HOSTEL',
+                                    amount: '',
+                                    isBiometricAttendance: false,
+                                    startDate: '',
+                                    endDate: '',
+                                    workingDays: '30',
+                                    dailyRate: '150',
+                                    markAsPaid: false,
+                                    paymentMethod: 'UPI',
+                                    bankAccountId: bankAccounts[0]?.id || '',
+                                    upiApp: 'PhonePe',
+                                    upiReference: '',
+                                    chequeNumber: '',
+                                    chequeBankName: '',
+                                    sbiCollectReference: '',
+                                  });
+                                  setShowExtraFeeModal(true);
+                                }}
+                                title="Add Extra Fee"
+                              >
+                                <Plus size={13} />
+                                Extra
+                              </button>
                             </div>
                           </td>
                         </tr>
-                      )}
-                    </React.Fragment>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
+
+                        {/* Expanded Breakdown Rows */}
+                        {isExpanded && (
+                          <tr>
+                            <td colSpan={12} className="cell-breakdown">
+                              <div className="fee-breakdown-card">
+                                <div className="fee-breakdown-header">
+                                  <div className="fee-breakdown-title">
+                                    <span className="fee-breakdown-dot"></span>
+                                    <strong>Itemized Fee Breakdown for {st.student.name}</strong>
+                                    <span className="fee-breakdown-count">({st.items.length} item{st.items.length === 1 ? '' : 's'})</span>
+                                  </div>
+                                </div>
+                                <div className="fee-subtable-responsive">
+                                  <table className="fee-subtable">
+                                    <thead>
+                                      <tr>
+                                        <th className="sub-th-type">Fee Type</th>
+                                        <th className="sub-th-module">Module</th>
+                                        <th className="sub-th-num">Total Fee</th>
+                                        <th className="sub-th-num">Paid</th>
+                                        <th className="sub-th-num">Concession</th>
+                                        <th className="sub-th-num">Due</th>
+                                        <th className="sub-th-num">Excess</th>
+                                        <th className="sub-th-num">Refund</th>
+                                        <th className="sub-th-status">Status</th>
+                                        <th className="sub-th-actions">Actions</th>
+                                      </tr>
+                                    </thead>
+                                    <tbody>
+                                      {st.items.map((item) => (
+                                        <tr key={item.id}>
+                                          <td className="sub-td-type">
+                                            <strong>{item.feeType}</strong>
+                                            {item.isExtraFee && (
+                                              <span className="fee-extra-tag">
+                                                EXTRA
+                                              </span>
+                                            )}
+                                          </td>
+                                          <td className="sub-td-module">
+                                            <span className="fee-module-pill">{item.module}</span>
+                                          </td>
+                                          <td className="sub-td-num">₹{item.totalFee.toLocaleString('en-IN')}</td>
+                                          <td className="sub-td-num" style={{ color: '#059669', fontWeight: 600 }}>
+                                            ₹{item.paidAmount.toLocaleString('en-IN')}
+                                          </td>
+                                          <td className="sub-td-num">₹{item.concessionAmount.toLocaleString('en-IN')}</td>
+                                          <td className="sub-td-num" style={{ fontWeight: 600, color: item.dueAmount > 0 ? '#e11d48' : '#059669' }}>
+                                            ₹{item.dueAmount.toLocaleString('en-IN')}
+                                          </td>
+                                          <td className="sub-td-num">{item.excessPaid > 0 ? `₹${item.excessPaid.toLocaleString('en-IN')}` : '0'}</td>
+                                          <td className="sub-td-num">{item.refundedAmount > 0 ? `₹${item.refundedAmount.toLocaleString('en-IN')}` : '0'}</td>
+                                          <td className="sub-td-status">
+                                            <span className={`fee-badge ${item.status === 'PAID' ? 'badge-paid' : item.status === 'PARTIAL' ? 'badge-partial' : 'badge-unpaid'}`}>
+                                              {item.status}
+                                            </span>
+                                          </td>
+                                          <td className="sub-td-actions">
+                                            <div className="sub-actions-group">
+                                              {item.dueAmount > 0 && (
+                                                <button
+                                                  type="button"
+                                                  className="fee-btn-collect"
+                                                  onClick={() => handleOpenPayment(st, item)}
+                                                >
+                                                  Collect
+                                                </button>
+                                              )}
+                                              {item.paidAmount > item.refundedAmount && (
+                                                <button
+                                                  type="button"
+                                                  className="fee-btn-refund"
+                                                  onClick={() => handleProcessRefund(item.id)}
+                                                >
+                                                  Refund
+                                                </button>
+                                              )}
+                                            </div>
+                                          </td>
+                                        </tr>
+                                      ))}
+                                    </tbody>
+                                  </table>
+                                </div>
+                              </div>
+                            </td>
+                          </tr>
+                        )}
+                      </React.Fragment>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
 
         {/* Table Pagination Footer */}
         {students.length > 0 && (

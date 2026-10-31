@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HMS Campusly - Codebase Audit & Engineering Review Report</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #151B54;
+      --primary-light: #2D3A8C;
+      --secondary: #0284C7;
+      --text-main: #0F172A;
+      --text-muted: #475569;
+      --border: #E2E8F0;
+      --bg-page: #F8FAFC;
+      --bg-card: #FFFFFF;
+      --danger: #EF4444;
+      --warning: #F59E0B;
+      --success: #10B981;
+      --info: #3B82F6;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg-page);
+      color: var(--text-main);
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+      padding: 2rem;
+    }
+
+    .report-container {
+      max-width: 1000px;
+      margin: 0 auto;
+      background: var(--bg-card);
+      border-radius: 16px;
+      box-shadow: 0 10px 30px -10px rgba(15, 23, 42, 0.08), 0 0 0 1px var(--border);
+      padding: 3.5rem 4rem;
+    }
+
+    /* Action bar */
+    .action-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 2.5rem;
+      padding-bottom: 1.5rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .action-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: var(--primary);
+      color: #fff;
+      padding: 0.65rem 1.4rem;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+      border: none;
+      transition: all 0.2s;
+      text-decoration: none;
+    }
+
+    .action-btn:hover {
+      background: var(--primary-light);
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(21, 27, 84, 0.2);
+    }
+
+    /* Header */
+    .header-badge {
+      display: inline-block;
+      background: #EEF2FF;
+      color: var(--primary);
+      font-weight: 700;
+      font-size: 0.75rem;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      padding: 0.35rem 0.85rem;
+      border-radius: 9999px;
+      margin-bottom: 1rem;
+    }
+
+    h1 {
+      font-size: 2.25rem;
+      font-weight: 800;
+      color: var(--primary);
+      letter-spacing: -0.02em;
+      margin-bottom: 0.5rem;
+      line-height: 1.2;
+    }
+
+    .subtitle {
+      font-size: 1.1rem;
+      color: var(--text-muted);
+      margin-bottom: 1.75rem;
+      font-weight: 500;
+    }
+
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1rem;
+      background: #F8FAFC;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+      margin-bottom: 2.5rem;
+    }
+
+    .meta-item {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .meta-label {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 0.25rem;
+    }
+
+    .meta-value {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    /* Section Styles */
+    h2 {
+      font-size: 1.45rem;
+      font-weight: 700;
+      color: var(--primary);
+      margin-top: 2.5rem;
+      margin-bottom: 1rem;
+      padding-bottom: 0.5rem;
+      border-bottom: 2px solid #F1F5F9;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+
+    h3 {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--text-main);
+      margin-top: 1.5rem;
+      margin-bottom: 0.6rem;
+    }
+
+    p {
+      color: #334155;
+      margin-bottom: 1rem;
+      font-size: 0.95rem;
+    }
+
+    /* Tables */
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 1.25rem 0 2rem 0;
+      font-size: 0.9rem;
+    }
+
+    th {
+      background: #F1F5F9;
+      color: var(--primary);
+      font-weight: 700;
+      text-align: left;
+      padding: 0.85rem 1rem;
+      border-bottom: 2px solid var(--border);
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    td {
+      padding: 0.85rem 1rem;
+      border-bottom: 1px solid var(--border);
+      color: #334155;
+      vertical-align: top;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    /* Badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 0.25rem 0.65rem;
+      border-radius: 9999px;
+      font-size: 0.75rem;
+      font-weight: 700;
+      letter-spacing: 0.03em;
+    }
+
+    .badge-p0 { background: #FEE2E2; color: #991B1B; }
+    .badge-p1 { background: #FEF3C7; color: #92400E; }
+    .badge-p2 { background: #E0E7FF; color: #3730A3; }
+    .badge-good { background: #D1FAE5; color: #065F46; }
+    .badge-warn { background: #FFEDD5; color: #9A3412; }
+
+    /* Cards & Callouts */
+    .callout {
+      border-left: 4px solid var(--primary);
+      background: #F8FAFC;
+      padding: 1.25rem;
+      border-radius: 0 10px 10px 0;
+      margin: 1.25rem 0;
+      font-size: 0.92rem;
+    }
+
+    .callout.danger {
+      border-left-color: var(--danger);
+      background: #FEF2F2;
+    }
+
+    .callout.warning {
+      border-left-color: var(--warning);
+      background: #FFFBEB;
+    }
+
+    code {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85em;
+      background: #F1F5F9;
+      padding: 0.15rem 0.4rem;
+      border-radius: 4px;
+      color: var(--primary);
+    }
+
+    /* Print Specifics */
+    @media print {
+      body {
+        background: #fff;
+        padding: 0;
+      }
+      .action-bar {
+        display: none !important;
+      }
+      .report-container {
+        box-shadow: none;
+        border: none;
+        padding: 0;
+        max-width: 100%;
+      }
+      h2 {
+        page-break-after: avoid;
+      }
+      table, .callout {
+        page-break-inside: avoid;
+      }
+      a {
+        text-decoration: none;
+        color: inherit;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="report-container">
+    <div class="action-bar">
+      <div>
+        <span style="font-weight: 700; color: var(--primary); font-size: 1.1rem;">HMS Technical Documentation</span>
+      </div>
+      <div>
+        <button class="action-btn" onclick="window.print()">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/><path d="M6 14h12v8H6z"/></svg>
+          Print / Save as PDF
+        </button>
+      </div>
+    </div>
+
+    <span class="header-badge">Architecture & Codebase Review</span>
+    <h1>Hostel Management System (HMS / Campusly)</h1>
+    <div class="subtitle">Authoritative Technical Audit, Security Assessment, and Modernization Roadmap</div>
+
+    <div class="meta-grid">
+      <div class="meta-item">
+        <span class="meta-label">Audit Date</span>
+        <span class="meta-value">October 30, 2026</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">Platform Version</span>
+        <span class="meta-value">v1.1.0 (Production)</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">Primary Stack</span>
+        <span class="meta-value">Express, Prisma, React 19</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">Audit Scope</span>
+        <span class="meta-value">Full Monorepo (Back + Front)</span>
+      </div>
+    </div>
+
+    <h2>1. Executive Summary & Health Scores</h2>
+    <p>
+      An engineering review was conducted across the <strong>Hostel Management System (HMS)</strong> monorepo.
+      The application manages complex multi-hostel residential operations with two user-facing surfaces: a high-traffic Student Portal and a role-based Management Console.
+    </p>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Evaluation Pillar</th>
+          <th>Score</th>
+          <th>Status</th>
+          <th>Key Observation</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>TypeScript & Type Safety</strong></td>
+          <td><strong>9.5 / 10</strong></td>
+          <td><span class="badge badge-good">Optimal</span></td>
+          <td>Zero compilation errors on both backend and frontend builds.</td>
+        </tr>
+        <tr>
+          <td><strong>Domain Feature Completeness</strong></td>
+          <td><strong>9.2 / 10</strong></td>
+          <td><span class="badge badge-good">Optimal</span></td>
+          <td>All 11 operational administrative workflows are fully implemented.</td>
+        </tr>
+        <tr>
+          <td><strong>Database Relational Design</strong></td>
+          <td><strong>8.8 / 10</strong></td>
+          <td><span class="badge badge-good">Strong</span></td>
+          <td>Effective composite unique constraints, relations, and index coverage.</td>
+        </tr>
+        <tr>
+          <td><strong>DevOps & CI/CD Pipeline</strong></td>
+          <td><strong>7.0 / 10</strong></td>
+          <td><span class="badge badge-warn">Attention</span></td>
+          <td>Automated deployments rely on <code>prisma db push</code> instead of versioned migrations.</td>
+        </tr>
+        <tr>
+          <td><strong>Security & Session Hygiene</strong></td>
+          <td><strong>6.8 / 10</strong></td>
+          <td><span class="badge badge-warn">Attention</span></td>
+          <td>URL query token fallback remains; stateful sessions lack background TTL cleanup.</td>
+        </tr>
+        <tr>
+          <td><strong>Frontend Architecture & Performance</strong></td>
+          <td><strong>6.2 / 10</strong></td>
+          <td><span class="badge badge-warn">Refactor</span></td>
+          <td>Single 1.2 MB JS bundle (no code-splitting), custom history routing, and 24k-line CSS.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>2. Key Technical Findings</h2>
+
+    <h3>A. Security & Authentication Architecture</h3>
+    <div class="callout danger">
+      <strong>Vulnerability: Token Fallback in URL Query Parameters</strong><br>
+      Both <code>auth.middleware.ts:31</code> and <code>management.middleware.ts:65</code> inspect <code>req.query.token</code>.
+      Passing credentials in query strings exposes JWTs to browser history, proxy server logs, and HTTP <code>Referer</code> headers.
+      <br><strong>Remediation:</strong> Remove <code>req.query.token</code> from all REST routes. For SSE, implement a short-lived, single-use ticket pattern.
+    </div>
+
+    <div class="callout warning">
+      <strong>Session Table Bloat & Plaintext JWT Storage</strong><br>
+      Every authenticated request looks up the active session via <code>prisma.session.findUnique</code>. Expired sessions are only deleted individually on explicit logout.
+      <br><strong>Remediation:</strong> Store a SHA-256 hash of the token in the database, and introduce a periodic cleanup cron: <code>DELETE FROM "Session" WHERE "expiresAt" < NOW()</code>.
+    </div>
+
+    <div class="callout warning">
+      <strong>Permissive Rate Limiting</strong><br>
+      The authentication rate limiter permits up to 100 login attempts per 15-minute window per IP.
+      <br><strong>Remediation:</strong> Lower limit to 10–15 attempts per 15 minutes, with progressive delays.
+    </div>
+
+    <h3>B. Backend Scalability & Data Integrity</h3>
+    <ul>
+      <li><strong>Fat Route Handlers:</strong> Files such as <code>mess-management.routes.ts</code> (107 KB) and <code>room-management.routes.ts</code> (79 KB) contain raw business logic and complex joins inside route handlers rather than delegating to service classes.</li>
+      <li><strong>Missing Interactive Transactions:</strong> Multi-step updates (e.g. bed allocation, occupancy counter, audit logging) execute in loose individual queries rather than enclosed in <code>prisma.$transaction</code>.</li>
+      <li><strong>Dropped SSE Connection Cleanup:</strong> In <code>events.service.ts</code>, failed writes to disconnected clients log errors but do not remove the response object from active connection sets, leading to socket memory leaks.</li>
+    </ul>
+
+    <h3>C. Frontend Bundle & Code Structure</h3>
+    <ul>
+      <li><strong>1.2 MB Monolithic JS Bundle:</strong> Zero route-level code splitting is implemented. Every student downloads administrative modules, Excel exporters, and management charts upon first page load.</li>
+      <li><strong>Custom Routing Implementation:</strong> Navigation is implemented using custom <code>window.history.pushState</code> logic in <code>App.tsx</code> rather than React Router, leading to fragile deep-linking.</li>
+      <li><strong>Oversized God Files:</strong> <code>api.ts</code> spans ~6,000 lines; <code>index.css</code> spans ~24,500 lines (488 KB).</li>
+    </ul>
+
+    <h3>D. DevOps & Deployment Reliability</h3>
+    <ul>
+      <li><strong>Production Uses <code>prisma db push</code>:</strong> Running <code>db push</code> on live production databases risks schema corruption or column loss. Versioned migrations via <code>prisma migrate deploy</code> must be adopted.</li>
+      <li><strong>Secret Interpolation in Bash:</strong> Secrets passed via double-quoted SSH command strings in GitHub Actions can expand unexpectedly if database passwords contain special characters.</li>
+    </ul>
+
+    <h2>3. Prioritized Engineering Action Plan</h2>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Priority</th>
+          <th>Domain</th>
+          <th>Action Item</th>
+          <th>Target Outcome</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><span class="badge badge-p0">P0 - Urgent</span></td>
+          <td>Security</td>
+          <td>Remove <code>req.query.token</code> fallback in auth middleware</td>
+          <td>Eliminate token leakage in server logs & browser history</td>
+        </tr>
+        <tr>
+          <td><span class="badge badge-p0">P0 - Urgent</span></td>
+          <td>DevOps</td>
+          <td>Replace <code>prisma db push</code> with <code>prisma migrate deploy</code></td>
+          <td>Safeguard production databases against accidental data loss</td>
+        </tr>
+        <tr>
+          <td><span class="badge badge-p1">P1 - High</span></td>
+          <td>Performance</td>
+          <td>Implement <code>React.lazy</code> code-splitting on all 27 pages</td>
+          <td>Reduce initial bundle size from 1.2 MB to < 250 KB</td>
+        </tr>
+        <tr>
+          <td><span class="badge badge-p1">P1 - High</span></td>
+          <td>Security</td>
+          <td>Reduce login rate limit to 15 attempts / 15 min</td>
+          <td>Defend against automated credential stuffing</td>
+        </tr>
+        <tr>
+          <td><span class="badge badge-p1">P1 - High</span></td>
+          <td>Reliability</td>
+          <td>Wrap room allocation and payments in <code>prisma.$transaction</code></td>
+          <td>Prevent race conditions and double-allocation anomalies</td>
+        </tr>
+        <tr>
+          <td><span class="badge badge-p1">P1 - High</span></td>
+          <td>Memory</td>
+          <td>Prune failed SSE sockets on <code>res.write()</code> failure</td>
+          <td>Eliminate long-running memory leaks on half-open sockets</td>
+        </tr>
+        <tr>
+          <td><span class="badge badge-p2">P2 - Medium</span></td>
+          <td>Maintainability</td>
+          <td>Deconstruct <code>api.ts</code> and modularize <code>index.css</code></td>
+          <td>Improve developer productivity and build ergonomics</td>
+        </tr>
+        <tr>
+          <td><span class="badge badge-p2">P2 - Medium</span></td>
+          <td>Architecture</td>
+          <td>Migrate <code>App.tsx</code> to React Router v7 with route guards</td>
+          <td>Standardized nested routing, deep linking, and error boundaries</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div style="margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--border); display: flex; justify-content: space-between; font-size: 0.85rem; color: var(--text-muted);">
+      <span>Report prepared by: <strong>Antigravity Senior Architecture Review</strong></span>
+      <span>Hostel Management System (HMS / Campusly)</span>
+    </div>
+  </div>
+
+</body>
+</html>

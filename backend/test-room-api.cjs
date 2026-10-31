@@ -75,7 +75,7 @@ async function testRoomApi() {
   assert.strictEqual(idorData.student.jntuNo, '25331A05H7', 'Backend must ignore client-supplied student ID parameters');
   console.log('[PASS] 3. IDOR prevented: server strictly uses authenticated session token');
 
-  // 5. Authenticate as Rahul Varma (Unallocated student)
+  // 5. Authenticate as Rahul Varma (Allocated student)
   const rahulLoginRes = await fetch('http://localhost:5001/api/auth/login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -89,10 +89,29 @@ async function testRoomApi() {
   });
   const rahulRoomData = await rahulRoomRes.json();
   assert.strictEqual(rahulRoomData.status ?? 200, 200);
-  assert.strictEqual(rahulRoomData.allocation.status, 'NOT_ALLOCATED');
-  assert.strictEqual(rahulRoomData.room, null);
-  assert.strictEqual(rahulRoomData.roommates.length, 0);
-  console.log('[PASS] 4. Unallocated student returns clean empty state without room data');
+  assert.strictEqual(rahulRoomData.allocation.status, 'ALLOCATED');
+  assert.strictEqual(rahulRoomData.room.roomNumber, '301');
+  assert.strictEqual(rahulRoomData.allocation.bedNumber, 'Bed-2');
+  console.log('[PASS] 4. Allocated student Rahul Varma returns verified room allocation (BH-1 Room 301)');
+
+  // 6. Authenticate as Kumari Chinta (Unallocated student)
+  const unallocLoginRes = await fetch('http://localhost:5001/api/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ jntuNo: '25331A0236', password: 'Password@123' }),
+  });
+  const unallocLoginData = await unallocLoginRes.json();
+  const unallocToken = unallocLoginData.token;
+
+  const unallocRoomRes = await fetch('http://localhost:5001/api/student/my-room', {
+    headers: { Authorization: `Bearer ${unallocToken}` },
+  });
+  const unallocRoomData = await unallocRoomRes.json();
+  assert.strictEqual(unallocRoomData.status ?? 200, 200);
+  assert.strictEqual(unallocRoomData.allocation.status, 'NOT_ALLOCATED');
+  assert.strictEqual(unallocRoomData.room, null);
+  assert.strictEqual(unallocRoomData.roommates.length, 0);
+  console.log('[PASS] 5. Unallocated student returns clean empty state without room data');
 
   console.log('\nAll My Room API Tests Passed Successfully!');
 }

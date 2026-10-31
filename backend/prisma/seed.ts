@@ -248,7 +248,7 @@ async function main() {
     }
   }
 
-  // 3. Unallocated Student (to verify empty state for room allocation)
+  // 3. Primary Demo Student: Rahul Varma (Allocated to BH-1 Room 301 Bed-2)
   const studentUnallocated = await prisma.student.upsert({
     where: { jntuNo: '21A91A0501' },
     update: {
@@ -257,12 +257,14 @@ async function main() {
       role: 'STUDENT',
       name: 'Rahul Varma',
       email: 'rahul.v@college.edu',
-      allocationStatus: 'NOT_ALLOCATED',
-      blockName: null,
-      floorName: null,
-      roomNumber: null,
-      bedNumber: null,
-      roomType: null,
+      allocationStatus: 'ALLOCATED',
+      blockName: 'BH-1',
+      floorName: '3',
+      roomNumber: '301',
+      bedNumber: 'Bed-2',
+      roomType: 'AC Room (2 Sharing)',
+      roomCapacity: 2,
+      allocatedAt: new Date('2026-08-01T09:00:00.000Z'),
       monthlyOutingMax: 5,
     },
     create: {
@@ -271,8 +273,44 @@ async function main() {
       name: 'Rahul Varma',
       email: 'rahul.v@college.edu',
       role: 'STUDENT',
+      allocationStatus: 'ALLOCATED',
+      blockName: 'BH-1',
+      floorName: '3',
+      roomNumber: '301',
+      bedNumber: 'Bed-2',
+      roomType: 'AC Room (2 Sharing)',
+      roomCapacity: 2,
+      allocatedAt: new Date('2026-08-01T09:00:00.000Z'),
+      monthlyOutingMax: 5,
+      isActive: true,
+    },
+  });
+
+  // 3b. Dedicated Unallocated Student (for empty state and allocation workflow testing)
+  await prisma.student.upsert({
+    where: { jntuNo: '25331A0236' },
+    update: {
+      passwordHash: studentPasswordHash,
+      isActive: true,
+      role: 'STUDENT',
+      name: 'KUMARI CHINTA',
+      email: 'kumari.chinta@college.edu',
+      allocationStatus: 'NOT_ALLOCATED',
+      blockName: null,
+      floorName: null,
+      roomNumber: null,
+      bedNumber: null,
+      monthlyOutingMax: 5,
+    },
+    create: {
+      jntuNo: '25331A0236',
+      passwordHash: studentPasswordHash,
+      name: 'KUMARI CHINTA',
+      email: 'kumari.chinta@college.edu',
+      role: 'STUDENT',
       allocationStatus: 'NOT_ALLOCATED',
       isActive: true,
+      monthlyOutingMax: 5,
     },
   });
 
@@ -636,6 +674,30 @@ async function main() {
           },
         });
       }
+
+      // Authoritative RoomAllocation for Reshma Borra (GH-1 Room 120 Bed-1)
+      const room120 = await prisma.room.findUnique({
+        where: { blockId_roomNumber: { blockId: gh1Block.id, roomNumber: '120' } },
+      });
+      if (room120) {
+        const reshma = await prisma.student.findUnique({ where: { jntuNo: '24331A0545' } });
+        if (reshma) {
+          const existingAllocReshma = await prisma.roomAllocation.findFirst({
+            where: { studentId: reshma.id, status: 'ACTIVE' },
+          });
+          if (!existingAllocReshma) {
+            await prisma.roomAllocation.create({
+              data: {
+                roomId: room120.id,
+                studentId: reshma.id,
+                bedNumber: 'Bed-1',
+                status: 'ACTIVE',
+                allocatedAt: new Date('2026-08-01T09:00:00.000Z'),
+              },
+            });
+          }
+        }
+      }
     }
   }
 
@@ -655,6 +717,27 @@ async function main() {
         update: { floor: r.floor, capacity: r.capacity, roomType: r.roomType, status: r.status },
         create: { blockId: bh1Block.id, ...r },
       });
+    }
+
+    // Authoritative RoomAllocation for Rahul Varma (BH-1 Room 301 Bed-2)
+    const room301 = await prisma.room.findUnique({
+      where: { blockId_roomNumber: { blockId: bh1Block.id, roomNumber: '301' } },
+    });
+    if (room301) {
+      const existingAllocRahul = await prisma.roomAllocation.findFirst({
+        where: { studentId: studentUnallocated.id, status: 'ACTIVE' },
+      });
+      if (!existingAllocRahul) {
+        await prisma.roomAllocation.create({
+          data: {
+            roomId: room301.id,
+            studentId: studentUnallocated.id,
+            bedNumber: 'Bed-2',
+            status: 'ACTIVE',
+            allocatedAt: new Date('2026-08-01T09:00:00.000Z'),
+          },
+        });
+      }
     }
   }
 

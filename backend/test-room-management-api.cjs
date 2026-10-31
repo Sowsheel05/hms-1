@@ -493,6 +493,38 @@ async function runRoomManagementTests() {
     assert(studentData.length > 0, 'Student Allocations must contain allocated student rows');
   });
 
+  // Always restore Rahul Varma's authoritative allocation in BH-1 Room 301 Bed-2 so system stays cleanly allocated
+  const bh1Final = await prisma.block.findFirst({ where: { OR: [{ code: 'BH-1' }, { name: 'BH-1' }] } });
+  if (bh1Final) {
+    const r301Final = await prisma.room.findFirst({ where: { blockId: bh1Final.id, roomNumber: '301' } });
+    if (r301Final) {
+      await prisma.roomAllocation.deleteMany({ where: { studentId: rahulStudent.id } });
+      await prisma.roomAllocation.create({
+        data: {
+          roomId: r301Final.id,
+          studentId: rahulStudent.id,
+          bedNumber: 'Bed-2',
+          status: 'ACTIVE',
+          allocatedAt: new Date(),
+        },
+      });
+      await prisma.student.update({
+        where: { id: rahulStudent.id },
+        data: {
+          isActive: true,
+          allocationStatus: 'ALLOCATED',
+          blockName: bh1Final.name,
+          floorName: '3',
+          roomNumber: '301',
+          bedNumber: 'Bed-2',
+          roomType: r301Final.roomType,
+          roomCapacity: r301Final.capacity,
+          allocatedAt: new Date(),
+        },
+      });
+    }
+  }
+
   console.log('\n====================================================');
   console.log(`      STEP 12 ROOM MANAGEMENT TESTS PASSED: ${passed}/${total}`);
   console.log('====================================================\n');

@@ -186,7 +186,7 @@ async function testOutingApi() {
   assert.strictEqual(repeatCancelRes.status, 400, 'Cancelling non-pending request must return 400');
   console.log('[PASS] 11. Repeat cancellation rejected with 400');
 
-  // 10. Unallocated student check (Rahul Varma)
+  // 10. Allocated student check (Rahul Varma can submit successfully)
   const rahulLogin = await fetch('http://localhost:5001/api/auth/login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -194,6 +194,22 @@ async function testOutingApi() {
   });
   const rahulData = await rahulLogin.json();
   const rahulToken = rahulData.token;
+
+  // Cancel any existing pending requests for Rahul from prior runs
+  const rahulListRes = await fetch('http://localhost:5001/api/student/outing-requests', {
+    headers: { Authorization: `Bearer ${rahulToken}` },
+  });
+  const rahulListData = await rahulListRes.json();
+  if (rahulListData.requests && rahulListData.requests.length > 0) {
+    for (const r of rahulListData.requests) {
+      if (r.status === 'PENDING') {
+        await fetch(`http://localhost:5001/api/student/outing-requests/${r.id}/cancel`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${rahulToken}` },
+        });
+      }
+    }
+  }
 
   const rahulCreateRes = await fetch('http://localhost:5001/api/student/outing-requests', {
     method: 'POST',
@@ -209,8 +225,34 @@ async function testOutingApi() {
       returnDate: futureReturn,
     }),
   });
-  assert.strictEqual(rahulCreateRes.status, 403, 'Unallocated student must be rejected with 403');
-  console.log('[PASS] 12. Unallocated student cannot submit outing request (403 Forbidden)');
+  assert.strictEqual(rahulCreateRes.status, 201, 'Allocated student must submit outing request successfully');
+  console.log('[PASS] 12. Allocated student Rahul Varma successfully creates outing request (201)');
+
+  // 11. Unallocated student check (Kumari Chinta)
+  const unallocLogin = await fetch('http://localhost:5001/api/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ jntuNo: '25331A0236', password: 'Password@123' }),
+  });
+  const unallocData = await unallocLogin.json();
+  const unallocToken = unallocData.token;
+
+  const unallocCreateRes = await fetch('http://localhost:5001/api/student/outing-requests', {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${unallocToken}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      passType: 'LOCAL_OUTING',
+      destination: 'City Center',
+      purpose: 'General shopping and essentials',
+      outDate: futureExit,
+      returnDate: futureReturn,
+    }),
+  });
+  assert.strictEqual(unallocCreateRes.status, 403, 'Unallocated student must be rejected with 403');
+  console.log('[PASS] 13. Unallocated student cannot submit outing request (403 Forbidden)');
 
   console.log('\nAll Outing Requests API Tests Passed Successfully!');
 }

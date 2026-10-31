@@ -151,12 +151,45 @@ router.post('/outing-requests', authenticateStudent, async (req: AuthenticatedRe
     }
 
     // 2. Business rule: Must have an active room allocation
-    if (student.allocationStatus !== 'ALLOCATED') {
+    const activeAllocation = await prisma.roomAllocation.findFirst({
+      where: {
+        studentId,
+        status: 'ACTIVE',
+      },
+      include: {
+        room: {
+          include: { block: true },
+        },
+      },
+    });
+
+    const isAllocated =
+      Boolean(activeAllocation) ||
+      (student.allocationStatus === 'ALLOCATED' && Boolean(student.roomNumber));
+
+    if (!isAllocated) {
       res.status(403).json({
         success: false,
         message: 'Hostel room allocation required to submit outing requests.',
       });
       return;
+    }
+
+    // Auto-sync student record if desynced
+    if (activeAllocation && (student.allocationStatus !== 'ALLOCATED' || !student.roomNumber)) {
+      await prisma.student
+        .update({
+          where: { id: studentId },
+          data: {
+            allocationStatus: 'ALLOCATED',
+            blockName: activeAllocation.room.block.name,
+            roomNumber: activeAllocation.room.roomNumber,
+            floorName: String(activeAllocation.room.floor || 1),
+            roomType: activeAllocation.room.roomType,
+            bedNumber: activeAllocation.bedNumber || student.bedNumber || 'Bed-1',
+          },
+        })
+        .catch((syncErr) => console.warn('Student room sync warning in outings:', syncErr));
     }
 
     // 3. Suspension Check: Block suspended students

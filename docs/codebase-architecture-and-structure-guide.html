@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HMS Campusly - Codebase & Architecture Guide</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #151B54;
+      --primary-light: #2D3A8C;
+      --secondary: #0284C7;
+      --text-main: #0F172A;
+      --text-muted: #475569;
+      --border: #E2E8F0;
+      --bg-page: #F8FAFC;
+      --bg-card: #FFFFFF;
+      --code-bg: #F1F5F9;
+      --badge-bg: #EEF2FF;
+      --badge-text: #1E3A8A;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-print-color-adjust: exact !important;
+      print-color-adjust: exact !important;
+    }
+
+    @page {
+      margin: 10mm 12mm;
+      size: A4 portrait;
+    }
+
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg-page);
+      color: var(--text-main);
+      line-height: 1.6;
+      padding: 2.5rem;
+    }
+
+    .guide-container {
+      max-width: 1000px;
+      margin: 0 auto;
+      background: var(--bg-card);
+      border-radius: 16px;
+      box-shadow: 0 10px 30px -10px rgba(15, 23, 42, 0.08), 0 0 0 1px var(--border);
+      padding: 3.5rem 4rem;
+    }
+
+    /* Action bar */
+    .action-bar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 2.5rem;
+      padding-bottom: 1.5rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .action-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      background: var(--primary);
+      color: #fff;
+      padding: 0.65rem 1.4rem;
+      border-radius: 8px;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+      border: none;
+      transition: all 0.2s;
+      text-decoration: none;
+    }
+
+    .action-btn:hover {
+      background: var(--primary-light);
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(21, 27, 84, 0.2);
+    }
+
+    .header-badge {
+      display: inline-block;
+      background: var(--badge-bg);
+      color: var(--badge-text);
+      font-weight: 700;
+      font-size: 0.75rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 0.35rem 0.85rem;
+      border-radius: 9999px;
+      margin-bottom: 1rem;
+    }
+
+    h1 {
+      font-size: 2.3rem;
+      font-weight: 800;
+      color: var(--primary);
+      letter-spacing: -0.02em;
+      margin-bottom: 0.5rem;
+      line-height: 1.2;
+    }
+
+    .subtitle {
+      font-size: 1.1rem;
+      color: var(--text-muted);
+      margin-bottom: 2rem;
+      font-weight: 500;
+    }
+
+    .meta-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 1rem;
+      background: #F8FAFC;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.25rem;
+      margin-bottom: 2.5rem;
+    }
+
+    .meta-item {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .meta-label {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 0.25rem;
+    }
+
+    .meta-value {
+      font-size: 0.95rem;
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    h2 {
+      font-size: 1.45rem;
+      font-weight: 700;
+      color: var(--primary);
+      margin-top: 2.5rem;
+      margin-bottom: 1rem;
+      padding-bottom: 0.5rem;
+      border-bottom: 2px solid #F1F5F9;
+    }
+
+    h3 {
+      font-size: 1.15rem;
+      font-weight: 700;
+      color: var(--text-main);
+      margin-top: 1.6rem;
+      margin-bottom: 0.6rem;
+    }
+
+    p {
+      color: #334155;
+      margin-bottom: 1rem;
+      font-size: 0.95rem;
+    }
+
+    ul, ol {
+      margin-left: 1.5rem;
+      margin-bottom: 1.25rem;
+      color: #334155;
+      font-size: 0.95rem;
+    }
+
+    li {
+      margin-bottom: 0.45rem;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 1.25rem 0 2rem 0;
+      font-size: 0.9rem;
+    }
+
+    th {
+      background: #F1F5F9;
+      color: var(--primary);
+      font-weight: 700;
+      text-align: left;
+      padding: 0.85rem 1rem;
+      border-bottom: 2px solid var(--border);
+      font-size: 0.85rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+
+    td {
+      padding: 0.85rem 1rem;
+      border-bottom: 1px solid var(--border);
+      color: #334155;
+      vertical-align: top;
+    }
+
+    tr:last-child td {
+      border-bottom: none;
+    }
+
+    pre {
+      background: #0F172A;
+      color: #F8FAFC;
+      padding: 1.25rem;
+      border-radius: 10px;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85rem;
+      line-height: 1.5;
+      overflow-x: auto;
+      margin: 1.25rem 0;
+    }
+
+    code {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.85em;
+      background: var(--code-bg);
+      padding: 0.15rem 0.4rem;
+      border-radius: 4px;
+      color: var(--primary);
+    }
+
+    pre code {
+      background: transparent;
+      color: inherit;
+      padding: 0;
+    }
+
+    .diagram-box {
+      background: #F8FAFC;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 1.5rem;
+      margin: 1.5rem 0;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.82rem;
+      line-height: 1.45;
+      color: #1E293B;
+      white-space: pre;
+      overflow-x: auto;
+    }
+
+    .step-card {
+      border-left: 4px solid var(--primary);
+      background: #F8FAFC;
+      border-radius: 0 10px 10px 0;
+      padding: 1rem 1.25rem;
+      margin-bottom: 1rem;
+    }
+
+    .step-card h4 {
+      font-size: 0.98rem;
+      font-weight: 700;
+      color: var(--primary);
+      margin-bottom: 0.25rem;
+    }
+
+    .step-card p {
+      margin-bottom: 0;
+      font-size: 0.9rem;
+    }
+
+    @media print {
+      body {
+        background: #F8FAFC !important;
+        padding: 0 !important;
+      }
+      .action-bar {
+        display: none !important;
+      }
+      .guide-container {
+        box-shadow: 0 4px 15px rgba(15, 23, 42, 0.05) !important;
+        border: 1px solid #E2E8F0 !important;
+        padding: 2.25rem 2.75rem !important;
+        max-width: 100% !important;
+        background: #FFFFFF !important;
+        border-radius: 12px !important;
+      }
+      h2 {
+        page-break-after: avoid;
+      }
+      table, .diagram-box, pre, .step-card, .meta-grid {
+        page-break-inside: avoid;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="guide-container">
+    <div class="action-bar">
+      <div>
+        <span style="font-weight: 700; color: var(--primary); font-size: 1.1rem;">HMS Technical Documentation</span>
+      </div>
+      <div>
+        <button class="action-btn" onclick="window.print()">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V2h12v7M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/><path d="M6 14h12v8H6z"/></svg>
+          Print / Save as PDF
+        </button>
+      </div>
+    </div>
+
+    <span class="header-badge">Architecture & Code Walkthrough</span>
+    <h1>HMS (Campusly) Codebase & Engineering Guide</h1>
+    <div class="subtitle">Complete technical blueprint of project structure, request lifecycles, and domain workflows</div>
+
+    <div class="meta-grid">
+      <div class="meta-item">
+        <span class="meta-label">Architecture Style</span>
+        <span class="meta-value">NPM Monorepo (Express + React 19)</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">Backend Ports</span>
+        <span class="meta-value">API 5001 / DB 5432</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">Frontend Port</span>
+        <span class="meta-value">Vite SPA 3000</span>
+      </div>
+      <div class="meta-item">
+        <span class="meta-label">Current Release</span>
+        <span class="meta-value">v1.1.0 Active</span>
+      </div>
+    </div>
+
+    <h2>1. Monorepo Repository Structure</h2>
+    <p>
+      The system is designed as a unified monorepo linking two standalone TypeScript codebases with an orchestration layer.
+    </p>
+
+    <div class="diagram-box">HMS/
+├── package.json              # Monorepo root scripts ("dev", "build")
+├── start-dev.mjs             # Orchestrator: cleans ports 5001/3000 & launches both apps
+├── ecosystem.config.cjs      # Production PM2 deployment process definitions
+├── backend/                  # REST API & Database engine (Node 20, Express, Prisma)
+│   ├── prisma/schema.prisma  # PostgreSQL relational schema (30+ models)
+│   └── src/                  # Express routes, controllers, middleware, and services
+├── frontend/                 # Client Single Page Application (React 19, TypeScript, Vite)
+│   ├── src/pages/            # 27 Full-page operational modules (Student & Management)
+│   ├── src/services/api.ts   # Global HTTP fetcher and real-time SSE listener
+│   └── src/index.css         # Academic navy design system styles
+└── scripts/                  # Automated Ubuntu VPS setup & Nginx deployment scripts</div>
+
+    <h3>Root Launcher: <code>start-dev.mjs</code></h3>
+    <p>
+      Running <code>npm run dev</code> at the monorepo root triggers <code>start-dev.mjs</code>:
+    </p>
+    <ul>
+      <li><strong>Port Garbage Collection:</strong> Inspects Windows <code>netstat</code> and forcibly terminates any stale zombie process occupying ports <code>5001</code> (Backend) or <code>3000</code> (Frontend).</li>
+      <li><strong>Parallel Spawning:</strong> Concurrently launches the backend (<code>tsx watch src/index.ts</code>) and frontend (<code>vite --port 3000</code>).</li>
+      <li><strong>Unified Terminal Logging:</strong> Merges logs with distinct colored prefixes (<code>[Backend]</code> in purple, <code>[Frontend]</code> in green).</li>
+    </ul>
+
+    <h2>2. Backend Architecture & Request Flow</h2>
+    <p>
+      The backend is an Express.js API connecting to PostgreSQL via Prisma ORM.
+    </p>
+
+    <div class="diagram-box">Incoming Request ──> Express Router ──> Auth Middleware (RBAC) ──> Route Controller ──> Prisma ORM ──> PostgreSQL
+                                                                        │
+                                                                        └──> SSE Event Broker ──> Active Client Streams</div>
+
+    <h3>A. Dual Authentication & Scope Control</h3>
+    <ul>
+      <li><strong>Stateful JWT Model:</strong> Upon login (<code>POST /api/auth/login</code>), the backend hashes passwords with bcrypt, signs a 7-day JWT with a unique <code>jwtid</code>, and records the session in the database <code>Session</code> table.</li>
+      <li><strong>Student Guard (<code>auth.middleware.ts</code>):</strong> Verifies Bearer tokens, confirms active student status, and denies access to management routes.</li>
+      <li><strong>Management Guard & Scope RBAC (<code>management.middleware.ts</code>):</strong> Enforces role restrictions (<code>ADMIN</code>, <code>WARDEN</code>, <code>CHIEF_WARDEN</code>, <code>MAINTENANCE_STAFF</code>) and computes <strong>Hostel Scope</strong> (<code>BOYS</code>, <code>GIRLS</code>, or <code>ALL</code>) so wardens only see records for blocks under their supervision.</li>
+    </ul>
+
+    <h3>B. Real-Time Server-Sent Events (SSE): <code>events.service.ts</code></h3>
+    <p>
+      HMS leverages lightweight HTTP Server-Sent Events rather than heavy WebSockets:
+    </p>
+    <ul>
+      <li><strong>Management Stream (<code>/api/management/events-stream</code>):</strong> Maintains a persistent connection with admin dashboards. Pushes live biometric gate events, new leave requests, and complaint updates instantly.</li>
+      <li><strong>Student Stream (<code>/api/student/events</code>):</strong> Pushes instant notifications directly to the student's header bell icon when their outing or leave request is approved or rejected.</li>
+    </ul>
+
+    <h2>3. Database Design: <code>schema.prisma</code></h2>
+    <p>The Prisma schema maps 30+ relational models grouped into 4 core functional pillars:</p>
+
+    <table>
+      <thead>
+        <tr>
+          <th>Pillar</th>
+          <th>Primary Models</th>
+          <th>Core Purpose</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Housing & Bedding</strong></td>
+          <td><code>College</code>, <code>Block</code>, <code>Room</code>, <code>RoomAllocation</code></td>
+          <td>Manages hostel blocks, room capacities, bed numbering, auto-allocation, and vacate workflows.</td>
+        </tr>
+        <tr>
+          <td><strong>Dining & Mess</strong></td>
+          <td><code>MessToken</code>, <code>MessIndent</code>, <code>MessAttendance</code>, <code>MealConfig</code></td>
+          <td>Enforces daily meal booking windows, static/dynamic QR token generation, and 4-way indent audit reports.</td>
+        </tr>
+        <tr>
+          <td><strong>Passes & Security</strong></td>
+          <td><code>OutingRequest</code>, <code>LeaveRequest</code>, <code>BiometricEvent</code>, <code>Suspension</code></td>
+          <td>Multi-state approvals (Pending ➔ Approved ➔ Out ➔ Returned) correlated with gate biometric turnstiles.</td>
+        </tr>
+        <tr>
+          <td><strong>Fee & Ledger Engine</strong></td>
+          <td><code>FeeItem</code>, <code>FeePayment</code>, <code>PaymentAllocation</code>, <code>FeeReceipt</code></td>
+          <td>Tracks student dues, scholarship deductions, UPI/Cheque/Cash receipts, and automated monthly hostel charges.</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2>4. Frontend Architecture: React 19 & Vite</h2>
+    <p>
+      The client application is a responsive single-page application built with modern React 19 and custom Vanilla CSS tokens.
+    </p>
+
+    <div class="diagram-box">User Visits App
+       │
+       ├── Active Session? ──No──> UnifiedLoginPage.tsx (Student / Management Tabs)
+       │
+      Yes
+       ├── Student Role ───────> AuthenticatedApp ───> [/dashboard, /my-room, /mess-tokens, /my-fees]
+       │
+       └── Management Role ────> AuthenticatedManagementApp ───> [/management/dashboard, /rooms, /mess, /outings]</div>
+
+    <h3>Key Client Subsystems</h3>
+    <ul>
+      <li><strong>Context Boundaries:</strong> <code>AuthContext.tsx</code> manages student session state, while <code>ManagementAuthContext.tsx</code> manages staff session state and selected hostel scope.</li>
+      <li><strong>Global API Client (<code>api.ts</code>):</strong> Centralized asynchronous service containing strongly typed DTO interfaces, HTTP error interceptors, token header injection, and SSE subscriptions.</li>
+      <li><strong>Design System (<code>index.css</code>):</strong> Tailored academic palette using deep navy (<code>#151B54</code>), indigo (<code>#2D3A8C</code>), and slate backgrounds (<code>#F8FAFC</code>).</li>
+    </ul>
+
+    <h2>5. End-to-End Operational Lifecycle: Outing Workflow</h2>
+    <p>The following sequence illustrates how frontend, backend, database, and real-time events collaborate:</p>
+
+    <div class="step-card">
+      <h4>Step 1: Student Submission</h4>
+      <p>Student fills destination and return time in <code>OutingRequestsPage.tsx</code>. <code>apiService.createOutingRequest()</code> posts to <code>/api/student/outings</code>.</p>
+    </div>
+
+    <div class="step-card">
+      <h4>Step 2: Quota & Boundary Check</h4>
+      <p><code>outing.routes.ts</code> verifies the student has not exceeded their monthly limit (<code>monthlyOutingMax = 5</code>), creates a <code>PENDING</code> request, and logs the action.</p>
+    </div>
+
+    <div class="step-card">
+      <h4>Step 3: Real-Time SSE Broadcast</h4>
+      <p><code>events.service.ts</code> emits an event across the management stream. The warden's dashboard at <code>/management/outings</code> updates dynamically without refreshing.</p>
+    </div>
+
+    <div class="step-card">
+      <h4>Step 4: Warden Approval & Gate Clearance</h4>
+      <p>Warden clicks Approve. The student gets a real-time push notification with a QR pass. When scanned at the physical gate turnstile, <code>/api/student/biometric/event</code> marks <code>actualExitTime</code> and updates the pass status to <code>OUT</code>.</p>
+    </div>
+
+    <h2>6. Developer Reference Summary</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>Task</th>
+          <th>Primary Location</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>Add or modify database tables</td>
+          <td><code>backend/prisma/schema.prisma</code></td>
+        </tr>
+        <tr>
+          <td>Modify demo logins or seed accounts</td>
+          <td><code>backend/prisma/seed.ts</code></td>
+        </tr>
+        <tr>
+          <td>Adjust token lifetime or login rules</td>
+          <td><code>backend/src/services/auth.service.ts</code></td>
+        </tr>
+        <tr>
+          <td>Add new REST endpoints</td>
+          <td><code>backend/src/routes/*.routes.ts</code> and mount in <code>backend/src/index.ts</code></td>
+        </tr>
+        <tr>
+          <td>Add new pages or routes</td>
+          <td><code>frontend/src/pages/*.tsx</code> and register in <code>frontend/src/App.tsx</code></td>
+        </tr>
+        <tr>
+          <td>Change global styling or color tokens</td>
+          <td><code>frontend/src/index.css</code> (in <code>:root</code>)</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <div style="margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--border); display: flex; justify-content: space-between; font-size: 0.85rem; color: var(--text-muted);">
+      <span>HMS (Campusly) Codebase & Engineering Architecture Guide</span>
+      <span>October 30, 2026</span>
+    </div>
+  </div>
+
+</body>
+</html>

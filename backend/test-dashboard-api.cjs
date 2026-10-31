@@ -77,7 +77,7 @@ async function testDashboardApi() {
     activityCount: authData.recentActivity.length,
   });
 
-  // 4. Authenticate as Rahul Varma (Unallocated student)
+  // 4. Authenticate as Rahul Varma (Allocated student)
   const rahulLoginRes = await fetch('http://localhost:5001/api/auth/login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -90,9 +90,26 @@ async function testDashboardApi() {
     headers: { Authorization: `Bearer ${rahulToken}` },
   });
   const rahulDashData = await rahulDashRes.json();
-  assert.strictEqual(rahulDashData.room.status, 'NOT_ALLOCATED');
-  assert.strictEqual(rahulDashData.mess.bookedToday, 0);
-  console.log('[PASS] 3. Unallocated student dashboard accurately reflects NOT_ALLOCATED real state');
+  assert.strictEqual(rahulDashData.room.status, 'ALLOCATED');
+  assert.strictEqual(rahulDashData.room.roomNumber, '301');
+  console.log('[PASS] 3. Allocated student Rahul Varma dashboard accurately reflects ALLOCATED state');
+
+  // 5. Authenticate as Kumari Chinta (Unallocated student)
+  const unallocLoginRes = await fetch('http://localhost:5001/api/auth/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ jntuNo: '25331A0236', password: 'Password@123' }),
+  });
+  const unallocLoginData = await unallocLoginRes.json();
+  const unallocToken = unallocLoginData.token;
+
+  const unallocDashRes = await fetch('http://localhost:5001/api/student/dashboard', {
+    headers: { Authorization: `Bearer ${unallocToken}` },
+  });
+  const unallocDashData = await unallocDashRes.json();
+  assert.strictEqual(unallocDashData.room.status, 'NOT_ALLOCATED');
+  assert.strictEqual(unallocDashData.mess.bookedToday, 0);
+  console.log('[PASS] 4. Unallocated student dashboard accurately reflects NOT_ALLOCATED real state');
 
   console.log('\nAll Dashboard API Tests Passed Successfully!');
 }
