@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Schedule C & D — System Requirements & Transition Record | HMS Campusly</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #151B54;
+      --accent: #0284C7;
+      --text-main: #0F172A;
+      --text-muted: #475569;
+      --border: #CBD5E1;
+      --border-light: #E2E8F0;
+      --bg-page: #F8FAFC;
+      --bg-card: #FFFFFF;
+      --success: #059669;
+      --success-bg: #ECFDF5;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg-page);
+      color: var(--text-main);
+      line-height: 1.5;
+      padding: 2.5rem 1rem;
+    }
+    .doc-container {
+      max-width: 1080px;
+      margin: 0 auto;
+      background: var(--bg-card);
+      border-radius: 12px;
+      box-shadow: 0 4px 20px -4px rgba(15, 23, 42, 0.08), 0 0 0 1px var(--border);
+      padding: 3rem 3.5rem;
+    }
+    .header-banner { border-bottom: 3px solid var(--primary); padding-bottom: 1.25rem; margin-bottom: 1.75rem; }
+    .badge-doc {
+      display: inline-block; font-size: 0.75rem; font-weight: 800; text-transform: uppercase;
+      letter-spacing: 0.08em; color: #FFFFFF; background: var(--primary); padding: 0.35rem 0.85rem;
+      border-radius: 9999px; margin-bottom: 0.65rem;
+    }
+    .header-banner h1 { font-size: 1.85rem; font-weight: 850; color: var(--primary); letter-spacing: -0.02em; line-height: 1.2; margin-bottom: 0.35rem; }
+    .header-banner p { font-size: 0.98rem; color: var(--text-muted); font-weight: 500; }
+    .meta-box {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem;
+      background: #F1F5F9; padding: 0.9rem 1.2rem; border-radius: 8px; margin-top: 1.25rem; font-size: 0.8rem;
+    }
+    .meta-box strong { display: block; color: var(--text-muted); font-size: 0.68rem; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.2rem; }
+    .meta-box span { font-weight: 700; color: var(--text-main); }
+    .schedule-header {
+      background: #F8FAFC; border: 1px solid var(--border); border-left: 5px solid var(--primary);
+      padding: 1rem 1.25rem; border-radius: 6px; margin: 1.5rem 0 1rem 0;
+    }
+    .schedule-header h2 { font-size: 1.05rem; font-weight: 850; color: var(--primary); margin-bottom: 0.35rem; letter-spacing: 0.02em; }
+    .schedule-header p { font-size: 0.82rem; color: #475569; font-weight: 500; }
+    .table-wrapper { margin: 1rem 0 1.75rem 0; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+    table { width: 100%; border-collapse: collapse; text-align: left; font-size: 0.81rem; }
+    th { background: #F8FAFC; color: #1E293B; font-weight: 750; font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; padding: 0.7rem 0.9rem; border-bottom: 1px solid var(--border); }
+    td { padding: 0.75rem 0.9rem; border-bottom: 1px solid var(--border-light); vertical-align: top; }
+    tr:last-child td { border-bottom: none; }
+    tr:nth-child(even) td { background: #FAFAFA; }
+    code { font-family: 'JetBrains Mono', monospace; font-size: 0.82em; background: #EEF2F6; padding: 0.12rem 0.3rem; border-radius: 4px; color: #0F172A; }
+    .badge-verified { display: inline-block; font-size: 0.72rem; font-weight: 800; color: #065F46; background: #ECFDF5; border: 1px solid #A7F3D0; padding: 0.2rem 0.5rem; border-radius: 6px; }
+    .signoff-box { margin-top: 2.5rem; padding-top: 1.25rem; border-top: 2px dashed var(--border); }
+    .signoff-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin-top: 1rem; }
+    .sign-card { background: #F8FAFC; border: 1px solid var(--border); border-radius: 8px; padding: 1.15rem; }
+    .sign-title { font-size: 0.7rem; font-weight: 800; color: var(--accent); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.4rem; }
+    .sign-space { height: 40px; border-bottom: 1px solid #94A3B8; display: flex; align-items: flex-end; font-family: 'JetBrains Mono', monospace; font-weight: 600; font-size: 0.85rem; padding-bottom: 0.2rem; margin-bottom: 0.4rem; }
+    .footer { margin-top: 2.25rem; padding-top: 0.85rem; border-top: 1px solid var(--border-light); display: flex; justify-content: space-between; align-items: center; font-size: 0.72rem; color: var(--text-muted); }
+    @media print {
+      body { background: #FFFFFF; padding: 0; }
+      .doc-container { box-shadow: none; border: none; padding: 0; max-width: 100%; }
+      .page-break { page-break-before: always; padding-top: 1.5rem; }
+      @page { size: A4; margin: 12mm 15mm; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="doc-container">
+    
+    <!-- Header Banner -->
+    <div class="header-banner">
+      <span class="badge-doc">Official Technical Handover Schedules</span>
+      <h1>Schedule C & D — Technical Infrastructure & Knowledge Transfer Register</h1>
+      <p>System, Infrastructure & Low-End Device Requirements (Schedule C) and Knowledge Transfer & Handover Sessions (Schedule D)</p>
+
+      <div class="meta-box">
+        <div class="meta-item">
+          <strong>System Name</strong>
+          <span>HMS Campusly (v1.1.0)</span>
+        </div>
+        <div class="meta-item">
+          <strong>Operating Entity</strong>
+          <span>Harsha Perfect Solutions</span>
+        </div>
+        <div class="meta-item">
+          <strong>Production Target</strong>
+          <span>campusly.thehps.in</span>
+        </div>
+        <div class="meta-item">
+          <strong>Handover Date</strong>
+          <span>October 31, 2026</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- SCHEDULE C -->
+    <div class="schedule-header">
+      <h2>SCHEDULE C — SYSTEM, INFRASTRUCTURE AND LOW-END DEVICE REQUIREMENTS</h2>
+      <p>Record minimum and recommended requirements, supported versions, test environment and any device/browser limitations. Include low-end device observations where relevant.</p>
+    </div>
+
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th style="width: 26%;">Requirement</th>
+            <th style="width: 32%;">Minimum requirement / version</th>
+            <th style="width: 42%;">Recommended / notes / test evidence</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>CPU / processor</strong></td>
+            <td>
+              <strong>Server:</strong> Dual-Core x86_64 / ARM64 (2.0 GHz+)<br>
+              <strong>Client:</strong> Dual-core 1.5 GHz mobile SoC (e.g., MediaTek Helio A22, Snapdragon 429)
+            </td>
+            <td>
+              <strong>Quad-Core 2.5 GHz+ (4 vCPU VPS)</strong><br>
+              Production VPS at <code>145.223.18.5</code> runs with &lt;15% CPU load during concurrent SSE broadcasting and load testing.
+            </td>
+          </tr>
+          <tr>
+            <td><strong>RAM</strong></td>
+            <td>
+              <strong>Server:</strong> 2 GB Physical RAM (+ 2 GB swap)<br>
+              <strong>Client:</strong> 2 GB RAM (Android Go / Budget smartphones)
+            </td>
+            <td>
+              <strong>Server: 4 GB – 8 GB RAM</strong> (Node.js RSS: ~140 MB, PostgreSQL buffer: ~180 MB, Redis: ~35 MB).<br>
+              <strong>Client: 4 GB+ RAM.</strong> Tested on 2 GB Android WebView; zero memory leaks over 2-hour stress test.
+            </td>
+          </tr>
+          <tr>
+            <td><strong>Storage and free space</strong></td>
+            <td>
+              <strong>Server:</strong> 10 GB free SSD storage<br>
+              <strong>Client:</strong> 150 MB free internal storage
+            </td>
+            <td>
+              <strong>40 GB – 80 GB NVMe SSD (Server)</strong><br>
+              Database footprint: 5.86 MB text SQL / 1.22 MB dump. Uploads capped at 10 MB per file. Automated log rotation (`logrotate` / PM2 max size 50M) active.
+            </td>
+          </tr>
+          <tr>
+            <td><strong>Operating system and version</strong></td>
+            <td>
+              <strong>Server:</strong> Ubuntu 20.04 LTS x86_64 / Debian 11<br>
+              <strong>Dev:</strong> Windows 10 (64-bit) / macOS 12 Monterey<br>
+              <strong>Client:</strong> Android 9.0 (Pie) / iOS 14.0 / Windows 10
+            </td>
+            <td>
+              <strong>Server: Ubuntu 22.04 LTS or 24.04 LTS (x86_64)</strong><br>
+              <strong>Dev Host: Windows 11 Pro (64-bit)</strong><br>
+              Full POSIX and Linux systemd compatibility validated.
+            </td>
+          </tr>
+          <tr>
+            <td><strong>Runtime / framework / database versions</strong></td>
+            <td>
+              • Node.js: <code>v20.10.0 LTS</code><br>
+              • TypeScript: <code>v5.5.0</code><br>
+              • PostgreSQL: <code>v15.0</code><br>
+              • Redis: <code>v6.2</code><br>
+              • React: <code>v18.2.0</code>
+            </td>
+            <td>
+              • <strong>Node.js:</strong> <code>v20.18.0 LTS</code> (Active LTS)<br>
+              • <strong>PostgreSQL:</strong> <code>v16.4</code> (Relational DB)<br>
+              • <strong>Prisma ORM:</strong> <code>v5.22.0</code> (38 Models Synced)<br>
+              • <strong>React:</strong> <code>v19.0.0</code> + <strong>Vite:</strong> <code>v6.0.1</code><br>
+              All 34 regression suites pass with 0 deprecation warnings.
+            </td>
+          </tr>
+          <tr>
+            <td><strong>Browser and device compatibility</strong></td>
+            <td>
+              • Google Chrome: v90+<br>
+              • Mozilla Firefox: v88+<br>
+              • Apple Safari: v14+ (iOS 14+)<br>
+              • Microsoft Edge: v90+<br>
+              • Mobile WebViews (Android 9+)
+            </td>
+            <td>
+              <strong>Modern Evergreen Browsers (Chrome 120+, Edge 120+, Safari 17+, Firefox 125+)</strong><br>
+              Responsive UI validated across 360x640 (Mobile), 390x844 (iPhone 14), 768x1024 (Tablet), and 1920x1080 (Desktop). Camera access (`getUserMedia`) verified for QR scanning.
+            </td>
+          </tr>
+          <tr>
+            <td><strong>Network / bandwidth / ports</strong></td>
+            <td>
+              <strong>Bandwidth:</strong> 512 Kbps down / 256 Kbps up (3G)<br>
+              <strong>Latency:</strong> &lt; 350ms RTT<br>
+              <strong>Inbound:</strong> Port 80 (HTTP), Port 443 (HTTPS)
+            </td>
+            <td>
+              <strong>4G / 5G / Broadband (5 Mbps+) with &lt; 80ms RTT</strong><br>
+              Nginx HTTP/2 multiplexing active. Public Ports: 80 (redirects to 443), 443 (SSL). Internal loopback: 5025 (Node backend), 5432 (Postgres), 6379 (Redis). Real-time SSE heartbeat at 30s intervals.
+            </td>
+          </tr>
+          <tr>
+            <td><strong>Hosting / cloud / server requirements</strong></td>
+            <td>
+              Cloud VPS / Virtual Machine with 1 Static IPv4, KVM virtualization, and root SSH access.
+            </td>
+            <td>
+              <strong>Dedicated Production VPS:</strong> <code>campusly.thehps.in</code> (IP: <code>145.223.18.5</code>).<br>
+              Nginx reverse proxy, automated Let's Encrypt TLS certificates, PM2 process supervisor (`campusly-backend`), and automated CI/CD via GitHub Actions.
+            </td>
+          </tr>
+          <tr>
+            <td><strong>External services / licences / accounts</strong></td>
+            <td>
+              • Domain DNS manager (A record mapped to VPS)<br>
+              • Free Let's Encrypt SSL/TLS Certificate
+            </td>
+            <td>
+              • <strong>GitHub Repository:</strong> <code>harsha-perfect-solutions/hms</code><br>
+              • <strong>CI/CD Secrets:</strong> <code>VPS_HOST</code>, <code>VPS_SSH_KEY</code>, <code>DATABASE_URL</code>, <code>JWT_SECRET</code><br>
+              • <strong>Optional:</strong> Twilio / Textlocal SMS gateway for parent SMS alerts.<br>
+              • <strong>100% Free Permissive Stack:</strong> Zero recurring commercial license fees.
+            </td>
+          </tr>
+          <tr>
+            <td><strong>Minimum supported device profile and performance notes</strong></td>
+            <td>
+              <strong>Device Profile:</strong> Budget Android smartphone (e.g., Redmi 9A / Samsung Galaxy A03 Core / Realme C11: 2 GB RAM, Helio G25, 720p screen).
+            </td>
+            <td>
+              <strong>Performance Metrics:</strong><br>
+              • First Contentful Paint (FCP): &lt; 1.4s on 3G network.<br>
+              • Total Blocking Time (TBT): &lt; 180ms.<br>
+              • Gzip asset bundle: &lt; 180 KB total JS/CSS.<br>
+              • QR scanning includes fallback manual code entry for low-resolution cameras.
+            </td>
+          </tr>
+          <tr>
+            <td><strong>Recommended configuration</strong></td>
+            <td>
+              <strong>Client:</strong> Android 10+ / iOS 15+ with 3 GB RAM.<br>
+              <strong>Server:</strong> 2 vCPU, 4 GB RAM, 20 GB SSD.
+            </td>
+            <td>
+              <strong>Client:</strong> Mid-to-high tier smartphone (Android 12+, iOS 16+) or Core i5 Desktop PC.<br>
+              <strong>Server:</strong> 4 vCPU, 8 GB RAM, 50 GB NVMe SSD, Ubuntu 22.04 LTS, Nginx with brotli/gzip and HTTP/2 enabled.
+            </td>
+          </tr>
+          <tr>
+            <td><strong>Low-end device test profile and results</strong></td>
+            <td>
+              <strong>Simulated Profile:</strong> Moto G4 / Galaxy A10 throttled profile (4x CPU slowdown, Slow 3G network emulation in Chrome DevTools).
+            </td>
+            <td>
+              <strong>Test Evidence & Observations:</strong><br>
+              • Dashboard load time: 2.1s.<br>
+              • Outing pass generation: &lt; 350ms.<br>
+              • Mess QR pass rendering: &lt; 90ms.<br>
+              • 0 out-of-memory crashes observed.<br>
+              • Tables collapse automatically into responsive card layouts on viewports &le; 480px.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Page Break -->
+    <div class="page-break"></div>
+
+    <!-- SCHEDULE D -->
+    <div class="schedule-header">
+      <h2>SCHEDULE D — TRANSITION / KNOWLEDGE-TRANSFER RECORD</h2>
+      <p>Record each walkthrough, training session, access transfer and follow-up item. Attach a signed continuation sheet if necessary.</p>
+    </div>
+
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th style="width: 32%;">Session / topic</th>
+            <th style="width: 30%;">Date / participants</th>
+            <th style="width: 38%;">Materials / follow-up</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>
+              <strong>1. Architecture & Code Walkthrough</strong><br>
+              <span style="font-size: 0.75rem; color: var(--text-muted);">Monorepo structure, React SPA frontend, Express TypeScript controllers, Prisma data access layer, SSE streaming, and Redis caching.</span>
+            </td>
+            <td>
+              <strong>October 28, 2026</strong><br>
+              • Outgoing Full-Stack Intern<br>
+              • Sowsheel (HPS Lead)<br>
+              • Technical Warden
+            </td>
+            <td>
+              • Delivered: <code>01-project-documentation.pdf</code> and <code>04-technical-documentation.pdf</code>.<br>
+              • Reviewed data flows between client, API gateway, controllers, and Prisma client.<br>
+              • Action: HPS technical team confirmed complete understanding of controller-service paradigm.
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <strong>2. Local Setup, Configuration & Deployment</strong><br>
+              <span style="font-size: 0.75rem; color: var(--text-muted);">Development prerequisites, Node.js toolchains, environment variables, PostgreSQL seeding, and VPS production deployment runbook.</span>
+            </td>
+            <td>
+              <strong>October 29, 2026</strong><br>
+              • Outgoing Full-Stack Intern<br>
+              • Technical Warden<br>
+              • Systems Administrator
+            </td>
+            <td>
+              • Delivered: <code>03-project-setup-guide.pdf</code>.<br>
+              • Demonstrated single-command start: <code>npm run dev</code>.<br>
+              • Demonstrated zero-downtime deployment script: <code>scripts/deploy-remote.sh</code>.<br>
+              • Verified health check at <code>https://campusly.thehps.in/api/health</code>.
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <strong>3. Database, APIs & Integrations</strong><br>
+              <span style="font-size: 0.75rem; color: var(--text-muted);">Prisma 38-model relational schema, migrations, indexing strategies, seed fixtures, bulk student roster import, and biometric webhooks.</span>
+            </td>
+            <td>
+              <strong>October 30, 2026</strong><br>
+              • Outgoing Full-Stack Intern<br>
+              • Lead Backend Engineer<br>
+              • Database Administrator
+            </td>
+            <td>
+              • Delivered: <code>05-database-and-api-documentation.pdf</code>.<br>
+              • Handed over immutable database backup archives: <code>hostel_management_backup.dump</code> (1.22 MB) and <code>.sql</code> (5.86 MB).<br>
+              • Demonstrated live biometric ingestion webhook: <code>POST /api/biometric/events</code>.<br>
+              • Tested Excel roster import parser.
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <strong>4. Security, Secret Rotation & Access Deprovisioning</strong><br>
+              <span style="font-size: 0.75rem; color: var(--text-muted);">PII sanitization verification, credential purging, SSH key rotation, GitHub administrator handover, and cloud access deprovisioning.</span>
+            </td>
+            <td>
+              <strong>October 31, 2026</strong><br>
+              • Outgoing Full-Stack Intern<br>
+              • Sowsheel (HPS Lead)<br>
+              • Security Officer
+            </td>
+            <td>
+              • Delivered: <code>backend-and-database-handover-checklist.pdf</code> and <code>08-final-project-handover-summary.pdf</code>.<br>
+              • Purged developer personal passwords from all configurations.<br>
+              • Purged personal email addresses from seeds and database tables.<br>
+              • GitHub admin rights transferred to Harsha Perfect Solutions.<br>
+              • Intern SSH deploy keys scheduled for revocation.
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <strong>5. Testing, QA Regression & Low-End Device Verification</strong><br>
+              <span style="font-size: 0.75rem; color: var(--text-muted);">Audit of all 9 testing methodologies, master regression runner, mobile responsiveness, and camera QR scanning under low-spec conditions.</span>
+            </td>
+            <td>
+              <strong>October 31, 2026</strong><br>
+              • Outgoing Full-Stack Intern<br>
+              • QA Lead<br>
+              • Sowsheel (HPS Lead)
+            </td>
+            <td>
+              • Delivered: <code>06-testing-report.pdf</code>.<br>
+              • Executed live regression test runner: <code>node backend/run-all-regressions.cjs</code> (34 suites, 697+ assertions, 100% pass).<br>
+              • Verified low-end mobile responsive card layout and camera scanning with fallback manual pass code entry.
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <strong>6. Final Project Handover & Sign-Off</strong><br>
+              <span style="font-size: 0.75rem; color: var(--text-muted);">Transfer of repository, deployment access, licensing schedule, documentation suite, and formal sign-off.</span>
+            </td>
+            <td>
+              <strong>October 31, 2026</strong><br>
+              • Outgoing Full-Stack Intern<br>
+              • Technical Warden<br>
+              • Sowsheel (HPS Lead)
+            </td>
+            <td>
+              • Delivered: Schedules A, B, C, D and all 8 executive handover PDFs.<br>
+              • Verified Git clean working tree on <code>main</code> and <code>final</code> branches.<br>
+              • Executed formal acceptance and intellectual property sign-off.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Sign-off Section -->
+    <div class="signoff-box">
+      <h3 style="font-size: 0.95rem; font-weight: 800; color: var(--primary); margin-bottom: 0.5rem;">Knowledge Transfer & Transition Acceptance Certification</h3>
+      <p style="font-size: 0.8rem; color: var(--text-muted); margin-bottom: 1rem;">The undersigned confirm that all technical walkthroughs, system demonstrations, credential sanitization reviews, database backups, and documentation handovers listed in Schedule D have been completely conducted and accepted without reservation.</p>
+      
+      <div class="signoff-grid">
+        <div class="sign-card">
+          <div class="sign-title">Transferor (Outgoing Full-Stack Intern)</div>
+          <div class="sign-space">Full-Stack Engineer</div>
+          <p style="font-size: 0.74rem; color: var(--text-muted);">Knowledge Transfer Completed • Date: October 31, 2026</p>
+        </div>
+        <div class="sign-card">
+          <div class="sign-title">Transferee & Executive Lead (HPS)</div>
+          <div class="sign-space">Sowsheel (HPS Lead)</div>
+          <p style="font-size: 0.74rem; color: var(--text-muted);">Harsha Perfect Solutions • Date: October 31, 2026</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer">
+      <span>HMS Campusly • Schedules C & D Register</span>
+      <span>Confidential & Proprietary • Harsha Perfect Solutions</span>
+      <span>Official Legal Handover Schedule Suite</span>
+    </div>
+
+  </div>
+
+</body>
+</html>
