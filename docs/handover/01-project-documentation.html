@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>[1] Project Documentation - HMS Campusly | Harsha Perfect Solutions</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #151B54;
+      --primary-dark: #0A0E2E;
+      --accent: #0284C7;
+      --accent-light: #E0F2FE;
+      --text-main: #0F172A;
+      --text-muted: #475569;
+      --border: #CBD5E1;
+      --border-light: #E2E8F0;
+      --bg-page: #F8FAFC;
+      --bg-card: #FFFFFF;
+      --success: #059669;
+      --success-bg: #ECFDF5;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg-page);
+      color: var(--text-main);
+      line-height: 1.55;
+      padding: 2.5rem 1rem;
+    }
+
+    .doc-container {
+      max-width: 1040px;
+      margin: 0 auto;
+      background: var(--bg-card);
+      border-radius: 12px;
+      box-shadow: 0 4px 20px -4px rgba(15, 23, 42, 0.08), 0 0 0 1px var(--border);
+      padding: 3.5rem 4rem;
+    }
+
+    .header-banner {
+      border-bottom: 3px solid var(--primary);
+      padding-bottom: 1.5rem;
+      margin-bottom: 2rem;
+    }
+
+    .badge-doc {
+      display: inline-block;
+      font-size: 0.75rem;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #FFFFFF;
+      background: var(--primary);
+      padding: 0.35rem 0.85rem;
+      border-radius: 9999px;
+      margin-bottom: 0.75rem;
+    }
+
+    .header-banner h1 {
+      font-size: 2.1rem;
+      font-weight: 850;
+      color: var(--primary);
+      letter-spacing: -0.025em;
+      line-height: 1.2;
+      margin-bottom: 0.4rem;
+    }
+
+    .header-banner p {
+      font-size: 1.05rem;
+      color: var(--text-muted);
+      font-weight: 500;
+    }
+
+    .meta-box {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1rem;
+      background: #F1F5F9;
+      padding: 1rem 1.25rem;
+      border-radius: 8px;
+      margin-top: 1.5rem;
+      font-size: 0.82rem;
+    }
+
+    .meta-box strong {
+      display: block;
+      color: var(--text-muted);
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 0.2rem;
+    }
+
+    .meta-box span {
+      font-weight: 700;
+      color: var(--text-main);
+    }
+
+    .section-title {
+      font-size: 1.25rem;
+      font-weight: 800;
+      color: var(--primary);
+      margin: 2.25rem 0 1rem 0;
+      display: flex;
+      align-items: center;
+      gap: 0.65rem;
+      border-left: 4px solid var(--accent);
+      padding-left: 0.75rem;
+    }
+
+    h3 {
+      font-size: 1rem;
+      font-weight: 750;
+      color: #1E293B;
+      margin: 1.25rem 0 0.5rem 0;
+    }
+
+    p, li {
+      font-size: 0.88rem;
+      color: #334155;
+    }
+
+    ul, ol {
+      padding-left: 1.5rem;
+      margin-bottom: 0.85rem;
+    }
+
+    li { margin-bottom: 0.35rem; }
+
+    .table-wrapper {
+      margin: 1.25rem 0;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      overflow: hidden;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      text-align: left;
+      font-size: 0.84rem;
+    }
+
+    th {
+      background: #F8FAFC;
+      color: #334155;
+      font-weight: 700;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      padding: 0.75rem 1rem;
+      border-bottom: 1px solid var(--border);
+    }
+
+    td {
+      padding: 0.85rem 1rem;
+      border-bottom: 1px solid var(--border-light);
+      vertical-align: top;
+    }
+
+    tr:last-child td { border-bottom: none; }
+    tr:nth-child(even) td { background: #FAFAFA; }
+
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 1rem;
+      margin: 1rem 0;
+    }
+
+    .info-card {
+      background: #F8FAFC;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1rem 1.25rem;
+    }
+
+    .info-card h4 {
+      font-size: 0.88rem;
+      font-weight: 800;
+      color: var(--primary);
+      margin-bottom: 0.4rem;
+    }
+
+    .info-card p {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      line-height: 1.45;
+    }
+
+    .code-pill {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 0.78rem;
+      background: #EFF6FF;
+      color: #1D4ED8;
+      padding: 0.15rem 0.4rem;
+      border-radius: 4px;
+      border: 1px solid #DBEAFE;
+    }
+
+    .signoff-box {
+      margin-top: 3rem;
+      padding-top: 1.5rem;
+      border-top: 2px dashed var(--border);
+    }
+
+    .signoff-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 2rem;
+      margin-top: 1rem;
+    }
+
+    .sign-card {
+      background: #F8FAFC;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 1.25rem 1.5rem;
+    }
+
+    .sign-title {
+      font-size: 0.72rem;
+      font-weight: 800;
+      color: var(--accent);
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 0.5rem;
+    }
+
+    .sign-space {
+      height: 45px;
+      border-bottom: 1px solid #94A3B8;
+      display: flex;
+      align-items: flex-end;
+      font-family: 'JetBrains Mono', monospace;
+      font-weight: 600;
+      font-size: 0.88rem;
+      padding-bottom: 0.25rem;
+      margin-bottom: 0.5rem;
+    }
+
+    .footer {
+      margin-top: 2.5rem;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border-light);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.75rem;
+      color: var(--text-muted);
+    }
+
+    @media print {
+      body { background: #FFFFFF; padding: 0; }
+      .doc-container { box-shadow: none; border: none; padding: 0; max-width: 100%; }
+      .page-break { page-break-before: always; padding-top: 1.5rem; }
+      @page { size: A4; margin: 12mm 15mm; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="doc-container">
+    
+    <!-- Banner -->
+    <div class="header-banner">
+      <span class="badge-doc">Deliverable [1] of [8] • Project Documentation</span>
+      <h1>Hostel Management System (HMS / Campusly)</h1>
+      <p>Comprehensive System Architecture, Functional Specifications & Operational Blueprint</p>
+
+      <div class="meta-box">
+        <div class="meta-item">
+          <strong>Document Ref</strong>
+          <span>HPS-HMS-DOC-01</span>
+        </div>
+        <div class="meta-item">
+          <strong>Software Version</strong>
+          <span>v1.1.0 (Production)</span>
+        </div>
+        <div class="meta-item">
+          <strong>Managing Organization</strong>
+          <span>Harsha Perfect Solutions</span>
+        </div>
+        <div class="meta-item">
+          <strong>Classification</strong>
+          <span>Official Handover Artifact</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Section 1 -->
+    <h2 class="section-title">1. Executive Overview & Business Case</h2>
+    <p>
+      The <strong>Hostel Management System (HMS / Campusly)</strong> is an enterprise collegiate residence and student living administration platform. Designed to eliminate archaic paper logs, manual mess coupon distribution, physical gate passes, and uncoordinated accounting ledgers, HMS interconnects residential student life, hostel wardens, security gate turnstiles, food services, and university administration into a single, cohesive, authoritative platform.
+    </p>
+
+    <div class="card-grid">
+      <div class="info-card">
+        <h4>Collegiate Residential Scale</h4>
+        <p>Engineered for multi-campus, multi-block hostel environments accommodating thousands of residents across gender-segregated blocks with strict administrative isolation.</p>
+      </div>
+      <div class="info-card">
+        <h4>Dual Portal Architecture</h4>
+        <p>Independent interfaces for student residents (mobile-optimized SPA) and management authorities (wardens, accountants, and system administrators) sharing a unified database.</p>
+      </div>
+      <div class="info-card">
+        <h4>Auditability & Security</h4>
+        <p>Immutable activity logging, biometric gate event correlation, role-based access control (RBAC), and server-sent real-time event distribution.</p>
+      </div>
+    </div>
+
+    <!-- Section 2 -->
+    <h2 class="section-title">2. User Personas & Portal Authorization Matrix</h2>
+    <p>The system classifies all operational personnel and resident students into distinct security roles governed by JWT authentication and automated hostel-scope filtering:</p>
+
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>User Role</th>
+            <th>Target Portal</th>
+            <th>Functional Permissions & Operational Scope</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>STUDENT</strong></td>
+            <td>Student Resident Portal</td>
+            <td>View assigned room & roommates, book daily meal passes, request local/home outing passes, file maintenance complaints with photos, monitor real-time biometric turnstile logs.</td>
+          </tr>
+          <tr>
+            <td><strong>WARDEN_BOYS</strong></td>
+            <td>Management Portal</td>
+            <td>Administer Boys' Hostel blocks (BH-1, BH-2). Approve outings, allocate beds, mark mess attendance, manage disciplinary suspensions for male residents.</td>
+          </tr>
+          <tr>
+            <td><strong>WARDEN_GIRLS</strong></td>
+            <td>Management Portal</td>
+            <td>Administer Girls' Hostel blocks (GH-1). Authorize female student gate transit, room allocations, parental call verifications, and curfew adherence.</td>
+          </tr>
+          <tr>
+            <td><strong>CHIEF_WARDEN</strong></td>
+            <td>Management Portal</td>
+            <td>Campus-wide oversight. Inter-block approvals, high-urgency disciplinary hearings, campus policy adjustments, cross-hostel analytics.</td>
+          </tr>
+          <tr>
+            <td><strong>OFFICE_STAFF</strong></td>
+            <td>Management Portal</td>
+            <td>Finance & Fee Collection. Define fee structures, record student bank collections, print sequential receipts, process refunds, and track scholar concessions.</td>
+          </tr>
+          <tr>
+            <td><strong>ADMIN</strong></td>
+            <td>Management Portal</td>
+            <td>Full system governance. Block creation, user administration, system logs, rate limits, global broadcast announcements, and hardware biometric integrations.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Page Break -->
+    <div class="page-break"></div>
+
+    <!-- Section 3 -->
+    <h2 class="section-title">3. Student Resident Portal Functional Specification</h2>
+    <p>The Student Portal is accessible across mobile, tablet, and desktop devices at <code>/dashboard</code>, offering residents seamless self-service:</p>
+
+    <ul>
+      <li><strong>Resident Overview Dashboard:</strong> Visual card display showing active room allocation status, remaining monthly outing quota (default 5 passes), meal tokens booked for today, unread notices, and personal timeline.</li>
+      <li><strong>My Room & Roommate Information:</strong> Real-time room occupancy display showing block name, floor, room number, bed identifier (Bed-1 / Bed-2), roommate details, and emergency warden contacts.</li>
+      <li><strong>Dining & Mess Token Engine:</strong> Interactive meal planner allowing residents to book breakfast, lunch, snacks, and dinner tokens before daily cutoff thresholds, generating a real-time 15-minute anti-spoofing dynamic verification pass.</li>
+      <li><strong>Gate Outing Requests:</strong> Digital pass generator supporting LOCAL OUTING and HOME OUTING. Residents specify destination, purpose, and projected return hours with curfew countdown timers.</li>
+      <li><strong>Leave Management:</strong> Multi-day campus absence workflow with mandatory reason documentation, emergency contact numbers, and approval lifecycle tracking.</li>
+      <li><strong>Maintenance Complaints:</strong> Tiered grievance submission system (Electrical, Plumbing, Carpentry, Housekeeping) featuring photo attachment uploads and technician progress tracking.</li>
+    </ul>
+
+    <!-- Section 4 -->
+    <h2 class="section-title">4. Management & Administrative Portal Specification</h2>
+    <p>The Management Portal (<code>/management/*</code>) delivers 12 mission-critical operational modules:</p>
+
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>Module Name</th>
+            <th>Primary Functionality</th>
+            <th>Key Deliverables & Reports</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Step 1: Admin Dashboard</strong></td>
+            <td>Executive command center consolidating resident counts, active occupancy %, actionable alerts, and real-time turnstile event logs.</td>
+            <td>Live occupancy gauges, curfew alert counter, biometric stream feed.</td>
+          </tr>
+          <tr>
+            <td><strong>Step 2: Block Management</strong></td>
+            <td>Multi-block configuration, floor layout mapping, capacity monitoring, and safety deletion checks.</td>
+            <td>Residential block directory, floor breakdown cards.</td>
+          </tr>
+          <tr>
+            <td><strong>Step 3: Room Allocations</strong></td>
+            <td>Bed occupancy tracking, auto-allocation algorithms, student reallocation, vacating workflows, and floor spreadsheets.</td>
+            <td>Multi-sheet Excel export, room occupancy matrix, bed grid.</td>
+          </tr>
+          <tr>
+            <td><strong>Step 4: Mess Operations</strong></td>
+            <td>Meal timing setup, cutoff automation, token scanning, daily indent forecasting, and attendance logs.</td>
+            <td>4-way CSV reconciliation (Booked vs Prepared vs Consumed vs Waste).</td>
+          </tr>
+          <tr>
+            <td><strong>Step 5: Outing Approvals</strong></td>
+            <td>Warden approval queue with parental verification indicators, overdue curfew tracking, and emergency recalls.</td>
+            <td>Filterable pass queues, physical gate status sync.</td>
+          </tr>
+          <tr>
+            <td><strong>Step 6: Leaves & Suspension</strong></td>
+            <td>Long-duration absence approvals and disciplinary suspension enforcement blocking turnstile access.</td>
+            <td>Historical suspension records, disciplinary notices.</td>
+          </tr>
+          <tr>
+            <td><strong>Step 7: Maintenance Work Orders</strong></td>
+            <td>Grievance lifecycle from ticket creation to technician assignment, work order updates, and student sign-off.</td>
+            <td>Maintenance dispatch backlog, photo audit trails.</td>
+          </tr>
+          <tr>
+            <td><strong>Step 8: Guest Billing</strong></td>
+            <td>Visitor check-in/checkout, host resident mapping, room night billing, meal charges, and cash receipts.</td>
+            <td>Itemized guest invoices, payment ledgers.</td>
+          </tr>
+          <tr>
+            <td><strong>Step 9: System Audit & Log History</strong></td>
+            <td>Administrative activity logging, gate movements, credential updates, and forensic security traceability.</td>
+            <td>Searchable audit trail with actor IP and timestamps.</td>
+          </tr>
+          <tr>
+            <td><strong>Step 10: User Management</strong></td>
+            <td>Staff account provisioning, role adjustments, password resets, account locking, and access logs.</td>
+            <td>Staff directory, credential reset tokens.</td>
+          </tr>
+          <tr>
+            <td><strong>Step 11: Fee Collections</strong></td>
+            <td>Institutional fee setup, student dues tracking, atomic payment collections, sequential receipts, and refunds.</td>
+            <td>Sequential PDF receipts, student ledger, Excel collection exports.</td>
+          </tr>
+          <tr>
+            <td><strong>Step 12: Notification Broadcasts</strong></td>
+            <td>Real-time SSE push alerts for emergencies, fee deadlines, curfew reminders, and maintenance notices.</td>
+            <td>Instant client toast notifications, notification audit logs.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Sign-off -->
+    <div class="signoff-box">
+      <h3>Project Documentation Acceptance & Verification Sign-Off</h3>
+      <div class="signoff-grid">
+        <div class="sign-card">
+          <div class="sign-title">Authored & Prepared By</div>
+          <div class="sign-space">Harsha Perfect Solutions</div>
+          <p style="font-size: 0.76rem; color: var(--text-muted);">Lead Full-Stack Engineer • Offboarding Handover Delivery</p>
+        </div>
+        <div class="sign-card">
+          <div class="sign-title">Acknowledged & Accepted By</div>
+          <div class="sign-space">Sowsheel (HPS Lead)</div>
+          <p style="font-size: 0.76rem; color: var(--text-muted);">Technical Management & Engineering Quality Assurance</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer">
+      <span>HMS Campusly • HPS-HMS-DOC-01</span>
+      <span>Confidential & Proprietary • Harsha Perfect Solutions</span>
+      <span>Document [1] of [8]</span>
+    </div>
+
+  </div>
+
+</body>
+</html>

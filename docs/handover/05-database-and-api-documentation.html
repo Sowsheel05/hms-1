@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>[5] Database & API Documentation - HMS Campusly | Harsha Perfect Solutions</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #151B54;
+      --accent: #0284C7;
+      --text-main: #0F172A;
+      --text-muted: #475569;
+      --border: #CBD5E1;
+      --border-light: #E2E8F0;
+      --bg-page: #F8FAFC;
+      --bg-card: #FFFFFF;
+      --success: #059669;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg-page);
+      color: var(--text-main);
+      line-height: 1.55;
+      padding: 2.5rem 1rem;
+    }
+    .doc-container {
+      max-width: 1040px;
+      margin: 0 auto;
+      background: var(--bg-card);
+      border-radius: 12px;
+      box-shadow: 0 4px 20px -4px rgba(15, 23, 42, 0.08), 0 0 0 1px var(--border);
+      padding: 3.5rem 4rem;
+    }
+    .header-banner { border-bottom: 3px solid var(--primary); padding-bottom: 1.5rem; margin-bottom: 2rem; }
+    .badge-doc {
+      display: inline-block; font-size: 0.75rem; font-weight: 800; text-transform: uppercase;
+      letter-spacing: 0.08em; color: #FFFFFF; background: var(--primary); padding: 0.35rem 0.85rem;
+      border-radius: 9999px; margin-bottom: 0.75rem;
+    }
+    .header-banner h1 { font-size: 2.1rem; font-weight: 850; color: var(--primary); letter-spacing: -0.025em; line-height: 1.2; margin-bottom: 0.4rem; }
+    .header-banner p { font-size: 1.05rem; color: var(--text-muted); font-weight: 500; }
+    .meta-box {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem;
+      background: #F1F5F9; padding: 1rem 1.25rem; border-radius: 8px; margin-top: 1.5rem; font-size: 0.82rem;
+    }
+    .meta-box strong { display: block; color: var(--text-muted); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.2rem; }
+    .meta-box span { font-weight: 700; color: var(--text-main); }
+    .section-title {
+      font-size: 1.25rem; font-weight: 800; color: var(--primary); margin: 2.25rem 0 1rem 0;
+      display: flex; align-items: center; gap: 0.65rem; border-left: 4px solid var(--accent); padding-left: 0.75rem;
+    }
+    p, li { font-size: 0.88rem; color: #334155; }
+    ul, ol { padding-left: 1.5rem; margin-bottom: 0.85rem; }
+    li { margin-bottom: 0.35rem; }
+    .table-wrapper { margin: 1.25rem 0; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+    table { width: 100%; border-collapse: collapse; text-align: left; font-size: 0.82rem; }
+    th { background: #F8FAFC; color: #334155; font-weight: 700; font-size: 0.73rem; text-transform: uppercase; letter-spacing: 0.05em; padding: 0.7rem 0.9rem; border-bottom: 1px solid var(--border); }
+    td { padding: 0.75rem 0.9rem; border-bottom: 1px solid var(--border-light); vertical-align: top; }
+    tr:last-child td { border-bottom: none; }
+    tr:nth-child(even) td { background: #FAFAFA; }
+    .code-pill { font-family: 'JetBrains Mono', monospace; font-size: 0.76rem; background: #EFF6FF; color: #1D4ED8; padding: 0.15rem 0.4rem; border-radius: 4px; border: 1px solid #DBEAFE; }
+    .method-get { color: #0284C7; font-weight: 800; font-family: 'JetBrains Mono', monospace; font-size: 0.75rem; }
+    .method-post { color: #059669; font-weight: 800; font-family: 'JetBrains Mono', monospace; font-size: 0.75rem; }
+    .method-put { color: #D97706; font-weight: 800; font-family: 'JetBrains Mono', monospace; font-size: 0.75rem; }
+    .method-del { color: #DC2626; font-weight: 800; font-family: 'JetBrains Mono', monospace; font-size: 0.75rem; }
+    .signoff-box { margin-top: 3rem; padding-top: 1.5rem; border-top: 2px dashed var(--border); }
+    .signoff-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; margin-top: 1rem; }
+    .sign-card { background: #F8FAFC; border: 1px solid var(--border); border-radius: 8px; padding: 1.25rem 1.5rem; }
+    .sign-title { font-size: 0.72rem; font-weight: 800; color: var(--accent); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.5rem; }
+    .sign-space { height: 45px; border-bottom: 1px solid #94A3B8; display: flex; align-items: flex-end; font-family: 'JetBrains Mono', monospace; font-weight: 600; font-size: 0.88rem; padding-bottom: 0.25rem; margin-bottom: 0.5rem; }
+    .footer { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid var(--border-light); display: flex; justify-content: space-between; align-items: center; font-size: 0.75rem; color: var(--text-muted); }
+    @media print {
+      body { background: #FFFFFF; padding: 0; }
+      .doc-container { box-shadow: none; border: none; padding: 0; max-width: 100%; }
+      .page-break { page-break-before: always; padding-top: 1.5rem; }
+      @page { size: A4; margin: 12mm 15mm; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="doc-container">
+    
+    <!-- Banner -->
+    <div class="header-banner">
+      <span class="badge-doc">Deliverable [5] of [8] • Database & API Documentation</span>
+      <h1>Database Architecture & RESTful API Catalog</h1>
+      <p>Data Dictionary across 38 PostgreSQL Models, Foreign Keys & Complete API Specification</p>
+
+      <div class="meta-box">
+        <div class="meta-item">
+          <strong>Document Ref</strong>
+          <span>HPS-HMS-DOC-05</span>
+        </div>
+        <div class="meta-item">
+          <strong>Database Schema</strong>
+          <span>38 Relational Models</span>
+        </div>
+        <div class="meta-item">
+          <strong>API Architecture</strong>
+          <span>RESTful JSON / SSE Streams</span>
+        </div>
+        <div class="meta-item">
+          <strong>API Base Route</strong>
+          <span>/api/* (Port 5001 / 5025)</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Section 1 -->
+    <h2 class="section-title">1. Core Entity-Relationship Data Dictionary</h2>
+    <p>HMS persists all state to PostgreSQL 18 via Prisma ORM (<code class="code-pill">backend/prisma/schema.prisma</code>):</p>
+
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>Model Name</th>
+            <th>Primary Key</th>
+            <th>Key Foreign Keys & Composite Constraints</th>
+            <th>Operational Purpose</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Student</strong></td>
+            <td><code class="code-pill">id</code> (UUID)</td>
+            <td><code class="code-pill">jntuNo</code> (Unique), <code class="code-pill">email</code> (Unique), <code class="code-pill">collegeCode</code></td>
+            <td>Primary resident profile, roll number, hashed credentials, and current room status.</td>
+          </tr>
+          <tr>
+            <td><strong>Block</strong></td>
+            <td><code class="code-pill">id</code> (UUID)</td>
+            <td><code class="code-pill">code</code> (Unique), <code class="code-pill">collegeId</code></td>
+            <td>Hostel residential block (BH-1, BH-2, GH-1) with gender scope and floor limits.</td>
+          </tr>
+          <tr>
+            <td><strong>Room</strong></td>
+            <td><code class="code-pill">id</code> (UUID)</td>
+            <td><code class="code-pill">blockId</code>, <code class="code-pill">@@unique([blockId, roomNumber])</code></td>
+            <td>Individual residential room defining floor, bed capacity, and AC/Non-AC room type.</td>
+          </tr>
+          <tr>
+            <td><strong>RoomAllocation</strong></td>
+            <td><code class="code-pill">id</code> (UUID)</td>
+            <td><code class="code-pill">roomId</code>, <code class="code-pill">studentId</code>, <code class="code-pill">status</code></td>
+            <td>Immutable allocation ledger mapping student to bed (ACTIVE, REALLOCATED, VACATED).</td>
+          </tr>
+          <tr>
+            <td><strong>MealConfig</strong></td>
+            <td><code class="code-pill">id</code> (UUID)</td>
+            <td><code class="code-pill">mealType</code> (Unique), <code class="code-pill">collegeId</code></td>
+            <td>Dining meal definitions (BREAKFAST, LUNCH, SNACKS, DINNER) with daily cutoffs.</td>
+          </tr>
+          <tr>
+            <td><strong>MessToken</strong></td>
+            <td><code class="code-pill">id</code> (UUID)</td>
+            <td><code class="code-pill">@@unique([studentId, date, mealType])</code></td>
+            <td>Daily resident meal booking token with state (BOOKED, CONSUMED, CANCELLED).</td>
+          </tr>
+          <tr>
+            <td><strong>OutingRequest</strong></td>
+            <td><code class="code-pill">id</code> (UUID)</td>
+            <td><code class="code-pill">studentId</code>, <code class="code-pill">requestNumber</code> (Unique)</td>
+            <td>Resident gate transit pass (LOCAL_OUTING / HOME_OUTING) with out/in timestamps.</td>
+          </tr>
+          <tr>
+            <td><strong>LeaveRequest</strong></td>
+            <td><code class="code-pill">id</code> (UUID)</td>
+            <td><code class="code-pill">studentId</code></td>
+            <td>Multi-day campus absence with approval status and parent emergency numbers.</td>
+          </tr>
+          <tr>
+            <td><strong>Complaint</strong></td>
+            <td><code class="code-pill">id</code> (UUID)</td>
+            <td><code class="code-pill">studentId</code>, <code class="code-pill">ticketNumber</code> (Unique)</td>
+            <td>Resident maintenance grievance tickets with status (OPEN, IN_PROGRESS, RESOLVED).</td>
+          </tr>
+          <tr>
+            <td><strong>FeeItem</strong></td>
+            <td><code class="code-pill">id</code> (UUID)</td>
+            <td><code class="code-pill">studentId</code>, <code class="code-pill">academicYearId</code>, <code class="code-pill">feeStructureId</code></td>
+            <td>Itemized student ledger balance tracking total, paid, concession, and due amounts.</td>
+          </tr>
+          <tr>
+            <td><strong>FeePayment</strong></td>
+            <td><code class="code-pill">id</code> (UUID)</td>
+            <td><code class="code-pill">studentId</code>, <code class="code-pill">feeItemId</code>, <code class="code-pill">bankAccountId</code></td>
+            <td>Financial transaction record capturing payment mode, reference ID, and receipt mapping.</td>
+          </tr>
+          <tr>
+            <td><strong>BiometricEvent</strong></td>
+            <td><code class="code-pill">id</code> (UUID)</td>
+            <td><code class="code-pill">studentId</code>, <code class="code-pill">eventType</code></td>
+            <td>Turnstile physical hardware events (ENTRY, EXIT) with gate name and timestamps.</td>
+          </tr>
+          <tr>
+            <td><strong>ActivityLog</strong></td>
+            <td><code class="code-pill">id</code> (UUID)</td>
+            <td><code class="code-pill">actorId</code>, <code class="code-pill">actionType</code></td>
+            <td>Forensic administrative audit trail capturing actor, entity, and previous/new state.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Page Break -->
+    <div class="page-break"></div>
+
+    <!-- Section 2 -->
+    <h2 class="section-title">2. RESTful API Endpoints Catalog</h2>
+
+    <h3>Public & Authentication Endpoints</h3>
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr><th>Method & Route</th><th>Auth Required</th><th>Description & Key Payload</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="method-post">POST</span> <code class="code-pill">/api/auth/login</code></td>
+            <td>Public</td>
+            <td>Student authentication. Body: <code class="code-pill">{ jntuNo, password }</code>. Returns JWT session token.</td>
+          </tr>
+          <tr>
+            <td><span class="method-post">POST</span> <code class="code-pill">/api/management/auth/login</code></td>
+            <td>Public</td>
+            <td>Staff/Admin authentication. Body: <code class="code-pill">{ username, password }</code>. Returns management JWT.</td>
+          </tr>
+          <tr>
+            <td><span class="method-get">GET</span> <code class="code-pill">/api/health</code></td>
+            <td>Public</td>
+            <td>System health check verifying PostgreSQL connection and process status.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>Student Portal Endpoints (<code class="code-pill">/api/student/*</code>)</h3>
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr><th>Method & Route</th><th>Description</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="method-get">GET</span> <code class="code-pill">/api/student/dashboard</code></td>
+            <td>Consolidated student dashboard: room status, remaining outings, booked meals, notices.</td>
+          </tr>
+          <tr>
+            <td><span class="method-get">GET</span> <code class="code-pill">/api/student/my-room</code></td>
+            <td>Detailed room allocation, block name, floor, room capacity, bed ID, and roommates list.</td>
+          </tr>
+          <tr>
+            <td><span class="method-get">GET</span> <code class="code-pill">/api/student/mess/tokens</code></td>
+            <td>List of active and historical meal tokens booked by resident.</td>
+          </tr>
+          <tr>
+            <td><span class="method-post">POST</span> <code class="code-pill">/api/student/mess/tokens</code></td>
+            <td>Book meal token for date and mealType (BREAKFAST, LUNCH, SNACKS, DINNER).</td>
+          </tr>
+          <tr>
+            <td><span class="method-get">GET</span> <code class="code-pill">/api/student/mess/qr</code></td>
+            <td>Dynamic 15-minute verification pass token with HMAC nonce for anti-spoofing turnstiles.</td>
+          </tr>
+          <tr>
+            <td><span class="method-get">GET</span> <code class="code-pill">/api/student/outing-requests</code></td>
+            <td>Resident outing pass history and active curfew countdown.</td>
+          </tr>
+          <tr>
+            <td><span class="method-post">POST</span> <code class="code-pill">/api/student/outing-requests</code></td>
+            <td>Submit outing request: <code class="code-pill">{ passType, destination, purpose, outDate, returnDate }</code>.</td>
+          </tr>
+          <tr>
+            <td><span class="method-post">POST</span> <code class="code-pill">/api/student/outing-requests/:id/checkout</code></td>
+            <td>Resident self-service gate departure confirmation recording actual exit timestamp.</td>
+          </tr>
+          <tr>
+            <td><span class="method-post">POST</span> <code class="code-pill">/api/student/outing-requests/:id/checkin</code></td>
+            <td>Resident self-service gate arrival confirmation recording actual return timestamp.</td>
+          </tr>
+          <tr>
+            <td><span class="method-get">GET</span> <code class="code-pill">/api/student/events</code></td>
+            <td>Server-Sent Events (SSE) live push stream for real-time resident notifications.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>Management Portal Endpoints (<code class="code-pill">/api/management/*</code>)</h3>
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr><th>Method & Route</th><th>Description</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><span class="method-get">GET</span> <code class="code-pill">/api/management/dashboard</code></td>
+            <td>Executive aggregate metrics: resident counts, room occupancy %, curfew alerts.</td>
+          </tr>
+          <tr>
+            <td><span class="method-get">GET</span> <code class="code-pill">/api/management/rooms</code></td>
+            <td>Filterable room grid with bed capacity, active occupants, and vacant bed counts.</td>
+          </tr>
+          <tr>
+            <td><span class="method-post">POST</span> <code class="code-pill">/api/management/rooms/allocate</code></td>
+            <td>Atomic bed allocation algorithm assigning student to specific room bed.</td>
+          </tr>
+          <tr>
+            <td><span class="method-post">POST</span> <code class="code-pill">/api/management/rooms/vacate</code></td>
+            <td>Vacate student from bed, resetting student state and archiving allocation record.</td>
+          </tr>
+          <tr>
+            <td><span class="method-get">GET</span> <code class="code-pill">/api/management/rooms/export-excel</code></td>
+            <td>Multi-sheet streaming Excel spreadsheet with floor plans and occupant details.</td>
+          </tr>
+          <tr>
+            <td><span class="method-get">GET</span> <code class="code-pill">/api/management/outings</code></td>
+            <td>Outing requests approval queue filterable by status, date, and hostel block.</td>
+          </tr>
+          <tr>
+            <td><span class="method-post">POST</span> <code class="code-pill">/api/management/outings/:id/approve</code></td>
+            <td>Warden approval authorization for resident outing pass.</td>
+          </tr>
+          <tr>
+            <td><span class="method-get">GET</span> <code class="code-pill">/api/management/fee-collection/students</code></td>
+            <td>Student institutional fee dues directory with financial ledger balances.</td>
+          </tr>
+          <tr>
+            <td><span class="method-post">POST</span> <code class="code-pill">/api/management/fee-collection/payments</code></td>
+            <td>Record fee collection, generate sequential receipt, and update student balance.</td>
+          </tr>
+          <tr>
+            <td><span class="method-get">GET</span> <code class="code-pill">/api/management/events-stream</code></td>
+            <td>Administrative Server-Sent Events (SSE) real-time stream for turnstile gate activity.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Sign-off -->
+    <div class="signoff-box">
+      <h3>Database Schema & API Documentation Acceptance Sign-Off</h3>
+      <div class="signoff-grid">
+        <div class="sign-card">
+          <div class="sign-title">Backend Architect</div>
+          <div class="sign-space">Harsha Perfect Solutions</div>
+          <p style="font-size: 0.76rem; color: var(--text-muted);">Database & API Engineering • Schema Specifications Verified</p>
+        </div>
+        <div class="sign-card">
+          <div class="sign-title">Acknowledged By</div>
+          <div class="sign-space">Sowsheel (HPS Lead)</div>
+          <p style="font-size: 0.76rem; color: var(--text-muted);">Technical Management • Verified 38 Relational Models</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer">
+      <span>HMS Campusly • HPS-HMS-DOC-05</span>
+      <span>Confidential & Proprietary • Harsha Perfect Solutions</span>
+      <span>Document [5] of [8]</span>
+    </div>
+
+  </div>
+
+</body>
+</html>

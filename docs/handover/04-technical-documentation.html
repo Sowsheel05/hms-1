@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>[4] Technical Documentation - HMS Campusly | Harsha Perfect Solutions</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --primary: #151B54;
+      --accent: #0284C7;
+      --text-main: #0F172A;
+      --text-muted: #475569;
+      --border: #CBD5E1;
+      --border-light: #E2E8F0;
+      --bg-page: #F8FAFC;
+      --bg-card: #FFFFFF;
+      --success: #059669;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: var(--bg-page);
+      color: var(--text-main);
+      line-height: 1.55;
+      padding: 2.5rem 1rem;
+    }
+    .doc-container {
+      max-width: 1040px;
+      margin: 0 auto;
+      background: var(--bg-card);
+      border-radius: 12px;
+      box-shadow: 0 4px 20px -4px rgba(15, 23, 42, 0.08), 0 0 0 1px var(--border);
+      padding: 3.5rem 4rem;
+    }
+    .header-banner { border-bottom: 3px solid var(--primary); padding-bottom: 1.5rem; margin-bottom: 2rem; }
+    .badge-doc {
+      display: inline-block; font-size: 0.75rem; font-weight: 800; text-transform: uppercase;
+      letter-spacing: 0.08em; color: #FFFFFF; background: var(--primary); padding: 0.35rem 0.85rem;
+      border-radius: 9999px; margin-bottom: 0.75rem;
+    }
+    .header-banner h1 { font-size: 2.1rem; font-weight: 850; color: var(--primary); letter-spacing: -0.025em; line-height: 1.2; margin-bottom: 0.4rem; }
+    .header-banner p { font-size: 1.05rem; color: var(--text-muted); font-weight: 500; }
+    .meta-box {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem;
+      background: #F1F5F9; padding: 1rem 1.25rem; border-radius: 8px; margin-top: 1.5rem; font-size: 0.82rem;
+    }
+    .meta-box strong { display: block; color: var(--text-muted); font-size: 0.7rem; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.2rem; }
+    .meta-box span { font-weight: 700; color: var(--text-main); }
+    .section-title {
+      font-size: 1.25rem; font-weight: 800; color: var(--primary); margin: 2.25rem 0 1rem 0;
+      display: flex; align-items: center; gap: 0.65rem; border-left: 4px solid var(--accent); padding-left: 0.75rem;
+    }
+    h3 { font-size: 1rem; font-weight: 750; color: #1E293B; margin: 1.25rem 0 0.5rem 0; }
+    p, li { font-size: 0.88rem; color: #334155; }
+    ul, ol { padding-left: 1.5rem; margin-bottom: 0.85rem; }
+    li { margin-bottom: 0.35rem; }
+    .table-wrapper { margin: 1.25rem 0; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; }
+    table { width: 100%; border-collapse: collapse; text-align: left; font-size: 0.84rem; }
+    th { background: #F8FAFC; color: #334155; font-weight: 700; font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.05em; padding: 0.75rem 1rem; border-bottom: 1px solid var(--border); }
+    td { padding: 0.85rem 1rem; border-bottom: 1px solid var(--border-light); vertical-align: top; }
+    tr:last-child td { border-bottom: none; }
+    tr:nth-child(even) td { background: #FAFAFA; }
+    .code-block {
+      background: #0F172A; color: #F8FAFC; font-family: 'JetBrains Mono', monospace;
+      font-size: 0.78rem; padding: 1.1rem 1.25rem; border-radius: 8px; margin: 0.75rem 0 1.25rem 0;
+      line-height: 1.5; overflow-x: auto;
+    }
+    .code-pill { font-family: 'JetBrains Mono', monospace; font-size: 0.78rem; background: #EFF6FF; color: #1D4ED8; padding: 0.15rem 0.4rem; border-radius: 4px; border: 1px solid #DBEAFE; }
+    .diagram-box {
+      background: #F1F5F9; border: 1px solid var(--border); border-radius: 8px;
+      padding: 1.25rem; margin: 1rem 0; font-family: 'JetBrains Mono', monospace; font-size: 0.8rem;
+      color: #0F172A; text-align: center;
+    }
+    .signoff-box { margin-top: 3rem; padding-top: 1.5rem; border-top: 2px dashed var(--border); }
+    .signoff-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; margin-top: 1rem; }
+    .sign-card { background: #F8FAFC; border: 1px solid var(--border); border-radius: 8px; padding: 1.25rem 1.5rem; }
+    .sign-title { font-size: 0.72rem; font-weight: 800; color: var(--accent); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 0.5rem; }
+    .sign-space { height: 45px; border-bottom: 1px solid #94A3B8; display: flex; align-items: flex-end; font-family: 'JetBrains Mono', monospace; font-weight: 600; font-size: 0.88rem; padding-bottom: 0.25rem; margin-bottom: 0.5rem; }
+    .footer { margin-top: 2.5rem; padding-top: 1rem; border-top: 1px solid var(--border-light); display: flex; justify-content: space-between; align-items: center; font-size: 0.75rem; color: var(--text-muted); }
+    @media print {
+      body { background: #FFFFFF; padding: 0; }
+      .doc-container { box-shadow: none; border: none; padding: 0; max-width: 100%; }
+      .page-break { page-break-before: always; padding-top: 1.5rem; }
+      @page { size: A4; margin: 12mm 15mm; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="doc-container">
+    
+    <!-- Banner -->
+    <div class="header-banner">
+      <span class="badge-doc">Deliverable [4] of [8] • Technical Documentation</span>
+      <h1>HMS Technical Architecture & Subsystems Specification</h1>
+      <p>In-Depth Engineering Design: RBAC, Hostel Scope Isolation, Real-Time SSE & Concurrency</p>
+
+      <div class="meta-box">
+        <div class="meta-item">
+          <strong>Document Ref</strong>
+          <span>HPS-HMS-DOC-04</span>
+        </div>
+        <div class="meta-item">
+          <strong>Runtime Framework</strong>
+          <span>Express 4.21 / Node 20 LTS</span>
+        </div>
+        <div class="meta-item">
+          <strong>ORM / Persistence</strong>
+          <span>Prisma 5.22 / PostgreSQL 18</span>
+        </div>
+        <div class="meta-item">
+          <strong>Frontend Engine</strong>
+          <span>React 19 / Vite 6 SPA</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Section 1 -->
+    <h2 class="section-title">1. Multi-Tier Application Architecture</h2>
+    <p>HMS is engineered as an enterprise n-tier decoupled architecture guaranteeing high throughput and testability:</p>
+
+    <div class="diagram-box">
+      [ React 19 Client SPA ] ──(HTTPS / REST / SSE)──> [ Nginx Reverse Proxy (SSL) ]<br>
+                                                                 │<br>
+                                                       [ Express.js API Gateway ]<br>
+                                                                 │<br>
+      ┌───────────────────────────────┬──────────────────────────┴──────────────────────────┐<br>
+      │                               │                                                     │<br>
+[ Security & RBAC ]         [ Domain Routers (15) ]                               [ SSE Event Bus ]<br>
+      │                               │                                                     │<br>
+      └───────────────────────────────┼─────────────────────────────────────────────────────┘<br>
+                                      │<br>
+                          [ Business Service Tier ]<br>
+                                      │<br>
+                          [ Prisma ORM (Singleton) ]<br>
+                                      │<br>
+                      [ PostgreSQL 18 Relational DB ]
+    </div>
+
+    <!-- Section 2 -->
+    <h2 class="section-title">2. Security Architecture & RBAC Engine</h2>
+    <p>The system prevents Broken Object Level Authorization (BOLA) and credential stuffing through four defense rings:</p>
+
+    <h3>1. Dual JWT Authentication Pipeline</h3>
+    <p>Separate signing configurations prevent cross-portal token substitution:</p>
+    <ul>
+      <li><strong>Student Tokens:</strong> Issued upon <code class="code-pill">POST /api/auth/login</code> containing resident JNTU No, Student ID, and role <code class="code-pill">STUDENT</code>. Validated via <code class="code-pill">authenticateStudent</code> middleware.</li>
+      <li><strong>Management Tokens:</strong> Issued upon <code class="code-pill">POST /api/management/auth/login</code> containing Staff ID, administrative role, and authorized hostel scope. Validated via <code class="code-pill">authenticateManagement</code>.</li>
+    </ul>
+
+    <!-- Page Break -->
+    <div class="page-break"></div>
+
+    <h3>2. Automated Hostel-Scope Isolation Engine</h3>
+    <p>Implemented in <code class="code-pill">backend/src/utils/hostel-scope.utils.ts</code>. Automatically attaches SQL filters to every query without requiring manual controller checks:</p>
+    <div class="code-block">
+// Automatically scopes queries based on warden assignment
+export function resolveEffectiveScope(user: ManagementUser): 'BOYS' | 'GIRLS' | 'ALL' {
+  if (user.role === 'ADMIN' || user.role === 'CHIEF_WARDEN') return 'ALL';
+  if (user.role === 'WARDEN_BOYS') return 'BOYS';
+  if (user.role === 'WARDEN_GIRLS') return 'GIRLS';
+  return 'ALL';
+}
+
+// Injects block condition: Prevents male warden seeing female students
+export function buildStudentScopeCondition(scope: 'BOYS' | 'GIRLS' | 'ALL') {
+  if (scope === 'BOYS') return { block: { gender: 'BOYS' } };
+  if (scope === 'GIRLS') return { block: { gender: 'GIRLS' } };
+  return {};
+}
+    </div>
+
+    <!-- Section 3 -->
+    <h2 class="section-title">3. Real-Time Server-Sent Events (SSE) Pipeline</h2>
+    <p>HMS maintains an asynchronous, non-blocking real-time event pipeline in <code class="code-pill">events.service.ts</code> utilizing Node.js EventEmitters. This powers instant UI updates without aggressive client polling:</p>
+
+    <div class="table-wrapper">
+      <table>
+        <thead>
+          <tr>
+            <th>Event Channel</th>
+            <th>Trigger Mechanism</th>
+            <th>Subscribed Clients & Payload</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code class="code-pill">/api/student/events</code></td>
+            <td>Warden approves/rejects outing, complaint status update, or global announcement.</td>
+            <td>Target resident receives instant modal prompt and notification toast with updated pass status.</td>
+          </tr>
+          <tr>
+            <td><code class="code-pill">/api/management/events-stream</code></td>
+            <td>Resident scans turnstile gate, files emergency complaint, or requests urgent outing.</td>
+            <td>Warden dashboard auto-increments pending counter and streams live biometric movement row.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- Section 4 -->
+    <h2 class="section-title">4. Concurrency & Atomic Database Transactions</h2>
+    <p>To eliminate race conditions in bed allocation and fee collections, HMS utilizes Prisma interactive transactions (<code class="code-pill">prisma.$transaction</code>):</p>
+    <ul>
+      <li><strong>Atomic Room Allocation:</strong> Simultaneously verifies bed capacity, locks target bed, creates <code class="code-pill">RoomAllocation</code> record, updates student's room mapping, and writes an <code class="code-pill">ActivityLog</code> audit entry in a single atomic database commit.</li>
+      <li><strong>Fee Payment Collection:</strong> Verifies remaining fee due, decrements ledger balance, generates sequential alphanumeric receipt (<code class="code-pill">RCP-2026-XXXXX</code>), and logs transaction reference with duplicate prevention.</li>
+    </ul>
+
+    <!-- Sign-off -->
+    <div class="signoff-box">
+      <h3>Technical Architecture Acceptance Sign-Off</h3>
+      <div class="signoff-grid">
+        <div class="sign-card">
+          <div class="sign-title">Lead Technical Architect</div>
+          <div class="sign-space">Harsha Perfect Solutions</div>
+          <p style="font-size: 0.76rem; color: var(--text-muted);">Principal System Architect • Architecture Verified</p>
+        </div>
+        <div class="sign-card">
+          <div class="sign-title">Acknowledged By</div>
+          <div class="sign-space">Sowsheel (HPS Lead)</div>
+          <p style="font-size: 0.76rem; color: var(--text-muted);">Technical Management • Subsystems Review Approved</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="footer">
+      <span>HMS Campusly • HPS-HMS-DOC-04</span>
+      <span>Confidential & Proprietary • Harsha Perfect Solutions</span>
+      <span>Document [4] of [8]</span>
+    </div>
+
+  </div>
+
+</body>
+</html>
