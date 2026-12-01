@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ManagementAuthProvider, useManagementAuth } from './context/ManagementAuthContext';
 import { LoginPage } from './pages/LoginPage';
@@ -189,6 +189,15 @@ const AuthenticatedManagementApp: React.FC<{
   const [isRealtimeConnected, setIsRealtimeConnected] = useState(true);
   const [refreshHandler, setRefreshHandler] = useState<(() => void) | null>(null);
 
+  const handleRefreshStateChange = useCallback((refreshing: boolean, connected: boolean) => {
+    setIsRefreshing(refreshing);
+    setIsRealtimeConnected(connected);
+  }, []);
+
+  const handleRegisterRefreshHandler = useCallback((fn: () => void) => {
+    setRefreshHandler(() => fn);
+  }, []);
+
   const isBlockPage = currentPath === '/management/blocks';
   const isRoomPage = currentPath === '/management/rooms';
   const isMessPage = currentPath === '/management/mess';
@@ -339,11 +348,8 @@ const AuthenticatedManagementApp: React.FC<{
             <ManagementDashboardPage
               onNavigate={onNavigate}
               onModuleNotice={(name) => setModuleNotice(name)}
-              onRefreshStateChange={(refreshing, connected) => {
-                setIsRefreshing(refreshing);
-                setIsRealtimeConnected(connected);
-              }}
-              registerRefreshHandler={(fn) => setRefreshHandler(() => fn)}
+              onRefreshStateChange={handleRefreshStateChange}
+              registerRefreshHandler={handleRegisterRefreshHandler}
             />
           )}
         </main>

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import {
   Users,
   BedDouble,
@@ -72,12 +72,21 @@ export const ManagementDashboardPage: React.FC<ManagementDashboardPageProps> = (
   const [lastRefreshedAt, setLastRefreshedAt] = useState<Date | null>(null);
   const [activeTab, setActiveTab] = useState<'activity' | 'biometrics'>('activity');
 
+  const onRefreshStateChangeRef = useRef(onRefreshStateChange);
+  onRefreshStateChangeRef.current = onRefreshStateChange;
+
+  const isRealtimeConnectedRef = useRef(isRealtimeConnected);
+  isRealtimeConnectedRef.current = isRealtimeConnected;
+
+  const isRefreshingRef = useRef(isRefreshing);
+  isRefreshingRef.current = isRefreshing;
+
   const fetchDashboardData = useCallback(async (isBackground = false) => {
     if (!isBackground) {
       setIsLoading(true);
     } else {
       setIsRefreshing(true);
-      onRefreshStateChange?.(true, isRealtimeConnected);
+      onRefreshStateChangeRef.current?.(true, isRealtimeConnectedRef.current);
     }
     setError(null);
 
@@ -91,9 +100,9 @@ export const ManagementDashboardPage: React.FC<ManagementDashboardPageProps> = (
     } finally {
       setIsLoading(false);
       setIsRefreshing(false);
-      onRefreshStateChange?.(false, isRealtimeConnected);
+      onRefreshStateChangeRef.current?.(false, isRealtimeConnectedRef.current);
     }
-  }, [onRefreshStateChange, isRealtimeConnected]);
+  }, []);
 
   useEffect(() => {
     fetchDashboardData(false);
@@ -114,11 +123,12 @@ export const ManagementDashboardPage: React.FC<ManagementDashboardPageProps> = (
       },
       (connected) => {
         setIsRealtimeConnected(connected);
-        onRefreshStateChange?.(isRefreshing, connected);
+        isRealtimeConnectedRef.current = connected;
+        onRefreshStateChangeRef.current?.(isRefreshingRef.current, connected);
       }
     );
     return () => unsubscribe();
-  }, [fetchDashboardData, onRefreshStateChange, isRefreshing]);
+  }, [fetchDashboardData]);
 
   const handleAttentionClick = (item: AttentionItem) => {
     if (!item.isAvailable && onModuleNotice) {
