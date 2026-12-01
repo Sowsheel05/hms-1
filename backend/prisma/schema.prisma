@@ -351,9 +351,30 @@ model Block {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   rooms       Room[]
+  floors      Floor[]
 
   @@index([status])
   @@index([code])
+}
+
+model Floor {
+  id              String    @id @default(uuid())
+  blockId         String
+  block           Block     @relation(fields: [blockId], references: [id], onDelete: Cascade)
+  name            String
+  floorNumber     Int
+  areaSqft        Float?
+  emergencyExits  Int?
+  status          String    @default("ACTIVE") // ACTIVE, INACTIVE
+  lastInspectedAt DateTime?
+  floorPlanImage  String?
+  cctvCount       Int?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@unique([blockId, floorNumber])
+  @@index([blockId])
+  @@index([status])
 }
 
 model Room {

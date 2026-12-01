@@ -3,6 +3,7 @@ import { prisma } from '../services/prisma.service';
 import {
   authenticateManagement,
   AuthenticatedManagementRequest,
+  requireRoles,
 } from '../middleware/management.middleware';
 import { complaintEventsService } from '../services/events.service';
 import { auditService } from '../services/audit.service';
@@ -18,6 +19,50 @@ const router = Router();
 
 // All block management routes require authoritative management access
 router.use(authenticateManagement);
+
+// Only Admin & Chief/Main Warden roles may mutate blocks, floors, or rooms.
+// Resident Wardens (WARDEN) have read-only access.
+const requireBlockWriteAccess = requireRoles(
+  'ADMIN',
+  'SUPER_ADMIN',
+  'HOSTEL_ADMIN',
+  'CHIEF_WARDEN'
+);
+
+function getDefaultFloorName(floorNumber: number): string {
+  if (floorNumber === 0) return 'Ground Floor';
+  if (floorNumber === 1) return 'First Floor';
+  if (floorNumber === 2) return 'Second Floor';
+  if (floorNumber === 3) return 'Third Floor';
+  return `Floor ${floorNumber}`;
+}
+
+function inferFloorNumberFromName(name: string, fallback: number): number {
+  const lower = name.trim().toLowerCase();
+  if (lower.includes('ground') || lower === 'g' || lower === 'gf') return 0;
+  if (lower.includes('first') || lower === '1st') return 1;
+  if (lower.includes('second') || lower === '2nd') return 2;
+  if (lower.includes('third') || lower === '3rd') return 3;
+  if (lower.includes('fourth') || lower === '4th') return 4;
+  if (lower.includes('fifth') || lower === '5th') return 5;
+  const match = lower.match(/(\d+)/);
+  if (match) return Number(match[1]);
+  return fallback;
+}
+
+function inferCapacityFromRoomType(roomType?: string | null): number {
+  if (!roomType) return 2;
+  const match = roomType.match(/(\d+)\s*sharing/i);
+  if (match) {
+    const parsed = Number(match[1]);
+    if (Number.isInteger(parsed) && parsed >= 1 && parsed <= 10) return parsed;
+  }
+  if (/single/i.test(roomType)) return 1;
+  if (/double/i.test(roomType)) return 2;
+  if (/triple/i.test(roomType)) return 3;
+  if (/quad/i.test(roomType)) return 4;
+  return 2;
+}
 
 /**
  * Authoritatively computes statistics for a given block from PostgreSQL Room,
@@ -208,7 +253,7 @@ router.get('/:id', async (req: AuthenticatedManagementRequest, res: Response): P
  * POST /api/management/blocks
  * Creates a new authoritative hostel block with validation and audit logging
  */
-router.post('/', async (req: AuthenticatedManagementRequest, res: Response): Promise<void> => {
+router.post('/', requireBlockWriteAccess, async (req: AuthenticatedManagementRequest, res: Response): Promise<void> => {
   try {
     const { name, code, description, status = 'ACTIVE' } = req.body;
 
@@ -326,7 +371,7 @@ router.post('/', async (req: AuthenticatedManagementRequest, res: Response): Pro
  * PUT /api/management/blocks/:id
  * Updates an existing block with validation, uniqueness checks, and audit logging
  */
-router.put('/:id', async (req: AuthenticatedManagementRequest, res: Response): Promise<void> => {
+router.put('/:id', requireBlockWriteAccess, async (req: AuthenticatedManagementRequest, res: Response): Promise<void> => {
   try {
     const { id } = req.params;
     const { name, code, description, status } = req.body;
@@ -464,7 +509,7 @@ router.put('/:id', async (req: AuthenticatedManagementRequest, res: Response): P
  * DELETE /api/management/blocks/:id
  * Safe deletion: enforces dependency checks against student allocations and configured rooms
  */
-router.delete('/:id', async (req: AuthenticatedManagementRequest, res: Response): Promise<void> => {
+router.delete('/:id', requireBlockWriteAccess, async (req: AuthenticatedManagementRequest, res: Response): Promise<void> => {
   try {
     const { id } = req.params;
 
@@ -582,6 +627,7 @@ router.delete('/:id', async (req: AuthenticatedManagementRequest, res: Response)
  */
 router.post(
   '/import-excel',
+  requireBlockWriteAccess,
   upload.single('file'),
   async (req: AuthenticatedManagementRequest, res: Response): Promise<void> => {
     try {
@@ -609,6 +655,577 @@ router.post(
         success: false,
         message: err.message || 'Failed to import facility Excel template.',
       });
+    }
+  }
+);
+
+/**
+ * GET /api/management/blocks/:id/floors
+ * Returns floors (persisted Floor records merged with room.floor groups),
+ * each floor's rooms with active occupants and maintenance/complaint history.
+ */
+router.get('/:id/floors', async (req: AuthenticatedManagementRequest, res: Response): Promise<void> => {
+  try {
+    const { id } = req.params;
+
+    const block = await prisma.block.findUnique({ where: { id } });
+    if (!block) {
+      res.status(404).json({ success: false, message: 'Hostel block not found.' });
+      return;
+    }
+
+    const [dbFloors, dbRooms, complaints] = await Promise.all([
+      prisma.floor.findMany({
+        where: { blockId: id },
+        orderBy: { floorNumber: 'asc' },
+      }),
+      prisma.room.findMany({
+        where: { blockId: id },
+        include: {
+          allocations: {
+            where: { status: 'ACTIVE' },
+            include: {
+              student: {
+                select: {
+                  id: true,
+                  name: true,
+                  jntuNo: true,
+                  email: true,
+                },
+              },
+            },
+            orderBy: { bedNumber: 'asc' },
+          },
+        },
+        orderBy: [{ floor: 'asc' }, { roomNumber: 'asc' }],
+      }),
+      prisma.complaint.findMany({
+        where: {
+          OR: [
+            { location: { contains: block.name, mode: 'insensitive' } },
+            { location: { contains: block.code, mode: 'insensitive' } },
+            { student: { blockName: { equals: block.name, mode: 'insensitive' } } },
+          ],
+        },
+        include: {
+          student: {
+            select: { name: true, jntuNo: true, roomNumber: true, blockName: true },
+          },
+        },
+        orderBy: { createdAt: 'desc' },
+        take: 250,
+      }),
+    ]);
+
+    const floorMap = new Map<
+      number,
+      {
+        id: string;
+        blockId: string;
+        name: string;
+        floorNumber: number;
+        areaSqft: number | null;
+        emergencyExits: number | null;
+        status: string;
+        lastInspectedAt: Date | null;
+        floorPlanImage: string | null;
+        cctvCount: number | null;
+        isPersisted: boolean;
+        rooms: any[];
+      }
+    >();
+
+    for (const f of dbFloors) {
+      floorMap.set(f.floorNumber, {
+        id: f.id,
+        blockId: f.blockId,
+        name: f.name,
+        floorNumber: f.floorNumber,
+        areaSqft: f.areaSqft,
+        emergencyExits: f.emergencyExits,
+        status: f.status,
+        lastInspectedAt: f.lastInspectedAt,
+        floorPlanImage: f.floorPlanImage,
+        cctvCount: f.cctvCount,
+        isPersisted: true,
+        rooms: [],
+      });
+    }
+
+    for (const room of dbRooms) {
+      const floorNum = room.floor ?? 1;
+      if (!floorMap.has(floorNum)) {
+        floorMap.set(floorNum, {
+          id: `virtual-floor-${floorNum}`,
+          blockId: id,
+          name: getDefaultFloorName(floorNum),
+          floorNumber: floorNum,
+          areaSqft: null,
+          emergencyExits: null,
+          status: 'ACTIVE',
+          lastInspectedAt: null,
+          floorPlanImage: null,
+          cctvCount: null,
+          isPersisted: false,
+          rooms: [],
+        });
+      }
+
+      const activeOccupants = room.allocations.map((alloc) => ({
+        allocationId: alloc.id,
+        studentId: alloc.student.id,
+        name: alloc.student.name,
+        jntuNo: alloc.student.jntuNo,
+        email: alloc.student.email,
+        bedNumber: alloc.bedNumber,
+        allocatedAt: alloc.allocatedAt,
+      }));
+
+      const roomNumLower = room.roomNumber.toLowerCase();
+      const roomComplaints = complaints.filter((c) => {
+        const loc = (c.location || '').toLowerCase();
+        const studentRoom = (c.student?.roomNumber || '').toLowerCase();
+        return studentRoom === roomNumLower || loc.includes(roomNumLower);
+      });
+
+      const hasOpenIssue = roomComplaints.some((c) =>
+        ['OPEN', 'ASSIGNED', 'IN_PROGRESS'].includes(c.status)
+      );
+
+      const occupancy = activeOccupants.length;
+      const availableBeds = Math.max(0, room.capacity - occupancy);
+
+      floorMap.get(floorNum)!.rooms.push({
+        id: room.id,
+        blockId: room.blockId,
+        roomNumber: room.roomNumber,
+        floor: floorNum,
+        roomType: room.roomType || 'Non-AC Room (2 Sharing)',
+        capacity: room.capacity,
+        status: room.status,
+        occupancy,
+        availableBeds,
+        hasOpenIssue,
+        activeOccupants,
+        maintenanceHistory: roomComplaints.slice(0, 15).map((c) => ({
+          id: c.id,
+          ticketNumber: c.ticketNumber,
+          title: c.title,
+          category: c.category,
+          priority: c.priority,
+          status: c.status,
+          createdAt: c.createdAt,
+          resolvedAt: c.resolvedAt,
+          reportedBy: c.student?.name || null,
+        })),
+      });
+    }
+
+    const floors = Array.from(floorMap.values()).sort((a, b) => a.floorNumber - b.floorNumber);
+
+    res.status(200).json({
+      success: true,
+      block,
+      floors,
+    });
+  } catch (error) {
+    console.error('Error retrieving block floors:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to retrieve block floors and rooms.',
+    });
+  }
+});
+
+/**
+ * POST /api/management/blocks/:id/floors
+ * Creates a new floor in a block (Admin / Main Warden only).
+ */
+router.post(
+  '/:id/floors',
+  requireBlockWriteAccess,
+  upload.single('floorPlan'),
+  async (req: AuthenticatedManagementRequest, res: Response): Promise<void> => {
+    try {
+      const { id } = req.params;
+      const {
+        name,
+        floorNumber,
+        areaSqft,
+        emergencyExits,
+        status = 'ACTIVE',
+        lastInspectedAt,
+        cctvCount,
+        floorPlanImage,
+      } = req.body;
+
+      const block = await prisma.block.findUnique({ where: { id } });
+      if (!block) {
+        res.status(404).json({ success: false, message: 'Hostel block not found.' });
+        return;
+      }
+
+      if (!name || typeof name !== 'string' || name.trim().length < 1) {
+        res.status(400).json({ success: false, message: 'Floor name is required.' });
+        return;
+      }
+
+      const existingFloors = await prisma.floor.findMany({
+        where: { blockId: id },
+        select: { floorNumber: true },
+      });
+      const existingRooms = await prisma.room.findMany({
+        where: { blockId: id },
+        select: { floor: true },
+      });
+      const usedNumbers = new Set<number>([
+        ...existingFloors.map((f) => f.floorNumber),
+        ...existingRooms.map((r) => r.floor ?? 1),
+      ]);
+
+      let resolvedFloorNumber =
+        floorNumber !== undefined && floorNumber !== '' && !Number.isNaN(Number(floorNumber))
+          ? Number(floorNumber)
+          : inferFloorNumberFromName(name, usedNumbers.size > 0 ? Math.max(...usedNumbers) + 1 : 0);
+
+      while (usedNumbers.has(resolvedFloorNumber)) {
+        resolvedFloorNumber += 1;
+      }
+
+      const normalizedStatus = status === 'INACTIVE' ? 'INACTIVE' : 'ACTIVE';
+      const resolvedImage = req.file
+        ? `data:${req.file.mimetype};base64,${req.file.buffer.toString('base64')}`
+        : typeof floorPlanImage === 'string' && floorPlanImage.trim()
+        ? floorPlanImage.trim()
+        : null;
+
+      const created = await prisma.floor.create({
+        data: {
+          blockId: id,
+          name: name.trim(),
+          floorNumber: resolvedFloorNumber,
+          areaSqft: areaSqft !== undefined && areaSqft !== '' ? Number(areaSqft) : null,
+          emergencyExits: emergencyExits !== undefined && emergencyExits !== '' ? Number(emergencyExits) : null,
+          status: normalizedStatus,
+          lastInspectedAt: lastInspectedAt ? new Date(lastInspectedAt) : null,
+          floorPlanImage: resolvedImage,
+          cctvCount: cctvCount !== undefined && cctvCount !== '' ? Number(cctvCount) : null,
+        },
+      });
+
+      complaintEventsService.emitManagementDashboardUpdate({
+        type: 'BLOCK_UPDATED',
+        timestamp: new Date().toISOString(),
+        details: { blockId: id },
+      });
+
+      res.status(201).json({
+        success: true,
+        message: `Floor '${created.name}' created successfully.`,
+        floor: created,
+      });
+    } catch (error: any) {
+      console.error('Error creating floor:', error);
+      res.status(500).json({
+        success: false,
+        message: error?.message || 'Failed to create floor.',
+      });
+    }
+  }
+);
+
+/**
+ * PUT /api/management/blocks/:id/floors/:floorId
+ * Updates a persisted floor (Admin / Main Warden only).
+ */
+router.put(
+  '/:id/floors/:floorId',
+  requireBlockWriteAccess,
+  upload.single('floorPlan'),
+  async (req: AuthenticatedManagementRequest, res: Response): Promise<void> => {
+    try {
+      const { id, floorId } = req.params;
+      const { name, areaSqft, emergencyExits, status, lastInspectedAt, cctvCount } = req.body;
+
+      const existing = await prisma.floor.findFirst({
+        where: { id: floorId, blockId: id },
+      });
+      if (!existing) {
+        res.status(404).json({ success: false, message: 'Floor not found.' });
+        return;
+      }
+
+      const resolvedImage = req.file
+        ? `data:${req.file.mimetype};base64,${req.file.buffer.toString('base64')}`
+        : undefined;
+
+      const updated = await prisma.floor.update({
+        where: { id: floorId },
+        data: {
+          name: typeof name === 'string' && name.trim() ? name.trim() : undefined,
+          areaSqft: areaSqft !== undefined ? (areaSqft === '' ? null : Number(areaSqft)) : undefined,
+          emergencyExits:
+            emergencyExits !== undefined ? (emergencyExits === '' ? null : Number(emergencyExits)) : undefined,
+          status: status === 'INACTIVE' ? 'INACTIVE' : status === 'ACTIVE' ? 'ACTIVE' : undefined,
+          lastInspectedAt:
+            lastInspectedAt !== undefined ? (lastInspectedAt ? new Date(lastInspectedAt) : null) : undefined,
+          cctvCount: cctvCount !== undefined ? (cctvCount === '' ? null : Number(cctvCount)) : undefined,
+          floorPlanImage: resolvedImage,
+        },
+      });
+
+      complaintEventsService.emitManagementDashboardUpdate({
+        type: 'BLOCK_UPDATED',
+        timestamp: new Date().toISOString(),
+        details: { blockId: id },
+      });
+
+      res.status(200).json({
+        success: true,
+        message: `Floor '${updated.name}' updated.`,
+        floor: updated,
+      });
+    } catch (error) {
+      console.error('Error updating floor:', error);
+      res.status(500).json({ success: false, message: 'Failed to update floor.' });
+    }
+  }
+);
+
+/**
+ * DELETE /api/management/blocks/:id/floors/:floorId
+ * Deletes a persisted floor if it has no rooms (Admin / Main Warden only).
+ */
+router.delete(
+  '/:id/floors/:floorId',
+  requireBlockWriteAccess,
+  async (req: AuthenticatedManagementRequest, res: Response): Promise<void> => {
+    try {
+      const { id, floorId } = req.params;
+      const existing = await prisma.floor.findFirst({
+        where: { id: floorId, blockId: id },
+      });
+      if (!existing) {
+        res.status(404).json({ success: false, message: 'Floor not found.' });
+        return;
+      }
+
+      const roomCount = await prisma.room.count({
+        where: { blockId: id, floor: existing.floorNumber },
+      });
+      if (roomCount > 0) {
+        res.status(409).json({
+          success: false,
+          message: `Cannot delete '${existing.name}' because it contains ${roomCount} room(s).`,
+        });
+        return;
+      }
+
+      await prisma.floor.delete({ where: { id: floorId } });
+
+      complaintEventsService.emitManagementDashboardUpdate({
+        type: 'BLOCK_UPDATED',
+        timestamp: new Date().toISOString(),
+        details: { blockId: id },
+      });
+
+      res.status(200).json({
+        success: true,
+        message: `Floor '${existing.name}' deleted.`,
+      });
+    } catch (error) {
+      console.error('Error deleting floor:', error);
+      res.status(500).json({ success: false, message: 'Failed to delete floor.' });
+    }
+  }
+);
+
+/**
+ * POST /api/management/blocks/:id/floors/:floorNumber/rooms
+ * Batch-creates one or more rooms on a floor (Admin / Main Warden only).
+ */
+router.post(
+  '/:id/floors/:floorNumber/rooms',
+  requireBlockWriteAccess,
+  async (req: AuthenticatedManagementRequest, res: Response): Promise<void> => {
+    try {
+      const { id, floorNumber } = req.params;
+      const { roomPrefix = '', startNumber, endNumber, roomType, capacity } = req.body;
+
+      const block = await prisma.block.findUnique({ where: { id } });
+      if (!block) {
+        res.status(404).json({ success: false, message: 'Hostel block not found.' });
+        return;
+      }
+
+      const parsedFloor = Number(floorNumber);
+      if (!Number.isInteger(parsedFloor) || parsedFloor < 0) {
+        res.status(400).json({ success: false, message: 'Invalid floor number.' });
+        return;
+      }
+
+      const startStr = String(startNumber ?? '').trim();
+      if (!startStr || !/^\d+$/.test(startStr)) {
+        res.status(400).json({ success: false, message: 'Start Number must be a valid non-negative integer.' });
+        return;
+      }
+
+      const endStr = endNumber !== undefined && String(endNumber).trim() !== '' ? String(endNumber).trim() : startStr;
+      if (!/^\d+$/.test(endStr)) {
+        res.status(400).json({ success: false, message: 'End Number must be a valid non-negative integer.' });
+        return;
+      }
+
+      const start = Number(startStr);
+      const end = Number(endStr);
+      if (end < start) {
+        res.status(400).json({ success: false, message: 'End Number cannot be less than Start Number.' });
+        return;
+      }
+      if (end - start + 1 > 100) {
+        res.status(400).json({ success: false, message: 'Cannot create more than 100 rooms in a single batch.' });
+        return;
+      }
+      if (!roomType || typeof roomType !== 'string' || !roomType.trim()) {
+        res.status(400).json({ success: false, message: 'Room Type is required.' });
+        return;
+      }
+
+      const resolvedCapacity =
+        capacity !== undefined && Number.isInteger(Number(capacity)) && Number(capacity) >= 1
+          ? Number(capacity)
+          : inferCapacityFromRoomType(roomType);
+
+      const padWidth = startStr.length;
+      const prefix = String(roomPrefix || '').trim().toUpperCase();
+      const candidateNumbers: string[] = [];
+      for (let n = start; n <= end; n++) {
+        candidateNumbers.push(`${prefix}${String(n).padStart(padWidth, '0')}`);
+      }
+
+      const existing = await prisma.room.findMany({
+        where: { blockId: id, roomNumber: { in: candidateNumbers } },
+        select: { roomNumber: true },
+      });
+      const existingSet = new Set(existing.map((r) => r.roomNumber.toUpperCase()));
+      const toCreate = candidateNumbers.filter((rn) => !existingSet.has(rn.toUpperCase()));
+
+      if (toCreate.length === 0) {
+        res.status(409).json({
+          success: false,
+          message: 'All specified room numbers already exist in this block.',
+        });
+        return;
+      }
+
+      await prisma.$transaction(
+        toCreate.map((rn) =>
+          prisma.room.create({
+            data: {
+              blockId: id,
+              roomNumber: rn,
+              floor: parsedFloor,
+              roomType: roomType.trim(),
+              capacity: resolvedCapacity,
+              status: 'ACTIVE',
+            },
+          })
+        )
+      );
+
+      complaintEventsService.emitManagementDashboardUpdate({
+        type: 'BLOCK_UPDATED',
+        timestamp: new Date().toISOString(),
+        details: { blockId: id },
+      });
+
+      res.status(201).json({
+        success: true,
+        message: `Created ${toCreate.length} room(s)${existingSet.size > 0 ? ` (${existingSet.size} skipped as duplicates)` : ''}.`,
+        createdCount: toCreate.length,
+        skippedCount: existingSet.size,
+      });
+    } catch (error: any) {
+      console.error('Error batch-creating rooms:', error);
+      res.status(500).json({
+        success: false,
+        message: error?.message || 'Failed to create rooms.',
+      });
+    }
+  }
+);
+
+/**
+ * PUT /api/management/blocks/:id/rooms/bulk-update
+ * Bulk updates roomType (and inferred capacity) for selected rooms (Admin / Main Warden only).
+ */
+router.put(
+  '/:id/rooms/bulk-update',
+  requireBlockWriteAccess,
+  async (req: AuthenticatedManagementRequest, res: Response): Promise<void> => {
+    try {
+      const { id } = req.params;
+      const { roomIds, roomType, capacity } = req.body;
+
+      if (!Array.isArray(roomIds) || roomIds.length === 0) {
+        res.status(400).json({ success: false, message: 'Please select at least one room to update.' });
+        return;
+      }
+      if (!roomType || typeof roomType !== 'string' || !roomType.trim()) {
+        res.status(400).json({ success: false, message: 'Please select a new Room Type.' });
+        return;
+      }
+
+      const resolvedCapacity =
+        capacity !== undefined && Number.isInteger(Number(capacity)) && Number(capacity) >= 1
+          ? Number(capacity)
+          : inferCapacityFromRoomType(roomType);
+
+      const rooms = await prisma.room.findMany({
+        where: { id: { in: roomIds }, blockId: id },
+        include: { allocations: { where: { status: 'ACTIVE' } } },
+      });
+
+      if (rooms.length === 0) {
+        res.status(404).json({ success: false, message: 'No matching rooms found in this block.' });
+        return;
+      }
+
+      const conflicting = rooms.find((r) => r.allocations.length > resolvedCapacity);
+      if (conflicting) {
+        res.status(400).json({
+          success: false,
+          message: `Room ${conflicting.roomNumber} has ${conflicting.allocations.length} active residents, which exceeds capacity ${resolvedCapacity}.`,
+        });
+        return;
+      }
+
+      await prisma.$transaction(
+        rooms.map((r) =>
+          prisma.room.update({
+            where: { id: r.id },
+            data: {
+              roomType: roomType.trim(),
+              capacity: resolvedCapacity,
+            },
+          })
+        )
+      );
+
+      complaintEventsService.emitManagementDashboardUpdate({
+        type: 'BLOCK_UPDATED',
+        timestamp: new Date().toISOString(),
+        details: { blockId: id },
+      });
+
+      res.status(200).json({
+        success: true,
+        message: `Updated ${rooms.length} room(s) to '${roomType.trim()}'.`,
+        updatedCount: rooms.length,
+      });
+    } catch (error) {
+      console.error('Error bulk-updating rooms:', error);
+      res.status(500).json({ success: false, message: 'Failed to bulk update rooms.' });
     }
   }
 );

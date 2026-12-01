@@ -3,7 +3,10 @@ import { prisma } from '../services/prisma.service';
 import {
   authenticateManagement,
   AuthenticatedManagementRequest,
+  requireRoles,
 } from '../middleware/management.middleware';
+
+const requireRoomWriteAccess = requireRoles('ADMIN', 'SUPER_ADMIN', 'HOSTEL_ADMIN', 'CHIEF_WARDEN');
 import { complaintEventsService } from '../services/events.service';
 
 const roomManagementRouter = Router();
@@ -271,7 +274,7 @@ roomManagementRouter.get('/:id', async (req: AuthenticatedManagementRequest, res
  * POST /api/management/rooms
  * Creates a new room under an active block with validation and ActivityLog
  */
-roomManagementRouter.post('/', async (req: AuthenticatedManagementRequest, res: Response): Promise<void> => {
+roomManagementRouter.post('/', requireRoomWriteAccess, async (req: AuthenticatedManagementRequest, res: Response): Promise<void> => {
   try {
     const { blockId, roomNumber, floor, roomType, capacity, status } = req.body;
 
@@ -424,7 +427,7 @@ roomManagementRouter.post('/', async (req: AuthenticatedManagementRequest, res: 
  * PUT /api/management/rooms/:id
  * Updates an existing room with capacity checks and ActivityLog
  */
-roomManagementRouter.put('/:id', async (req: AuthenticatedManagementRequest, res: Response): Promise<void> => {
+roomManagementRouter.put('/:id', requireRoomWriteAccess, async (req: AuthenticatedManagementRequest, res: Response): Promise<void> => {
   try {
     const { id } = req.params;
     const { roomNumber, floor, roomType, capacity, status, blockId } = req.body;
@@ -575,7 +578,7 @@ roomManagementRouter.put('/:id', async (req: AuthenticatedManagementRequest, res
  * DELETE /api/management/rooms/:id
  * Safe deletion: rejects if room has active student allocations
  */
-roomManagementRouter.delete('/:id', async (req: AuthenticatedManagementRequest, res: Response): Promise<void> => {
+roomManagementRouter.delete('/:id', requireRoomWriteAccess, async (req: AuthenticatedManagementRequest, res: Response): Promise<void> => {
   try {
     const { id } = req.params;
 

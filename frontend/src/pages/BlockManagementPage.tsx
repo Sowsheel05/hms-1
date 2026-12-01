@@ -11,7 +11,9 @@ import {
   XCircle,
   X,
   Info,
+  Eye,
 } from 'lucide-react';
+import { BlockFloorsView } from '../components/BlockFloorsView';
 import {
   managementApiService,
   Block,
@@ -26,6 +28,15 @@ interface BlockManagementPageProps {
 
 export const BlockManagementPage: React.FC<BlockManagementPageProps> = () => {
   const { user } = useManagementAuth();
+  const canEdit = [
+    'ADMIN',
+    'SUPER_ADMIN',
+    'HOSTEL_ADMIN',
+    'CHIEF_WARDEN',
+    'CHIEF_WARDEN_BOYS',
+    'CHIEF_WARDEN_GIRLS',
+  ].includes(user?.role || '');
+  const [selectedBlock, setSelectedBlock] = useState<Block | null>(null);
   const [blocks, setBlocks] = useState<Block[]>([]);
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
@@ -286,6 +297,18 @@ export const BlockManagementPage: React.FC<BlockManagementPageProps> = () => {
         </div>
       )}
 
+      {selectedBlock ? (
+        <BlockFloorsView
+          block={selectedBlock}
+          canEdit={canEdit}
+          onBack={() => {
+            setSelectedBlock(null);
+            fetchBlocks(true);
+          }}
+          onToast={showToast}
+        />
+      ) : (
+        <>
       {/* Top Header Section */}
       <div className="block-page-header">
         <div className="block-header-info">
@@ -312,16 +335,18 @@ export const BlockManagementPage: React.FC<BlockManagementPageProps> = () => {
             <span className="sync-btn-label">Refresh</span>
           </button>
 
-          <button
-            type="button"
-            onClick={handleOpenCreate}
-            className="btn-primary block-add-btn"
-            id="add-block-btn"
-            aria-label="Add new block"
-          >
-            <Plus size={16} />
-            <span>+ Add Block</span>
-          </button>
+          {canEdit && (
+            <button
+              type="button"
+              onClick={handleOpenCreate}
+              className="btn-primary block-add-btn"
+              id="add-block-btn"
+              aria-label="Add new block"
+            >
+              <Plus size={16} />
+              <span>+ Add Block</span>
+            </button>
+          )}
         </div>
       </div>
 
@@ -443,12 +468,12 @@ export const BlockManagementPage: React.FC<BlockManagementPageProps> = () => {
             >
               Reset Filters
             </button>
-          ) : (
+          ) : canEdit ? (
             <button type="button" className="btn-primary" onClick={handleOpenCreate}>
               <Plus size={16} />
               <span>+ Add Block</span>
             </button>
-          )}
+          ) : null}
         </div>
       )}
 
@@ -476,6 +501,16 @@ export const BlockManagementPage: React.FC<BlockManagementPageProps> = () => {
                 className="campusstay-block-card"
                 data-block-id={block.id}
                 data-block-code={block.code}
+                onClick={() => setSelectedBlock(block)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setSelectedBlock(block);
+                  }
+                }}
+                style={{ cursor: 'pointer' }}
               >
                 {/* Decorative Watermark Initial */}
                 <span className="block-decorative-watermark" aria-hidden="true">
@@ -534,26 +569,50 @@ export const BlockManagementPage: React.FC<BlockManagementPageProps> = () => {
 
                 {/* Card Action Buttons matching screenshot */}
                 <div className="block-card-action-footer">
-                  <button
-                    type="button"
-                    onClick={() => handleOpenEdit(block)}
-                    className="block-action-btn-item edit"
-                    title={`Edit ${block.name}`}
-                    aria-label={`Edit ${block.name}`}
-                  >
-                    <Edit2 size={12} />
-                    <span>Edit</span>
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleOpenDelete(block)}
-                    className="block-action-btn-item delete"
-                    title={`Delete ${block.name}`}
-                    aria-label={`Delete ${block.name}`}
-                  >
-                    <Trash2 size={12} />
-                    <span>Delete</span>
-                  </button>
+                  {canEdit ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleOpenEdit(block);
+                        }}
+                        className="block-action-btn-item edit"
+                        title={`Edit ${block.name}`}
+                        aria-label={`Edit ${block.name}`}
+                      >
+                        <Edit2 size={12} />
+                        <span>Edit</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleOpenDelete(block);
+                        }}
+                        className="block-action-btn-item delete"
+                        title={`Delete ${block.name}`}
+                        aria-label={`Delete ${block.name}`}
+                      >
+                        <Trash2 size={12} />
+                        <span>Delete</span>
+                      </button>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setSelectedBlock(block);
+                      }}
+                      className="block-action-btn-item edit"
+                      title={`View ${block.name} floors`}
+                      aria-label={`View ${block.name} floors`}
+                    >
+                      <Eye size={12} />
+                      <span>View</span>
+                    </button>
+                  )}
                 </div>
               </div>
             );
@@ -782,6 +841,8 @@ export const BlockManagementPage: React.FC<BlockManagementPageProps> = () => {
             </div>
           </div>
         </div>
+      )}
+        </>
       )}
     </div>
   );

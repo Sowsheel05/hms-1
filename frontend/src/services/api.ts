@@ -1938,6 +1938,124 @@ export const managementApiService = {
     return data;
   },
 
+  async getBlockFloors(blockId: string): Promise<BlockFloorsResponse> {
+    const token = managementAuthStorage.getToken();
+    if (!token) throw new Error('Management session missing.');
+
+    const res = await fetch(`/api/management/blocks/${blockId}/floors`, {
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data.message || 'Failed to load block floors.');
+    }
+    return data;
+  },
+
+  async createBlockFloor(
+    blockId: string,
+    payload: {
+      name: string;
+      floorNumber?: number;
+      areaSqft?: string;
+      emergencyExits?: string;
+      status: 'ACTIVE' | 'INACTIVE';
+      lastInspectedAt?: string;
+      cctvCount?: string;
+      floorPlanFile?: File | null;
+    }
+  ): Promise<{ success: boolean; message: string; floor: BlockFloor }> {
+    const token = managementAuthStorage.getToken();
+    if (!token) throw new Error('Management session missing.');
+
+    const formData = new FormData();
+    formData.append('name', payload.name);
+    if (payload.floorNumber !== undefined) formData.append('floorNumber', String(payload.floorNumber));
+    if (payload.areaSqft) formData.append('areaSqft', payload.areaSqft);
+    if (payload.emergencyExits) formData.append('emergencyExits', payload.emergencyExits);
+    formData.append('status', payload.status);
+    if (payload.lastInspectedAt) formData.append('lastInspectedAt', payload.lastInspectedAt);
+    if (payload.cctvCount) formData.append('cctvCount', payload.cctvCount);
+    if (payload.floorPlanFile) formData.append('floorPlan', payload.floorPlanFile);
+
+    const res = await fetch(`/api/management/blocks/${blockId}/floors`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: formData,
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data.message || 'Failed to create floor.');
+    }
+    return data;
+  },
+
+  async deleteBlockFloor(blockId: string, floorId: string): Promise<{ success: boolean; message: string }> {
+    const token = managementAuthStorage.getToken();
+    if (!token) throw new Error('Management session missing.');
+
+    const res = await fetch(`/api/management/blocks/${blockId}/floors/${floorId}`, {
+      method: 'DELETE',
+      headers: { Authorization: `Bearer ${token}` },
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data.message || 'Failed to delete floor.');
+    }
+    return data;
+  },
+
+  async batchCreateFloorRooms(
+    blockId: string,
+    floorNumber: number,
+    payload: {
+      roomPrefix: string;
+      startNumber: string;
+      endNumber?: string;
+      roomType: string;
+      capacity?: number;
+    }
+  ): Promise<{ success: boolean; message: string; createdCount: number }> {
+    const token = managementAuthStorage.getToken();
+    if (!token) throw new Error('Management session missing.');
+
+    const res = await fetch(`/api/management/blocks/${blockId}/floors/${floorNumber}/rooms`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data.message || 'Failed to create rooms.');
+    }
+    return data;
+  },
+
+  async bulkUpdateBlockRooms(
+    blockId: string,
+    payload: { roomIds: string[]; roomType: string; capacity?: number }
+  ): Promise<{ success: boolean; message: string; updatedCount: number }> {
+    const token = managementAuthStorage.getToken();
+    if (!token) throw new Error('Management session missing.');
+
+    const res = await fetch(`/api/management/blocks/${blockId}/rooms/bulk-update`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      throw new Error(data.message || 'Failed to bulk update rooms.');
+    }
+    return data;
+  },
+
   // ==================== ROOM MANAGEMENT (STEP 12) ====================
 
   async getRooms(params?: {
@@ -4962,6 +5080,55 @@ export interface BlocksResponse {
   success: boolean;
   count: number;
   blocks: Block[];
+  message?: string;
+}
+
+export interface RoomMaintenanceRecord {
+  id: string;
+  ticketNumber?: string | null;
+  title: string;
+  category: string;
+  priority: string;
+  status: string;
+  createdAt: string;
+  resolvedAt?: string | null;
+  reportedBy?: string | null;
+}
+
+export interface BlockFloorRoom {
+  id: string;
+  blockId: string;
+  roomNumber: string;
+  floor: number;
+  roomType: string;
+  capacity: number;
+  status: string;
+  occupancy: number;
+  availableBeds: number;
+  hasOpenIssue: boolean;
+  activeOccupants: RoomOccupant[];
+  maintenanceHistory: RoomMaintenanceRecord[];
+}
+
+export interface BlockFloor {
+  id: string;
+  blockId: string;
+  name: string;
+  floorNumber: number;
+  areaSqft?: number | null;
+  emergencyExits?: number | null;
+  status: 'ACTIVE' | 'INACTIVE' | string;
+  lastInspectedAt?: string | null;
+  floorPlanImage?: string | null;
+  cctvCount?: number | null;
+  isPersisted: boolean;
+  rooms: BlockFloorRoom[];
+}
+
+export interface BlockFloorsResponse {
+  success: boolean;
+  block: Block;
+  floors: BlockFloor[];
   message?: string;
 }
 
