@@ -13,6 +13,7 @@ import {
   Bell,
   IndianRupee,
   Building2,
+  ChevronRight,
 } from 'lucide-react';
 import { apiService, DashboardData } from '../services/api';
 import { useAuth } from '../context/AuthContext';
@@ -128,7 +129,7 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
       <section className="welcome-banner-card" aria-label="Student Welcome">
         <div className="welcome-banner-main">
           <div className="welcome-text-group">
-            <h2 className="welcome-title">Hi <span className="highlighted-student-name">{studentName}</span>,</h2>
+            <h2 className="welcome-title">Welcome back, <span className="highlighted-student-name">{studentName}</span></h2>
             <p className="welcome-subtitle">Always stay updated with your hostel.</p>
           </div>
 
@@ -234,11 +235,9 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
             <div className="metric-primary-value">
               {(mess?.bookedToday ?? 0) > 0 ? `${mess?.bookedToday} booked today` : 'No tokens booked'}
             </div>
-            {mess?.meals && mess.meals.length > 0 && (
-              <div className="metric-secondary-value">
-                {mess.meals.join(', ')}
-              </div>
-            )}
+            <div className="metric-secondary-value">
+              {mess?.meals && mess.meals.length > 0 ? mess.meals.join(', ') : 'Book breakfast, lunch, or dinner'}
+            </div>
           </div>
         </div>
 
@@ -279,10 +278,11 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
             <div className="sp-task-icon amber">
               <Utensils size={20} />
             </div>
-            <div>
+            <div className="sp-task-body">
               <span className="sp-task-title">Book Mess Token</span>
               <span className="sp-task-desc">Generate meal QR &amp; view today&apos;s menu</span>
             </div>
+            <ChevronRight size={16} className="sp-task-arrow" aria-hidden="true" />
           </button>
 
           <button
@@ -293,10 +293,11 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
             <div className="sp-task-icon indigo">
               <Footprints size={20} />
             </div>
-            <div>
+            <div className="sp-task-body">
               <span className="sp-task-title">Request Outing</span>
               <span className="sp-task-desc">Apply for day/night pass &amp; check gate status</span>
             </div>
+            <ChevronRight size={16} className="sp-task-arrow" aria-hidden="true" />
           </button>
 
           <button
@@ -307,10 +308,11 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
             <div className="sp-task-icon emerald">
               <FileText size={20} />
             </div>
-            <div>
+            <div className="sp-task-body">
               <span className="sp-task-title">Apply for Leave</span>
               <span className="sp-task-desc">Submit home or medical leave &amp; track approval</span>
             </div>
+            <ChevronRight size={16} className="sp-task-arrow" aria-hidden="true" />
           </button>
 
           <button
@@ -321,10 +323,11 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
             <div className="sp-task-icon rose">
               <IndianRupee size={20} />
             </div>
-            <div>
+            <div className="sp-task-body">
               <span className="sp-task-title">Pay &amp; View Fees</span>
               <span className="sp-task-desc">Check pending dues &amp; download fee receipts</span>
             </div>
+            <ChevronRight size={16} className="sp-task-arrow" aria-hidden="true" />
           </button>
 
           <button
@@ -335,10 +338,11 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
             <div className="sp-task-icon sky">
               <Bed size={20} />
             </div>
-            <div>
+            <div className="sp-task-body">
               <span className="sp-task-title">My Room &amp; Stay</span>
               <span className="sp-task-desc">View bed, block, floor &amp; room details</span>
             </div>
+            <ChevronRight size={16} className="sp-task-arrow" aria-hidden="true" />
           </button>
 
           <button
@@ -349,10 +353,11 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
             <div className="sp-task-icon violet">
               <Building2 size={20} />
             </div>
-            <div>
+            <div className="sp-task-body">
               <span className="sp-task-title">Hostel Application</span>
               <span className="sp-task-desc">Track application &amp; room allocation status</span>
             </div>
+            <ChevronRight size={16} className="sp-task-arrow" aria-hidden="true" />
           </button>
         </div>
       </section>
