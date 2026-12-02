@@ -37,6 +37,7 @@ router.get('/stats', async (req: AuthenticatedManagementRequest, res: Response):
       pending,
       approved,
       activeOutings,
+      overdue,
       returned,
       rejected,
       todayOutgoing,
@@ -46,6 +47,14 @@ router.get('/stats', async (req: AuthenticatedManagementRequest, res: Response):
       prisma.outingRequest.count({ where: { ...scopeWhere, status: 'PENDING' } }),
       prisma.outingRequest.count({ where: { ...scopeWhere, status: 'APPROVED' } }),
       prisma.outingRequest.count({ where: { ...scopeWhere, status: { in: ['OUT', 'ACTIVE'] } } }),
+      prisma.outingRequest.count({
+        where: {
+          ...scopeWhere,
+          status: { in: ['OUT', 'ACTIVE'] },
+          actualReturnTime: null,
+          returnDate: { lt: now },
+        },
+      }),
       prisma.outingRequest.count({ where: { ...scopeWhere, status: 'RETURNED' } }),
       prisma.outingRequest.count({ where: { ...scopeWhere, status: 'REJECTED' } }),
       prisma.outingRequest.count({
@@ -77,6 +86,7 @@ router.get('/stats', async (req: AuthenticatedManagementRequest, res: Response):
         approvedToday: approved,
         active: activeOutings,
         activeOutings,
+        overdue,
         returned,
         rejected,
         todayOutgoing,
@@ -121,7 +131,11 @@ router.get('/', async (req: AuthenticatedManagementRequest, res: Response): Prom
     // Status filter
     if (status && status !== 'ALL') {
       const upperStatus = status.toUpperCase();
-      if (upperStatus === 'ACTIVE' || upperStatus === 'OUT') {
+      if (upperStatus === 'OVERDUE') {
+        where.status = { in: ['OUT', 'ACTIVE'] };
+        where.actualReturnTime = null;
+        where.returnDate = { lt: new Date() };
+      } else if (upperStatus === 'ACTIVE' || upperStatus === 'OUT') {
         where.status = { in: ['OUT', 'ACTIVE'] };
       } else {
         where.status = upperStatus;
@@ -243,6 +257,7 @@ router.get('/', async (req: AuthenticatedManagementRequest, res: Response): Prom
     ]);
 
     // Format outings with student room context
+    const now = new Date();
     const items = outings.map((outing) => {
       const activeAllocation = outing.student?.roomAllocations?.[0];
       const blockName = activeAllocation?.room?.block?.name || outing.student?.blockName || null;
@@ -267,6 +282,14 @@ router.get('/', async (req: AuthenticatedManagementRequest, res: Response): Prom
       const studentPhone = app?.phone || outing.emergencyContact || null;
       const section = app?.section || 'A';
 
+      const isOverdue =
+        (outing.status === 'OUT' || outing.status === 'ACTIVE') &&
+        !outing.actualReturnTime &&
+        outing.returnDate < now;
+      const overdueMinutes = isOverdue
+        ? Math.max(1, Math.floor((now.getTime() - outing.returnDate.getTime()) / 60000))
+        : 0;
+
       return {
         id: outing.id,
         requestNumber: outing.requestNumber,
@@ -286,6 +309,8 @@ router.get('/', async (req: AuthenticatedManagementRequest, res: Response): Prom
         rejectedBy: outing.rejectedBy || null,
         status: outing.status === 'OUT' ? 'ACTIVE' : outing.status,
         rawStatus: outing.status,
+        isOverdue,
+        overdueMinutes,
         createdAt: outing.createdAt.toISOString(),
         updatedAt: outing.updatedAt.toISOString(),
         avatar: initials,
@@ -489,6 +514,253 @@ router.get('/:id', async (req: AuthenticatedManagementRequest, res: Response): P
     res.status(500).json({
       success: false,
       message: 'Failed to retrieve outing detail.',
+      error: error.message,
+    });
+  }
+});
+
+/**
+ * POST /api/management/outings/bulk-approve
+ * Bulk approve multiple PENDING outing requests within warden scope
+ */
+router.post('/bulk-approve', async (req: AuthenticatedManagementRequest, res: Response): Promise<void> => {
+  try {
+    const { ids, consentMode, notes } = req.body || {};
+    if (!Array.isArray(ids) || ids.length === 0) {
+      res.status(400).json({ success: false, message: 'Select at least one pending outing request.' });
+      return;
+    }
+
+    const uniqueIds = Array.from(new Set(ids.filter((id: unknown) => typeof id === 'string' && id.trim()))).slice(0, 50);
+    if (uniqueIds.length === 0) {
+      res.status(400).json({ success: false, message: 'No valid outing request IDs provided.' });
+      return;
+    }
+
+    const manager = req.managementUser!;
+    const approverName = manager.name || manager.jntuNo || 'Hostel Warden';
+    const effectiveScope = resolveEffectiveScope(manager.hostelScope);
+    const scopeStudentCond = buildStudentScopeCondition(effectiveScope);
+
+    const eligible = await prisma.outingRequest.findMany({
+      where: {
+        id: { in: uniqueIds },
+        status: 'PENDING',
+        ...(scopeStudentCond ? { student: scopeStudentCond } : {}),
+      },
+      include: { student: true },
+    });
+
+    if (eligible.length === 0) {
+      res.status(400).json({
+        success: false,
+        message: 'No eligible pending outing requests found in your hostel scope.',
+      });
+      return;
+    }
+
+    const now = new Date();
+    const consentLogStr = consentMode
+      ? ` (Bulk Parent Consent: ${String(consentMode).replace(/_/g, ' ')}${notes ? ` - ${String(notes).trim()}` : ''})`
+      : notes
+      ? ` (${String(notes).trim()})`
+      : '';
+
+    await prisma.$transaction(async (tx) => {
+      await tx.outingRequest.updateMany({
+        where: { id: { in: eligible.map((o) => o.id) }, status: 'PENDING' },
+        data: {
+          status: 'APPROVED',
+          approvedAt: now,
+          approvedBy: approverName,
+        },
+      });
+
+      for (const item of eligible) {
+        await tx.activityLog.create({
+          data: {
+            studentId: item.studentId,
+            actionType: 'OUTING',
+            action: 'APPROVE',
+            actorRole: manager.role,
+            entity: 'OutingRequest',
+            entityId: item.id,
+            previousState: 'PENDING',
+            newState: 'APPROVED',
+            description: `Outing request #${item.requestNumber || item.id} bulk-approved by ${approverName}${consentLogStr}.`,
+          },
+        });
+
+        await notificationService.createNotification(
+          {
+            studentId: item.studentId,
+            title: 'Outing Request Approved',
+            message: `Your outing request #${item.requestNumber || item.id} to ${item.destination || 'destination'} has been approved. You may proceed through the hostel exit gate during the designated hours.`,
+            type: 'SUCCESS',
+            category: 'OUTING',
+            entityId: item.id,
+          },
+          tx
+        );
+      }
+    });
+
+    for (const item of eligible) {
+      complaintEventsService.emitOutingEventToStudent(item.studentId, {
+        type: 'OUTING_APPROVED',
+        outingId: item.id,
+        studentId: item.studentId,
+        status: 'APPROVED',
+        passType: item.passType,
+        timestamp: now.toISOString(),
+        details: {
+          requestNumber: item.requestNumber,
+          approvedBy: approverName,
+          destination: item.destination,
+        },
+      });
+    }
+
+    res.json({
+      success: true,
+      message: `Approved ${eligible.length} outing request${eligible.length === 1 ? '' : 's'}.`,
+      data: {
+        processedCount: eligible.length,
+        skippedCount: uniqueIds.length - eligible.length,
+        processedIds: eligible.map((o) => o.id),
+      },
+    });
+  } catch (error: any) {
+    console.error('Error bulk-approving outing requests:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to bulk-approve outing requests.',
+      error: error.message,
+    });
+  }
+});
+
+/**
+ * POST /api/management/outings/bulk-reject
+ * Bulk reject multiple PENDING outing requests within warden scope
+ */
+router.post('/bulk-reject', async (req: AuthenticatedManagementRequest, res: Response): Promise<void> => {
+  try {
+    const { ids, reason } = req.body || {};
+    if (!Array.isArray(ids) || ids.length === 0) {
+      res.status(400).json({ success: false, message: 'Select at least one pending outing request.' });
+      return;
+    }
+
+    if (!reason || typeof reason !== 'string' || reason.trim().length < 3) {
+      res.status(400).json({
+        success: false,
+        message: 'A valid rejection reason is required (minimum 3 characters).',
+      });
+      return;
+    }
+
+    const uniqueIds = Array.from(new Set(ids.filter((id: unknown) => typeof id === 'string' && id.trim()))).slice(0, 50);
+    if (uniqueIds.length === 0) {
+      res.status(400).json({ success: false, message: 'No valid outing request IDs provided.' });
+      return;
+    }
+
+    const trimmedReason = reason.trim();
+    const manager = req.managementUser!;
+    const rejectorName = manager.name || manager.jntuNo || 'Hostel Warden';
+    const effectiveScope = resolveEffectiveScope(manager.hostelScope);
+    const scopeStudentCond = buildStudentScopeCondition(effectiveScope);
+
+    const eligible = await prisma.outingRequest.findMany({
+      where: {
+        id: { in: uniqueIds },
+        status: 'PENDING',
+        ...(scopeStudentCond ? { student: scopeStudentCond } : {}),
+      },
+      include: { student: true },
+    });
+
+    if (eligible.length === 0) {
+      res.status(400).json({
+        success: false,
+        message: 'No eligible pending outing requests found in your hostel scope.',
+      });
+      return;
+    }
+
+    const now = new Date();
+
+    await prisma.$transaction(async (tx) => {
+      await tx.outingRequest.updateMany({
+        where: { id: { in: eligible.map((o) => o.id) }, status: 'PENDING' },
+        data: {
+          status: 'REJECTED',
+          rejectedAt: now,
+          rejectedBy: rejectorName,
+          rejectionReason: trimmedReason,
+        },
+      });
+
+      for (const item of eligible) {
+        await tx.activityLog.create({
+          data: {
+            studentId: item.studentId,
+            actionType: 'OUTING',
+            action: 'REJECT',
+            actorRole: manager.role,
+            entity: 'OutingRequest',
+            entityId: item.id,
+            previousState: 'PENDING',
+            newState: 'REJECTED',
+            description: `Outing request #${item.requestNumber || item.id} bulk-rejected by ${rejectorName}. Reason: ${trimmedReason}`,
+          },
+        });
+
+        await notificationService.createNotification(
+          {
+            studentId: item.studentId,
+            title: 'Outing Request Rejected',
+            message: `Your outing request #${item.requestNumber || item.id} was rejected by ${rejectorName}. Reason: ${trimmedReason}`,
+            type: 'WARNING',
+            category: 'OUTING',
+            entityId: item.id,
+          },
+          tx
+        );
+      }
+    });
+
+    for (const item of eligible) {
+      complaintEventsService.emitOutingEventToStudent(item.studentId, {
+        type: 'OUTING_REJECTED',
+        outingId: item.id,
+        studentId: item.studentId,
+        status: 'REJECTED',
+        passType: item.passType,
+        timestamp: now.toISOString(),
+        details: {
+          requestNumber: item.requestNumber,
+          rejectedBy: rejectorName,
+          reason: trimmedReason,
+        },
+      });
+    }
+
+    res.json({
+      success: true,
+      message: `Rejected ${eligible.length} outing request${eligible.length === 1 ? '' : 's'}.`,
+      data: {
+        processedCount: eligible.length,
+        skippedCount: uniqueIds.length - eligible.length,
+        processedIds: eligible.map((o) => o.id),
+      },
+    });
+  } catch (error: any) {
+    console.error('Error bulk-rejecting outing requests:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to bulk-reject outing requests.',
       error: error.message,
     });
   }

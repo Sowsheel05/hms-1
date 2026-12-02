@@ -2727,6 +2727,46 @@ export const managementApiService = {
     return data;
   },
 
+  async bulkApproveOutings(
+    ids: string[],
+    payload?: { consentMode?: string; notes?: string }
+  ): Promise<{ success: boolean; message: string; data: { processedCount: number; skippedCount: number; processedIds: string[] } }> {
+    const token = managementAuthStorage.getToken();
+    if (!token) throw new Error('Management session missing.');
+
+    const res = await fetch('/api/management/outings/bulk-approve', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ ids, ...(payload || {}) }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.message || 'Failed to bulk-approve outing requests.');
+    return data;
+  },
+
+  async bulkRejectOutings(
+    ids: string[],
+    reason: string
+  ): Promise<{ success: boolean; message: string; data: { processedCount: number; skippedCount: number; processedIds: string[] } }> {
+    const token = managementAuthStorage.getToken();
+    if (!token) throw new Error('Management session missing.');
+
+    const res = await fetch('/api/management/outings/bulk-reject', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ ids, reason }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.message || 'Failed to bulk-reject outing requests.');
+    return data;
+  },
+
   /** Record student gate exit (check-out) from management side */
   async recordOutingCheckout(
     id: string,
@@ -4902,6 +4942,7 @@ export interface OutingStats {
   pending: number;
   approved: number;
   active: number;
+  overdue?: number;
   returned: number;
   rejected: number;
   todayOutgoing: number;
@@ -4956,6 +4997,8 @@ export interface ManagementOutingItem {
   rejectedBy: string | null;
   status: 'PENDING' | 'APPROVED' | 'ACTIVE' | 'RETURNED' | 'REJECTED' | string;
   rawStatus: string;
+  isOverdue?: boolean;
+  overdueMinutes?: number;
   createdAt: string;
   updatedAt: string;
   student: ManagementOutingStudent | null;

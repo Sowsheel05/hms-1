@@ -26,6 +26,7 @@ import {
   Building,
   Settings,
   Users,
+  Download,
 } from 'lucide-react';
 import {
   managementApiService,
@@ -39,6 +40,14 @@ import { useManagementAuth } from '../context/ManagementAuthContext';
 interface OutingApprovalsPageProps {
   onNavigate?: (path: string) => void;
 }
+
+const REJECTION_REASON_PRESETS = [
+  'Curfew / Late Hour Restriction',
+  'Parent Consent Not Verified',
+  'Examination / Academic Restriction',
+  'Incomplete or Unclear Details',
+  'Active Hostel Suspension',
+];
 
 export const OutingApprovalsPage: React.FC<OutingApprovalsPageProps> = () => {
   const { user } = useManagementAuth();
@@ -96,6 +105,18 @@ export const OutingApprovalsPage: React.FC<OutingApprovalsPageProps> = () => {
   const [isSubmittingReject, setIsSubmittingReject] = useState<boolean>(false);
   const [gateActionId, setGateActionId] = useState<string | null>(null);
 
+  // Bulk Selection & Actions State
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [isBulkApproveOpen, setIsBulkApproveOpen] = useState<boolean>(false);
+  const [bulkConsentMode, setBulkConsentMode] = useState<string>('PHONE_CALL');
+  const [bulkConsentNotes, setBulkConsentNotes] = useState<string>('');
+  const [isSubmittingBulkApprove, setIsSubmittingBulkApprove] = useState<boolean>(false);
+  const [isBulkRejectOpen, setIsBulkRejectOpen] = useState<boolean>(false);
+  const [bulkRejectionReason, setBulkRejectionReason] = useState<string>('');
+  const [bulkRejectionError, setBulkRejectionError] = useState<string>('');
+  const [isSubmittingBulkReject, setIsSubmittingBulkReject] = useState<boolean>(false);
+  const [isExportingCsv, setIsExportingCsv] = useState<boolean>(false);
+
   // Gate checkout/checkin handlers
   const handleGateCheckout = async (id: string) => {
     setGateActionId(id);
@@ -122,6 +143,11 @@ export const OutingApprovalsPage: React.FC<OutingApprovalsPageProps> = () => {
       setGateActionId(null);
     }
   };
+
+  // Clear bulk selection when the list refreshes or page changes
+  useEffect(() => {
+    setSelectedIds((prev) => prev.filter((id) => outings.some((o) => o.id === id && o.status === 'PENDING')));
+  }, [outings]);
 
   // Toast Auto-dismiss
   useEffect(() => {
@@ -370,8 +396,203 @@ export const OutingApprovalsPage: React.FC<OutingApprovalsPageProps> = () => {
     setSearchTerm('');
     setPassTypeFilter('ALL');
     setBlockFilter('ALL');
-    setGenderFilter('ALL');
+    setGenderFilter(initialGender);
     setDateFilter('');
+  };
+
+  // Overdue Helpers
+  const isItemOverdue = (item: ManagementOutingItem): boolean => {
+    if (typeof item.isOverdue === 'boolean') return item.isOverdue;
+    return (
+      (item.status === 'OUT' || item.status === 'ACTIVE') &&
+      !item.actualReturnTime &&
+      new Date(item.returnDate).getTime() < Date.now()
+    );
+  };
+
+  const formatOverdueLabel = (item: ManagementOutingItem): string => {
+    const mins =
+      typeof item.overdueMinutes === 'number' && item.overdueMinutes > 0
+        ? item.overdueMinutes
+        : Math.max(1, Math.floor((Date.now() - new Date(item.returnDate).getTime()) / 60000));
+    const hrs = Math.floor(mins / 60);
+    const remMins = mins % 60;
+    return hrs > 0 ? `OVERDUE • ${hrs}h ${remMins}m` : `OVERDUE • ${remMins}m`;
+  };
+
+  // Bulk Selection Helpers
+  const pendingOutingsOnPage = outings.filter((o) => o.status === 'PENDING');
+  const allPendingSelected =
+    pendingOutingsOnPage.length > 0 && pendingOutingsOnPage.every((o) => selectedIds.includes(o.id));
+
+  const handleToggleSelect = (id: string) => {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
+
+  const handleToggleSelectAllPending = () => {
+    if (allPendingSelected) {
+      setSelectedIds([]);
+    } else {
+      setSelectedIds(pendingOutingsOnPage.map((o) => o.id));
+    }
+  };
+
+  const handleConfirmBulkApprove = async () => {
+    if (selectedIds.length === 0) return;
+    setIsSubmittingBulkApprove(true);
+    try {
+      const res = await managementApiService.bulkApproveOutings(selectedIds, {
+        consentMode: bulkConsentMode,
+        notes: bulkConsentNotes.trim() || undefined,
+      });
+      setToastMessage({
+        type: 'success',
+        text: res.message || `Approved ${res.data?.processedCount ?? selectedIds.length} outing requests.`,
+      });
+      setIsBulkApproveOpen(false);
+      setBulkConsentNotes('');
+      setSelectedIds([]);
+      await Promise.all([fetchOutings(pagination.page, true), fetchStats(true)]);
+    } catch (err: any) {
+      setToastMessage({ type: 'error', text: err.message || 'Failed to bulk-approve requests.' });
+    } finally {
+      setIsSubmittingBulkApprove(false);
+    }
+  };
+
+  const handleConfirmBulkReject = async () => {
+    if (selectedIds.length === 0) return;
+    const trimmed = bulkRejectionReason.trim();
+    if (trimmed.length < 3) {
+      setBulkRejectionError('Please provide a clear rejection reason (minimum 3 characters).');
+      return;
+    }
+    setIsSubmittingBulkReject(true);
+    setBulkRejectionError('');
+    try {
+      const res = await managementApiService.bulkRejectOutings(selectedIds, trimmed);
+      setToastMessage({
+        type: 'success',
+        text: res.message || `Rejected ${res.data?.processedCount ?? selectedIds.length} outing requests.`,
+      });
+      setIsBulkRejectOpen(false);
+      setBulkRejectionReason('');
+      setSelectedIds([]);
+      await Promise.all([fetchOutings(pagination.page, true), fetchStats(true)]);
+    } catch (err: any) {
+      setBulkRejectionError(err.message || 'Failed to bulk-reject requests.');
+    } finally {
+      setIsSubmittingBulkReject(false);
+    }
+  };
+
+  // Export Filtered Outings to CSV
+  const handleExportCsv = async () => {
+    setIsExportingCsv(true);
+    try {
+      const scopeGender = isGirlsWarden
+        ? 'GIRLS'
+        : isBoysWarden
+        ? 'BOYS'
+        : genderFilter !== 'ALL'
+        ? genderFilter
+        : undefined;
+      const baseParams = {
+        status: statusFilter !== 'ALL' ? statusFilter : undefined,
+        search: searchTerm.trim() || undefined,
+        passType: passTypeFilter !== 'ALL' ? passTypeFilter : undefined,
+        blockId: blockFilter !== 'ALL' ? blockFilter : undefined,
+        gender: scopeGender,
+        date: dateFilter || undefined,
+        limit: 100,
+      };
+
+      const allRows: ManagementOutingItem[] = [];
+      let pageNum = 1;
+      let totalPages = 1;
+      do {
+        const res = await managementApiService.getOutings({ ...baseParams, page: pageNum });
+        if (res.success && Array.isArray(res.data)) {
+          allRows.push(...res.data);
+          totalPages = Math.min(res.pagination?.totalPages || 1, 5);
+        } else {
+          break;
+        }
+        pageNum += 1;
+      } while (pageNum <= totalPages);
+
+      if (allRows.length === 0) {
+        setToastMessage({ type: 'error', text: 'No outing requests match the current filters to export.' });
+        return;
+      }
+
+      const escapeCsv = (val: unknown): string => {
+        const s = val == null ? '' : String(val);
+        return `"${s.replace(/"/g, '""')}"`;
+      };
+
+      const headers = [
+        'Request #',
+        'Student Name',
+        'JNTU No',
+        'Block',
+        'Room',
+        'Pass Type',
+        'Destination',
+        'Purpose',
+        'Student Note',
+        'Scheduled Out',
+        'Expected Return',
+        'Actual Exit',
+        'Actual Return',
+        'Status',
+        'Overdue',
+        'Reviewed By',
+        'Rejection Reason',
+      ];
+
+      const csvLines = [
+        headers.map(escapeCsv).join(','),
+        ...allRows.map((row) =>
+          [
+            row.requestNumber || row.id,
+            row.student?.name || '',
+            row.student?.jntuNo || '',
+            row.student?.blockName || '',
+            row.student?.roomNumber || '',
+            row.passType?.replace(/_/g, ' ') || '',
+            row.destination || '',
+            row.purpose || '',
+            row.remarks || '',
+            formatDateTime(row.outDate),
+            formatDateTime(row.returnDate),
+            row.actualExitTime ? formatDateTime(row.actualExitTime) : '',
+            row.actualReturnTime ? formatDateTime(row.actualReturnTime) : '',
+            row.status,
+            isItemOverdue(row) ? formatOverdueLabel(row) : 'No',
+            row.approvedBy || row.rejectedBy || '',
+            row.rejectionReason || '',
+          ]
+            .map(escapeCsv)
+            .join(',')
+        ),
+      ];
+
+      const blob = new Blob([csvLines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `outing-approvals-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      setToastMessage({ type: 'success', text: `Exported ${allRows.length} outing record(s) to CSV.` });
+    } catch (err: any) {
+      setToastMessage({ type: 'error', text: err.message || 'Failed to export CSV.' });
+    } finally {
+      setIsExportingCsv(false);
+    }
   };
 
   // Format Date Helper
@@ -473,6 +694,17 @@ export const OutingApprovalsPage: React.FC<OutingApprovalsPageProps> = () => {
             <span className={`live-dot ${isLiveConnected ? 'connected' : 'disconnected'}`} />
             <span className="live-text">{isLiveConnected ? 'Live Realtime' : 'Connecting...'}</span>
           </div>
+
+          <button
+            type="button"
+            className="btn-secondary refresh-btn"
+            onClick={handleExportCsv}
+            disabled={isExportingCsv}
+            title="Export filtered outing requests to CSV"
+          >
+            <Download size={15} />
+            <span>{isExportingCsv ? 'Exporting...' : 'Export CSV'}</span>
+          </button>
 
           <button
             type="button"
@@ -598,6 +830,21 @@ export const OutingApprovalsPage: React.FC<OutingApprovalsPageProps> = () => {
           >
             Outside Hostel
             <span className="tab-count">{stats?.active ?? 0}</span>
+          </button>
+
+          <button
+            type="button"
+            className={`status-tab ${statusFilter === 'OVERDUE' ? 'active' : ''}`}
+            onClick={() => setStatusFilter('OVERDUE')}
+            style={(stats?.overdue ?? 0) > 0 && statusFilter !== 'OVERDUE' ? { color: '#DC2626', borderColor: '#FCA5A5' } : undefined}
+          >
+            Overdue
+            <span
+              className="tab-count"
+              style={(stats?.overdue ?? 0) > 0 ? { backgroundColor: '#FEE2E2', color: '#DC2626' } : undefined}
+            >
+              {stats?.overdue ?? 0}
+            </span>
           </button>
 
           <button
@@ -820,6 +1067,72 @@ export const OutingApprovalsPage: React.FC<OutingApprovalsPageProps> = () => {
           </div>
         ) : (
           <>
+            {/* Bulk Selection Action Bar (shown when pending requests exist on page) */}
+            {pendingOutingsOnPage.length > 0 && (
+              <div
+                style={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  flexWrap: 'wrap',
+                  gap: '0.75rem',
+                  padding: '0.65rem 1rem',
+                  marginBottom: '0.85rem',
+                  borderRadius: '10px',
+                  backgroundColor: selectedIds.length > 0 ? '#EFF6FF' : '#F8FAFC',
+                  border: selectedIds.length > 0 ? '1px solid #93C5FD' : '1px solid #E2E8F0',
+                }}
+              >
+                <label style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', fontSize: '0.85rem', fontWeight: 600, color: '#1E293B' }}>
+                  <input
+                    type="checkbox"
+                    checked={allPendingSelected}
+                    onChange={handleToggleSelectAllPending}
+                    style={{ width: '16px', height: '16px', cursor: 'pointer' }}
+                  />
+                  <span>Select all pending on page ({pendingOutingsOnPage.length})</span>
+                </label>
+
+                {selectedIds.length > 0 && (
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                    <span style={{ fontSize: '0.82rem', fontWeight: 700, color: '#1D4ED8', marginRight: '0.25rem' }}>
+                      {selectedIds.length} selected
+                    </span>
+                    <button
+                      type="button"
+                      className="btn-action approve-btn"
+                      onClick={() => setIsBulkApproveOpen(true)}
+                      style={{ padding: '0.4rem 0.85rem', fontSize: '0.82rem' }}
+                    >
+                      <Check size={14} />
+                      <span>Bulk Approve</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-action reject-btn"
+                      onClick={() => {
+                        setBulkRejectionReason('');
+                        setBulkRejectionError('');
+                        setIsBulkRejectOpen(true);
+                      }}
+                      style={{ padding: '0.4rem 0.85rem', fontSize: '0.82rem' }}
+                    >
+                      <X size={14} />
+                      <span>Bulk Reject</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      onClick={() => setSelectedIds([])}
+                      style={{ padding: '0.4rem 0.75rem', fontSize: '0.82rem' }}
+                    >
+                      Clear
+                    </button>
+                  </div>
+                )}
+              </div>
+            )}
+
             {/* 1. Authoritative Cards View (Primary) */}
             {viewMode === 'cards' && (
               <div className="outing-cards-grid">
@@ -827,6 +1140,8 @@ export const OutingApprovalsPage: React.FC<OutingApprovalsPageProps> = () => {
                   const isPending = item.status === 'PENDING';
                   const isEmergency = item.passType === 'EMERGENCY';
                   const isRejected = item.status === 'REJECTED';
+                  const overdue = isItemOverdue(item);
+                  const isSelected = selectedIds.includes(item.id);
                   const studentName = item.student?.name || 'Resident';
                   const initials = studentName
                     .split(' ')
@@ -840,11 +1155,21 @@ export const OutingApprovalsPage: React.FC<OutingApprovalsPageProps> = () => {
                     <article
                       key={item.id}
                       className={`outing-request-card ${isPending ? 'card-pending' : ''}`}
+                      style={overdue ? { borderColor: '#FCA5A5', backgroundColor: '#FEF2F2' } : isSelected ? { borderColor: '#60A5FA', backgroundColor: '#F0F9FF' } : undefined}
                       aria-label={`Outing request for ${studentName}`}
                     >
                       {/* Top Bar */}
                       <div className="card-top-bar">
                         <div className="card-resident-ident">
+                          {isPending && (
+                            <input
+                              type="checkbox"
+                              checked={isSelected}
+                              onChange={() => handleToggleSelect(item.id)}
+                              aria-label={`Select outing request for ${studentName}`}
+                              style={{ width: '16px', height: '16px', cursor: 'pointer', flexShrink: 0 }}
+                            />
+                          )}
                           <div className="student-avatar-badge" aria-hidden="true">
                             {initials}
                           </div>
@@ -884,6 +1209,15 @@ export const OutingApprovalsPage: React.FC<OutingApprovalsPageProps> = () => {
                               {item.passType?.replace(/_/g, ' ')}
                             </span>
                             {renderStatusBadge(item.status)}
+                            {overdue && (
+                              <span
+                                className="outing-status-badge"
+                                style={{ backgroundColor: '#FEE2E2', color: '#B91C1C', border: '1px solid #FCA5A5', fontWeight: 700 }}
+                              >
+                                <AlertTriangle size={12} />
+                                {formatOverdueLabel(item)}
+                              </span>
+                            )}
                           </div>
                         </div>
                       </div>
@@ -898,6 +1232,15 @@ export const OutingApprovalsPage: React.FC<OutingApprovalsPageProps> = () => {
                             <span>{item.destination || 'Unspecified destination'}</span>
                           </div>
                           <p className="purpose-desc-text">{item.purpose}</p>
+                          {item.remarks && (
+                            <p
+                              className="purpose-desc-text"
+                              style={{ marginTop: '0.25rem', color: '#0369A1', fontStyle: 'italic' }}
+                              title={item.remarks}
+                            >
+                              Note: {item.remarks}
+                            </p>
+                          )}
                         </div>
 
                         {/* 2. Transit Window */}
@@ -1037,6 +1380,17 @@ export const OutingApprovalsPage: React.FC<OutingApprovalsPageProps> = () => {
                 <table className="outing-table">
                   <thead>
                     <tr>
+                      <th style={{ width: '36px' }}>
+                        {pendingOutingsOnPage.length > 0 && (
+                          <input
+                            type="checkbox"
+                            checked={allPendingSelected}
+                            onChange={handleToggleSelectAllPending}
+                            title="Select all pending requests on this page"
+                            style={{ width: '15px', height: '15px', cursor: 'pointer' }}
+                          />
+                        )}
+                      </th>
                       <th>Request #</th>
                       <th>Student Resident</th>
                       <th>Pass Type &amp; Destination</th>
@@ -1051,9 +1405,26 @@ export const OutingApprovalsPage: React.FC<OutingApprovalsPageProps> = () => {
                       const isPending = item.status === 'PENDING';
                       const hasExit = Boolean(item.actualExitTime);
                       const hasReturn = Boolean(item.actualReturnTime);
+                      const overdue = isItemOverdue(item);
+                      const isSelected = selectedIds.includes(item.id);
 
                       return (
-                        <tr key={item.id} className={`outing-row ${isPending ? 'pending-highlight' : ''}`}>
+                        <tr
+                          key={item.id}
+                          className={`outing-row ${isPending ? 'pending-highlight' : ''}`}
+                          style={overdue ? { backgroundColor: '#FEF2F2' } : undefined}
+                        >
+                          <td>
+                            {isPending && (
+                              <input
+                                type="checkbox"
+                                checked={isSelected}
+                                onChange={() => handleToggleSelect(item.id)}
+                                aria-label={`Select request ${item.requestNumber || item.id}`}
+                                style={{ width: '15px', height: '15px', cursor: 'pointer' }}
+                              />
+                            )}
+                          </td>
                           <td>
                             <div className="request-num-cell">
                               <span className="request-num">{item.requestNumber || '—'}</span>
@@ -1081,6 +1452,11 @@ export const OutingApprovalsPage: React.FC<OutingApprovalsPageProps> = () => {
                               <span className="destination-text" title={item.destination || ''}>
                                 {item.destination || 'Unspecified'}
                               </span>
+                              {item.remarks && (
+                                <span className="cell-remarks-sub" title={item.remarks}>
+                                  Note: {item.remarks}
+                                </span>
+                              )}
                             </div>
                           </td>
 
@@ -1097,7 +1473,20 @@ export const OutingApprovalsPage: React.FC<OutingApprovalsPageProps> = () => {
                             </div>
                           </td>
 
-                          <td>{renderStatusBadge(item.status)}</td>
+                          <td>
+                            <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', alignItems: 'flex-start' }}>
+                              {renderStatusBadge(item.status)}
+                              {overdue && (
+                                <span
+                                  className="outing-status-badge"
+                                  style={{ backgroundColor: '#FEE2E2', color: '#B91C1C', border: '1px solid #FCA5A5', fontSize: '0.7rem', padding: '2px 6px' }}
+                                >
+                                  <AlertTriangle size={11} />
+                                  {formatOverdueLabel(item)}
+                                </span>
+                              )}
+                            </div>
+                          </td>
 
                           <td>
                             <div className="transit-log-cell">
@@ -1262,6 +1651,14 @@ export const OutingApprovalsPage: React.FC<OutingApprovalsPageProps> = () => {
                   <span className="review-label">Destination:</span>
                   <span className="review-val font-semibold" style={{ color: '#1E3A8A' }}>{approvingOuting.destination}</span>
                 </div>
+                {approvingOuting.remarks && (
+                  <div className="review-row">
+                    <span className="review-label">Student Note:</span>
+                    <span className="review-val" style={{ color: '#0369A1', fontStyle: 'italic' }}>
+                      {approvingOuting.remarks}
+                    </span>
+                  </div>
+                )}
                 <div className="review-row">
                   <span className="review-label">Expected Window:</span>
                   <span className="review-val">
@@ -1426,12 +1823,41 @@ export const OutingApprovalsPage: React.FC<OutingApprovalsPageProps> = () => {
                 <div className="text-muted">
                   Destination: {rejectingOuting.destination} • Window: {formatDateOnly(rejectingOuting.outDate)}
                 </div>
+                {rejectingOuting.remarks && (
+                  <div className="text-muted" style={{ marginTop: '0.25rem', fontStyle: 'italic' }}>
+                    Note: {rejectingOuting.remarks}
+                  </div>
+                )}
               </div>
 
               <div className="form-group">
                 <label className="form-label" htmlFor="reject-reason">
                   Rejection Reason <span className="required-star">*</span>
                 </label>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', marginBottom: '0.5rem' }}>
+                  {REJECTION_REASON_PRESETS.map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => {
+                        setRejectionReason(preset);
+                        if (rejectionError) setRejectionError('');
+                      }}
+                      style={{
+                        fontSize: '0.75rem',
+                        padding: '0.25rem 0.6rem',
+                        borderRadius: '9999px',
+                        border: rejectionReason === preset ? '1px solid #DC2626' : '1px solid #CBD5E1',
+                        backgroundColor: rejectionReason === preset ? '#FEF2F2' : '#F8FAFC',
+                        color: rejectionReason === preset ? '#B91C1C' : '#334155',
+                        cursor: 'pointer',
+                        fontWeight: 500,
+                      }}
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
                 <textarea
                   id="reject-reason"
                   rows={3}
@@ -1634,6 +2060,12 @@ export const OutingApprovalsPage: React.FC<OutingApprovalsPageProps> = () => {
                     <span className="cell-lbl">Purpose / Reason</span>
                     <span className="cell-val">{selectedOutingDetail.purpose}</span>
                   </div>
+                  {selectedOutingDetail.remarks && (
+                    <div className="info-cell full-width">
+                      <span className="cell-lbl">Student Note / Additional Remarks</span>
+                      <span className="cell-val" style={{ color: '#0369A1' }}>{selectedOutingDetail.remarks}</span>
+                    </div>
+                  )}
                   <div className="info-cell">
                     <span className="cell-lbl">Outing Date</span>
                     <span className="cell-val font-medium">{formatDateOnly(selectedOutingDetail.outDate)}</span>
@@ -1781,6 +2213,167 @@ export const OutingApprovalsPage: React.FC<OutingApprovalsPageProps> = () => {
                   Close
                 </button>
               )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Bulk Approve Modal */}
+      {isBulkApproveOpen && (
+        <div className="modal-overlay" onClick={() => !isSubmittingBulkApprove && setIsBulkApproveOpen(false)}>
+          <div className="modal-container" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '500px' }}>
+            <div className="modal-header">
+              <div className="modal-title-group">
+                <CheckCircle2 size={20} style={{ color: '#059669' }} />
+                <h3>Bulk Approve Outings ({selectedIds.length})</h3>
+              </div>
+              <button
+                type="button"
+                className="modal-close-btn"
+                onClick={() => !isSubmittingBulkApprove && setIsBulkApproveOpen(false)}
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div className="modal-body">
+              <p style={{ margin: '0 0 0.85rem', fontSize: '0.9rem', color: '#334155' }}>
+                You are about to approve <strong>{selectedIds.length}</strong> pending outing request{selectedIds.length === 1 ? '' : 's'}. Each student will receive an immediate approval notification.
+              </p>
+              <div className="form-group">
+                <label className="form-label" htmlFor="bulk-consent-mode">Verification Method</label>
+                <select
+                  id="bulk-consent-mode"
+                  className="form-input"
+                  value={bulkConsentMode}
+                  onChange={(e) => setBulkConsentMode(e.target.value)}
+                >
+                  <option value="PHONE_CALL">Phone Call Confirmed</option>
+                  <option value="WHATSAPP_SMS">WhatsApp / SMS Consent</option>
+                  <option value="IN_PERSON">Parent In-Person / Written</option>
+                  <option value="WARDEN_DISCRETION">Warden Discretion (General Outing)</option>
+                </select>
+              </div>
+              <div className="form-group" style={{ marginTop: '0.75rem' }}>
+                <label className="form-label" htmlFor="bulk-consent-notes">Shared Audit Notes (Optional)</label>
+                <textarea
+                  id="bulk-consent-notes"
+                  rows={2}
+                  className="form-textarea"
+                  placeholder="Optional note recorded on all selected approvals..."
+                  value={bulkConsentNotes}
+                  onChange={(e) => setBulkConsentNotes(e.target.value)}
+                />
+              </div>
+            </div>
+            <div className="modal-footer">
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => setIsBulkApproveOpen(false)}
+                disabled={isSubmittingBulkApprove}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn-action approve-btn"
+                onClick={handleConfirmBulkApprove}
+                disabled={isSubmittingBulkApprove}
+              >
+                <Check size={15} />
+                <span>{isSubmittingBulkApprove ? 'Approving...' : `Approve ${selectedIds.length} Request${selectedIds.length === 1 ? '' : 's'}`}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Bulk Reject Modal */}
+      {isBulkRejectOpen && (
+        <div className="modal-overlay" onClick={() => !isSubmittingBulkReject && setIsBulkRejectOpen(false)}>
+          <div className="modal-container" onClick={(e) => e.stopPropagation()} style={{ maxWidth: '520px' }}>
+            <div className="modal-header">
+              <div className="modal-title-group">
+                <XCircle size={20} style={{ color: '#DC2626' }} />
+                <h3>Bulk Reject Outings ({selectedIds.length})</h3>
+              </div>
+              <button
+                type="button"
+                className="modal-close-btn"
+                onClick={() => !isSubmittingBulkReject && setIsBulkRejectOpen(false)}
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div className="modal-body">
+              <p style={{ margin: '0 0 0.75rem', fontSize: '0.9rem', color: '#334155' }}>
+                Provide a shared rejection reason for the <strong>{selectedIds.length}</strong> selected pending request{selectedIds.length === 1 ? '' : 's'}.
+              </p>
+              <div className="form-group">
+                <label className="form-label" htmlFor="bulk-reject-reason">
+                  Rejection Reason <span className="required-star">*</span>
+                </label>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', marginBottom: '0.5rem' }}>
+                  {REJECTION_REASON_PRESETS.map((preset) => (
+                    <button
+                      key={preset}
+                      type="button"
+                      onClick={() => {
+                        setBulkRejectionReason(preset);
+                        if (bulkRejectionError) setBulkRejectionError('');
+                      }}
+                      style={{
+                        fontSize: '0.75rem',
+                        padding: '0.25rem 0.6rem',
+                        borderRadius: '9999px',
+                        border: bulkRejectionReason === preset ? '1px solid #DC2626' : '1px solid #CBD5E1',
+                        backgroundColor: bulkRejectionReason === preset ? '#FEF2F2' : '#F8FAFC',
+                        color: bulkRejectionReason === preset ? '#B91C1C' : '#334155',
+                        cursor: 'pointer',
+                        fontWeight: 500,
+                      }}
+                    >
+                      {preset}
+                    </button>
+                  ))}
+                </div>
+                <textarea
+                  id="bulk-reject-reason"
+                  rows={3}
+                  className="form-textarea"
+                  placeholder="State clearly why these requests are being declined..."
+                  value={bulkRejectionReason}
+                  onChange={(e) => {
+                    setBulkRejectionReason(e.target.value);
+                    if (bulkRejectionError) setBulkRejectionError('');
+                  }}
+                />
+                <div className="form-helper-row">
+                  <span className={`char-count ${bulkRejectionReason.trim().length >= 3 ? 'valid' : ''}`}>
+                    {bulkRejectionReason.trim().length} / min 3 characters
+                  </span>
+                  {bulkRejectionError && <span className="form-error-msg">{bulkRejectionError}</span>}
+                </div>
+              </div>
+            </div>
+            <div className="modal-footer">
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => setIsBulkRejectOpen(false)}
+                disabled={isSubmittingBulkReject}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn-action reject-btn"
+                onClick={handleConfirmBulkReject}
+                disabled={isSubmittingBulkReject}
+              >
+                <X size={15} />
+                <span>{isSubmittingBulkReject ? 'Rejecting...' : `Reject ${selectedIds.length} Request${selectedIds.length === 1 ? '' : 's'}`}</span>
+              </button>
             </div>
           </div>
         </div>
