@@ -45,6 +45,11 @@
   box-shadow: 0 6px 14px rgba(99, 102, 241, 0.35);
 }
 
+.student-portal-shell .sidebar-brand-name {
+  color: #FFFFFF;
+  font-weight: 700;
+}
+
 .student-portal-shell .student-portal-badge {
   background: rgba(99, 102, 241, 0.18);
   color: #C7D2FE;
