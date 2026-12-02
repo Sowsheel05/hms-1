@@ -21,9 +21,9 @@ export interface UpdateCollegeDTO {
 const DEFAULT_COLLEGE = {
   id: 'default-acm-01',
   code: 'ACM-01',
-  name: 'Alliance College of Management',
+  name: 'Campusly',
   location: 'Main Campus',
-  contactEmail: 'contact@alliance.edu.in',
+  contactEmail: 'contact@campusly.in',
   status: 'ACTIVE',
   isPrimary: true,
   totalBlocks: 4,

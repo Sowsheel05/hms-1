@@ -331,7 +331,7 @@ roomManagementRouter.get('/export-excel', async (req: AuthenticatedManagementReq
 
       return {
         'S.No': idx + 1,
-        'Block': r.block?.name || 'Alliance Hostel',
+        'Block': r.block?.name || 'Campusly Hostel',
         'Floor': getFloorLabel(r.floor, r.roomNumber),
         'Floor Number': r.floor ?? 1,
         'Room Number': r.roomNumber,
@@ -350,7 +350,7 @@ roomManagementRouter.get('/export-excel', async (req: AuthenticatedManagementReq
     const studentRows: any[] = [];
     rooms.forEach((r) => {
       const floorName = getFloorLabel(r.floor, r.roomNumber);
-      const blockName = r.block?.name || 'Alliance Hostel';
+      const blockName = r.block?.name || 'Campusly Hostel';
       (r.allocations || []).forEach((a) => {
         studentRows.push({
           'S.No': studentIndex++,
@@ -380,7 +380,7 @@ roomManagementRouter.get('/export-excel', async (req: AuthenticatedManagementReq
       });
 
       floorRooms.forEach((r) => {
-        const blockName = r.block?.name || 'Alliance Hostel';
+        const blockName = r.block?.name || 'Campusly Hostel';
         if (!r.allocations || r.allocations.length === 0) {
           rows.push({
             'S.No': fIndex++,

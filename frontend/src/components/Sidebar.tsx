@@ -166,7 +166,7 @@ export const Sidebar: React.FC<SidebarProps> = ({
                 Room {user.roomNumber} · {user.bedNumber || 'Bed-1'}
               </div>
               <div style={{ fontSize: '0.72rem', color: '#CBD5E1', marginTop: '0.1rem' }}>
-                {user.blockName || 'Alliance Hostel'} · {user.floorName || 'Floor 1'}
+                {user.blockName || 'Campusly Hostel'} · {user.floorName || 'Floor 1'}
               </div>
             </div>
           )}

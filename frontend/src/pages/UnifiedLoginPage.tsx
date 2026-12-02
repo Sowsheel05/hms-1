@@ -181,7 +181,7 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
               Campus<span style={{ color: '#F97316' }}>ly</span>
             </div>
             <div style={{ fontSize: '0.72rem', color: '#9CA3AF', fontWeight: 500, marginTop: '0.25rem', letterSpacing: '0.02em' }}>
-              ALLIANCE COLLEGE OF MANAGEMENT - HOSTEL SYSTEM
+              CAMPUSLY - HOSTEL MANAGEMENT SYSTEM
             </div>
           </div>
 
@@ -363,7 +363,7 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', marginTop: '2rem', paddingTop: '1rem', borderTop: '1px solid #F0F0F0', fontSize: '0.7rem', color: '#9CA3AF' }}>
           <span>© 2026 Campusly</span>
           <span style={{ width: 3, height: 3, borderRadius: '50%', background: '#D1D5DB' }} />
-          <span>Alliance College of Management Hostels</span>
+          <span>Campusly Hostel Management</span>
         </div>
       </div>
 
@@ -405,7 +405,7 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
           </div>
           <div>
             <div style={{ fontSize: '0.75rem', fontWeight: 700, color: '#3730A3', letterSpacing: '0.03em', textTransform: 'uppercase' }}>
-              ALLIANCE COLLEGE OF MANAGEMENT
+              CAMPUSLY
             </div>
             <div style={{ fontSize: '0.68rem', color: '#5B4FCF', fontWeight: 500, marginTop: '0.1rem' }}>
               Residential Campus Oversight & Management Portal
@@ -444,7 +444,7 @@ export const UnifiedLoginPage: React.FC<UnifiedLoginPageProps> = ({
           </h2>
 
           <p style={{ fontSize: '0.95rem', color: '#4338CA', lineHeight: 1.6, maxWidth: '460px', margin: 0 }}>
-            Automated room allocation, mess token booking, leave approvals, fee collection, and administrative oversight for Alliance College of Management students and staff.
+            Automated room allocation, mess token booking, leave approvals, fee collection, and administrative oversight for Campusly hostel students and staff.
           </p>
         </div>
 

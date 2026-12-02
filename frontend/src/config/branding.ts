@@ -6,8 +6,8 @@
 export const APP_BRANDING = {
   appName: 'Campusly',
   portalName: 'Campusly Portal',
-  tagline: 'Alliance College of Management Residential Portal',
-  collegeName: 'ALLIANCE COLLEGE OF MANAGEMENT',
-  supportEmail: 'hostel.support@alliance.edu.in',
-  welcomeSubtitle: 'Login to your Campusly account and access the Alliance College of Management hostel dashboard.',
+  tagline: 'Campusly Residential Hostel Portal',
+  collegeName: 'CAMPUSLY',
+  supportEmail: 'hostel.support@campusly.in',
+  welcomeSubtitle: 'Login to your Campusly account and access the hostel management dashboard.',
 };

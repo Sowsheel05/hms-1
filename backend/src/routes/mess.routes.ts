@@ -1094,7 +1094,7 @@ router.get(['/mess/qr', '/mess-qr'], authenticateStudent, async (req: Authentica
       jntuNo: student.jntuNo,
       studentName: student.name,
       roomNumber: student.roomNumber || 'N/A',
-      blockName: student.blockName || 'Alliance Hostel',
+      blockName: student.blockName || 'Campusly Hostel',
       passToken,
       issuedAt: timestamp,
       validUntil,
