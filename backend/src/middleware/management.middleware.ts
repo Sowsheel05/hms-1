@@ -135,7 +135,7 @@ export const authenticateManagement = async (
     }
 
     const headerCollegeCode = (req.headers['x-college-code'] || req.query.collegeCode || '').toString().trim().toUpperCase();
-    const activeCollegeCode = headerCollegeCode || user.collegeCode || 'ACM-01';
+    const activeCollegeCode = headerCollegeCode || 'ACM-01';
 
     req.collegeCode = activeCollegeCode;
     req.managementUser = {

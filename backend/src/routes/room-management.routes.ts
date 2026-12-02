@@ -278,7 +278,6 @@ roomManagementRouter.get('/export-excel', async (req: AuthenticatedManagementReq
                 roomNumber: true,
                 bedNumber: true,
                 roomType: true,
-                collegeCode: true,
                 isActive: true,
               },
             },

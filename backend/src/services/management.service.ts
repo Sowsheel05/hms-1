@@ -98,9 +98,6 @@ export class ManagementService {
       role: 'STUDENT',
       isActive: true,
     };
-    if (collegeCode) {
-      studentWhere.collegeCode = collegeCode;
-    }
     if (hostelScope === 'BOYS') {
       studentWhere.OR = [
         { blockName: { contains: 'Boys', mode: 'insensitive' } },
@@ -218,9 +215,6 @@ export class ManagementService {
 
     // 6. Authoritative Room Occupancy Calculation from PostgreSQL Room and RoomAllocation tables
     const roomWhere: any = {};
-    if (collegeCode) {
-      roomWhere.block = { collegeCode };
-    }
     if (hostelScope === 'BOYS') {
       roomWhere.block = {
         ...(roomWhere.block || {}),

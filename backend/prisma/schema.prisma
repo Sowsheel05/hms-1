@@ -14,8 +14,6 @@ model Student {
   passwordHash     String
   name             String
   email            String          @unique
-  phone            String?
-  profilePicture   String?
   role             String          @default("STUDENT")
   allocationStatus String          @default("NOT_ALLOCATED") // ALLOCATED, PENDING, NOT_ALLOCATED
   blockName        String?
@@ -25,8 +23,6 @@ model Student {
   roomType         String?         // e.g. "2 Sharing Room"
   roomCapacity     Int             @default(2)
   allocatedAt      DateTime?       @default(now())
-  collegeCode      String?         @default("ACM-01")
-  college          College?        @relation(fields: [collegeCode], references: [code], onDelete: SetNull)
   monthlyOutingMax Int             @default(5)
   isActive         Boolean         @default(true)
   createdAt        DateTime        @default(now())
@@ -55,7 +51,6 @@ model Student {
 
   @@index([role])
   @@index([isActive])
-  @@index([collegeCode])
 }
 
 model Session {
@@ -75,7 +70,6 @@ model OutingRequest {
   passType         String    @default("LOCAL_OUTING") // LOCAL_OUTING, EMERGENCY, NIGHT_OUT
   destination      String?
   purpose          String
-  studentPhone     String?
   emergencyContact String?
   remarks          String?
   outDate          DateTime
@@ -238,7 +232,6 @@ model LeaveRequest {
   startDate        DateTime
   endDate          DateTime
   reason           String
-  studentPhone     String?
   emergencyContact String?
   remarks          String?
   rejectionReason  String?
@@ -356,15 +349,12 @@ model Block {
   code        String   @unique
   description String?
   status      String   @default("ACTIVE") // ACTIVE, INACTIVE
-  collegeCode String?  @default("ACM-01")
-  college     College? @relation(fields: [collegeCode], references: [code], onDelete: SetNull)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   rooms       Room[]
 
   @@index([status])
   @@index([code])
-  @@index([collegeCode])
 }
 
 model Room {
@@ -769,25 +759,6 @@ model FeeImportBatch {
 
   @@index([batchType])
   @@index([createdAt])
-}
-
-model College {
-  id             String   @id @default(uuid())
-  code           String   @unique // e.g. "ACM-01", "HITS-01", "CEC-01"
-  name           String   // e.g. "Alliance College of Management"
-  location       String?  // e.g. "Main Campus, City Centre"
-  contactEmail   String?  // e.g. "contact@alliance.edu.in"
-  status         String   @default("ACTIVE") // ACTIVE, INACTIVE
-  isPrimary      Boolean  @default(false)
-  totalBlocks    Int      @default(4)
-  totalStudents  Int      @default(1200)
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-  blocks         Block[]
-  students       Student[]
-
-  @@index([status])
-  @@index([code])
 }
 
 model HostelApplication {

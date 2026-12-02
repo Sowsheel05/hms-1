@@ -1,5 +1,3 @@
-import { prisma } from './prisma.service';
-
 export interface CreateCollegeDTO {
   code: string;
   name: string;
@@ -20,78 +18,38 @@ export interface UpdateCollegeDTO {
   totalStudents?: number;
 }
 
+const DEFAULT_COLLEGE = {
+  id: 'default-acm-01',
+  code: 'ACM-01',
+  name: 'Alliance College of Management',
+  location: 'Main Campus',
+  contactEmail: 'contact@alliance.edu.in',
+  status: 'ACTIVE',
+  isPrimary: true,
+  totalBlocks: 4,
+  totalStudents: 1200,
+  createdAt: new Date(0),
+  updatedAt: new Date(0),
+};
+
 export class CollegeService {
   public async getColleges() {
-    const colleges = await prisma.college.findMany({
-      orderBy: [
-        { isPrimary: 'desc' },
-        { name: 'asc' },
-      ],
-    });
-    return colleges;
+    return [DEFAULT_COLLEGE];
   }
 
   public async getCollegeById(id: string) {
-    const college = await prisma.college.findUnique({
-      where: { id },
-    });
-    if (!college) {
-      throw new Error(`College with ID '${id}' not found.`);
+    if (id === DEFAULT_COLLEGE.id || id === DEFAULT_COLLEGE.code) {
+      return DEFAULT_COLLEGE;
     }
-    return college;
+    throw new Error(`College with ID '${id}' not found.`);
   }
 
-  public async createCollege(data: CreateCollegeDTO) {
-    const existing = await prisma.college.findUnique({
-      where: { code: data.code.trim().toUpperCase() },
-    });
-    if (existing) {
-      throw new Error(`College with code '${data.code}' already exists.`);
-    }
-
-    if (data.isPrimary) {
-      await prisma.college.updateMany({
-        where: { isPrimary: true },
-        data: { isPrimary: false },
-      });
-    }
-
-    return await prisma.college.create({
-      data: {
-        code: data.code.trim().toUpperCase(),
-        name: data.name.trim(),
-        location: data.location?.trim() || 'Main Campus',
-        contactEmail: data.contactEmail?.trim() || 'info@campus.edu',
-        isPrimary: !!data.isPrimary,
-        totalBlocks: data.totalBlocks || 4,
-        totalStudents: data.totalStudents || 1000,
-        status: 'ACTIVE',
-      },
-    });
+  public async createCollege(_data: CreateCollegeDTO) {
+    throw new Error('Multi-college creation is disabled in single-tenant database mode.');
   }
 
-  public async updateCollege(id: string, data: UpdateCollegeDTO) {
-    await this.getCollegeById(id);
-
-    if (data.isPrimary) {
-      await prisma.college.updateMany({
-        where: { isPrimary: true, NOT: { id } },
-        data: { isPrimary: false },
-      });
-    }
-
-    return await prisma.college.update({
-      where: { id },
-      data: {
-        ...(data.name && { name: data.name.trim() }),
-        ...(data.location && { location: data.location.trim() }),
-        ...(data.contactEmail && { contactEmail: data.contactEmail.trim() }),
-        ...(data.status && { status: data.status.trim().toUpperCase() }),
-        ...(typeof data.isPrimary === 'boolean' && { isPrimary: data.isPrimary }),
-        ...(typeof data.totalBlocks === 'number' && { totalBlocks: data.totalBlocks }),
-        ...(typeof data.totalStudents === 'number' && { totalStudents: data.totalStudents }),
-      },
-    });
+  public async updateCollege(_id: string, _data: UpdateCollegeDTO) {
+    throw new Error('Multi-college updates are disabled in single-tenant database mode.');
   }
 }
 

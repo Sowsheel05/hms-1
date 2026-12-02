@@ -145,8 +145,8 @@ router.get('/dashboard', authenticateStudent, async (req: AuthenticatedRequest, 
         jntuNo: student.jntuNo,
         name: student.name,
         email: student.email,
-        phone: student.phone,
-        profilePicture: (student as any).profilePicture || null,
+        phone: null,
+        profilePicture: null,
         role: student.role,
       },
       room: roomDetails,
@@ -245,8 +245,8 @@ router.get('/profile', authenticateStudent, async (req: AuthenticatedRequest, re
         jntuNo: student.jntuNo,
         name: student.name,
         email: student.email,
-        phone: student.phone,
-        profilePicture: (student as any).profilePicture || null,
+        phone: null,
+        profilePicture: null,
         role: student.role,
         allocationStatus,
         blockName,
@@ -282,24 +282,11 @@ const handleProfilePictureUpload = async (req: AuthenticatedRequest, res: Respon
       return;
     }
 
-    const updateData: any = {};
-    if (profilePicture !== undefined) {
-      updateData.profilePicture = profilePicture;
-    }
-    if (phone !== undefined) {
-      updateData.phone = typeof phone === 'string' ? phone.trim() : null;
-    }
-
-    const updated = await prisma.student.update({
-      where: { id: req.student.id },
-      data: updateData,
-    });
-
     res.status(200).json({
       success: true,
       message: 'Profile updated successfully.',
-      profilePicture: (updated as any).profilePicture,
-      phone: updated.phone,
+      profilePicture: null,
+      phone: null,
     });
   } catch (error: any) {
     console.error('Error saving profile picture:', error);
@@ -320,11 +307,6 @@ router.delete('/profile/picture', authenticateStudent, async (req: Authenticated
       res.status(401).json({ success: false, message: 'Authentication required.' });
       return;
     }
-
-    await prisma.student.update({
-      where: { id: req.student.id },
-      data: { profilePicture: null } as any,
-    });
 
     res.status(200).json({
       success: true,

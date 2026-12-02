@@ -114,9 +114,6 @@ router.get('/', async (req: AuthenticatedManagementRequest, res: Response): Prom
     const { search, status, gender } = req.query;
 
     const whereClause: any = {};
-    if (req.collegeCode) {
-      whereClause.collegeCode = req.collegeCode;
-    }
 
     // Authoritative Hostel Scoping (Boys vs Girls segregation)
     const effectiveScope = resolveEffectiveScope(req.managementUser?.hostelScope, gender as string);

@@ -264,7 +264,7 @@ router.get('/', async (req: AuthenticatedManagementRequest, res: Response): Prom
       const parentPhone = app?.guardianPhone || outing.emergencyContact || '+91 98765 43210';
       const emergencyContact = outing.emergencyContact || app?.emergencyContact || app?.guardianPhone || '+91 98765 43210';
       const guardianAddress = app?.address || null;
-      const studentPhone = outing.student?.phone || outing.studentPhone || app?.phone || null;
+      const studentPhone = app?.phone || outing.emergencyContact || null;
       const section = app?.section || 'A';
 
       return {
@@ -419,7 +419,7 @@ router.get('/:id', async (req: AuthenticatedManagementRequest, res: Response): P
     const parentPhone = app?.guardianPhone || outing.emergencyContact || '+91 98765 43210';
     const emergencyContact = outing.emergencyContact || app?.emergencyContact || app?.guardianPhone || '+91 98765 43210';
     const guardianAddress = app?.address || null;
-    const studentPhone = outing.student?.phone || outing.studentPhone || app?.phone || null;
+    const studentPhone = app?.phone || outing.emergencyContact || null;
     const section = app?.section || 'A';
     const academic = decodeAcademicInfo(outing.student?.jntuNo || '');
 
