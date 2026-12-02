@@ -1105,8 +1105,59 @@ export const MessManagementPage: React.FC<MessManagementPageProps> = () => {
                   <CheckCircle2 size={14} /> Saved at {lastAutoSaveTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
                 </span>
               ) : (
-                <span style={{ color: '#64748B', fontWeight: 600 }}>💡 Tap student cards to mark attendance</span>
+                <span style={{ color: '#64748B', fontWeight: 600 }}>💡 Use QR Scan or tap any student to mark Present</span>
               )}
+            </div>
+          </div>
+
+          {/* 2-Way Attendance Marking Mode Bar */}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '0.85rem', margin: '1rem 0' }}>
+            <button
+              type="button"
+              onClick={() => setIsQrScannerOpen(true)}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.9rem',
+                padding: '0.95rem 1.15rem',
+                background: 'linear-gradient(135deg, #1E1B4B 0%, #312E81 100%)',
+                color: '#FFFFFF',
+                border: '1px solid #4338CA',
+                borderRadius: '12px',
+                cursor: 'pointer',
+                textAlign: 'left',
+                boxShadow: '0 4px 12px rgba(49, 46, 129, 0.18)',
+              }}
+            >
+              <div style={{ width: '42px', height: '42px', borderRadius: '10px', background: 'rgba(255,255,255,0.16)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                <ScanLine size={20} />
+              </div>
+              <div style={{ flex: 1 }}>
+                <div style={{ fontSize: '0.9rem', fontWeight: 800 }}>1. QR-Based Attendance</div>
+                <div style={{ fontSize: '0.76rem', color: '#E0E7FF', marginTop: '0.15rem' }}>Scan student Mess QR pass with camera to auto-mark Present</div>
+              </div>
+            </button>
+
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: '0.9rem',
+                padding: '0.95rem 1.15rem',
+                backgroundColor: '#ECFDF5',
+                color: '#065F46',
+                border: '1px solid #A7F3D0',
+                borderRadius: '12px',
+                textAlign: 'left',
+              }}
+            >
+              <div style={{ width: '42px', height: '42px', borderRadius: '10px', background: '#D1FAE5', color: '#059669', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                <CheckCircle2 size={20} />
+              </div>
+              <div style={{ flex: 1 }}>
+                <div style={{ fontSize: '0.9rem', fontWeight: 800 }}>2. Tap Student as Present</div>
+                <div style={{ fontSize: '0.76rem', color: '#047857', marginTop: '0.15rem' }}>Tap any student card or row below to mark Present (auto-saves)</div>
+              </div>
             </div>
           </div>
 
@@ -1640,8 +1691,8 @@ export const MessManagementPage: React.FC<MessManagementPageProps> = () => {
                             <div
                               className="roster-student-cell"
                               style={{ cursor: 'pointer' }}
-                              onClick={() => handleOpenCorrection(student)}
-                              title="Click to view details"
+                              onClick={() => handleStudentStatusUpdate(student, isAte ? 'PENDING' : 'ATE')}
+                              title={isAte ? 'Tap to unmark Present' : 'Tap student to mark Present'}
                             >
                               <div className={`roster-avatar ${isAte ? 'ate' : ''}`}>
                                 {initial}
@@ -1701,7 +1752,7 @@ export const MessManagementPage: React.FC<MessManagementPageProps> = () => {
                                 title="Mark student as Ate (Consumed)"
                               >
                                 <Check size={13} />
-                                <span>{isAte ? 'Ate' : 'Mark Ate'}</span>
+                                <span>{isAte ? 'Present' : 'Mark Present'}</span>
                               </button>
                               <button
                                 type="button"
@@ -1749,11 +1800,11 @@ export const MessManagementPage: React.FC<MessManagementPageProps> = () => {
                     key={student.studentId}
                     className={`mess-student-card ${cardStateClass}`}
                   >
-                    {/* Card Clickable Area: Opens detailed popup */}
+                    {/* Card Clickable Area: Tap student to mark Present */}
                     <div
                       className="student-card-click-area"
-                      onClick={() => handleOpenCorrection(student)}
-                      title="Click for detailed student mess record"
+                      onClick={() => handleStudentStatusUpdate(student, isAte ? 'PENDING' : 'ATE')}
+                      title={isAte ? 'Tap to unmark Present' : 'Tap student card to mark Present'}
                     >
                       {/* Header: Avatar, Name, Roll No, External link */}
                       <div className="student-card-header">
@@ -1840,7 +1891,7 @@ export const MessManagementPage: React.FC<MessManagementPageProps> = () => {
                         title="Mark student as Ate (Consumed)"
                       >
                         <Check size={14} />
-                        <span>{isAte ? 'Ate' : 'Mark Ate'}</span>
+                        <span>{isAte ? 'Present' : 'Mark Present'}</span>
                       </button>
 
                       <button
