@@ -438,10 +438,10 @@ export class ManagementService {
         : null,
     }));
 
-    // 10. Recent Biometric Events (Scoped)
+    // 10. Recent Biometric Events (Scoped & Deduplicated)
     const rawBiometricEvents = await prisma.biometricEvent.findMany({
       where: scopeStudentWhere,
-      take: 5,
+      take: 25,
       orderBy: {
         eventTimestamp: 'desc',
       },
@@ -455,7 +455,16 @@ export class ManagementService {
       },
     });
 
-    const recentBiometricEvents: RecentBiometricLog[] = rawBiometricEvents.map((ev) => ({
+    const seenBiometricKeys = new Set<string>();
+    const dedupedBiometricEvents = rawBiometricEvents.filter((ev) => {
+      const tsSec = Math.floor(ev.eventTimestamp.getTime() / 1000);
+      const key = `${ev.studentId}:${ev.eventType}:${tsSec}`;
+      if (seenBiometricKeys.has(key)) return false;
+      seenBiometricKeys.add(key);
+      return true;
+    }).slice(0, 5);
+
+    const recentBiometricEvents: RecentBiometricLog[] = dedupedBiometricEvents.map((ev) => ({
       id: ev.id,
       eventType: ev.eventType,
       verificationStatus: ev.verificationStatus,

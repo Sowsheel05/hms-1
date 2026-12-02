@@ -945,7 +945,7 @@ export const ManagementUserManagementPage: React.FC<ManagementUserManagementPage
               </button>
             </div>
 
-            <form onSubmit={handleAddSubmit}>
+            <form onSubmit={handleAddSubmit} noValidate>
               <div className="user-modal-body">
                 {addFormError && (
                   <div className="user-modal-error">

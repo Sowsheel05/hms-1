@@ -28,6 +28,34 @@ interface ManagementLogHistoryPageProps {
   onNavigate?: (path: string) => void;
 }
 
+const formatAuditState = (raw?: string | null): string => {
+  if (!raw) return '';
+  const trimmed = raw.trim();
+  if (!trimmed) return '';
+  if ((trimmed.startsWith('{') && trimmed.endsWith('}')) || (trimmed.startsWith('[') && trimmed.endsWith(']'))) {
+    try {
+      const parsed = JSON.parse(trimmed);
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        if ('from' in parsed && 'to' in parsed) {
+          return `${String(parsed.from)} → ${String(parsed.to)}`;
+        }
+        const entries = Object.entries(parsed)
+          .filter(([, v]) => v !== null && v !== undefined && v !== '')
+          .slice(0, 4)
+          .map(([k, v]) => {
+            const label = k.replace(/([A-Z])/g, ' $1').replace(/_/g, ' ').replace(/^\w/, (c) => c.toUpperCase());
+            const val = typeof v === 'object' ? JSON.stringify(v) : String(v);
+            return `${label}: ${val}`;
+          });
+        if (entries.length > 0) return entries.join(' • ');
+      }
+    } catch {
+      // fall back to raw string
+    }
+  }
+  return trimmed;
+};
+
 export const ManagementLogHistoryPage: React.FC<ManagementLogHistoryPageProps> = () => {
   // Logs State
   const [logs, setLogs] = useState<ActivityLogItem[]>([]);
@@ -650,9 +678,9 @@ export const ManagementLogHistoryPage: React.FC<ManagementLogHistoryPageProps> =
                       <div className="text-sm text-slate-800 leading-snug">{log.description}</div>
                       {(log.previousState || log.newState) && (
                         <div className="log-inline-transition mt-1">
-                          <span className="transition-prev">{log.previousState || '—'}</span>
+                          <span className="transition-prev">{formatAuditState(log.previousState) || '—'}</span>
                           <ArrowRight size={12} className="text-slate-400" />
-                          <span className="transition-new">{log.newState || '—'}</span>
+                          <span className="transition-new">{formatAuditState(log.newState) || '—'}</span>
                         </div>
                       )}
                     </td>
@@ -799,14 +827,14 @@ export const ManagementLogHistoryPage: React.FC<ManagementLogHistoryPageProps> =
                   <div className="log-transition-compare-grid mt-2">
                     <div className="transition-state-box prev-box">
                       <span className="state-tag">PREVIOUS STATE</span>
-                      <div className="state-content">{selectedLog.previousState || '(None / Created)'}</div>
+                      <div className="state-content">{formatAuditState(selectedLog.previousState) || '(None / Created)'}</div>
                     </div>
                     <div className="transition-arrow-divider">
                       <ArrowRight size={20} />
                     </div>
                     <div className="transition-state-box next-box">
                       <span className="state-tag">NEW AUTHORITATIVE STATE</span>
-                      <div className="state-content">{selectedLog.newState || '(None / Deleted)'}</div>
+                      <div className="state-content">{formatAuditState(selectedLog.newState) || '(None / Deleted)'}</div>
                     </div>
                   </div>
                 </div>

@@ -21,10 +21,13 @@ export const OutingLogHistoryPage: React.FC<OutingLogHistoryPageProps> = () => {
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
+  const [totalEntries, setTotalEntries] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const pageSize = 20;
   const [isLoading, setIsLoading] = useState(false);
   const [logs, setLogs] = useState<GateLogEntry[]>([]);
 
-  const fetchGateLogs = useCallback(async () => {
+  const fetchGateLogs = useCallback(async (pageOverride?: number) => {
     setIsLoading(true);
     try {
       const isValidYear = (dStr: string) => {
@@ -33,44 +36,55 @@ export const OutingLogHistoryPage: React.FC<OutingLogHistoryPageProps> = () => {
         return !isNaN(yr) && yr >= 1900 && yr <= 2100;
       };
 
-      const params: any = { pageSize: 50 };
+      const targetPage = pageOverride ?? currentPage;
+      const params: any = { page: targetPage, pageSize };
       if (isValidYear(fromDate)) params.from = fromDate;
       if (isValidYear(toDate)) params.to = toDate;
+      if (searchQuery.trim()) params.search = searchQuery.trim();
 
       const historyRes = await managementApiService.getOutingLogHistory(params).catch(() => null);
-      if (historyRes && historyRes.success && historyRes.records && historyRes.records.length > 0) {
-        const mapped: GateLogEntry[] = historyRes.records.map((r: any) => ({
+      if (historyRes && historyRes.success) {
+        const mapped: GateLogEntry[] = (historyRes.records || []).map((r: any) => ({
           id: r.id,
-          studentName: r.studentName || 'Student',
-          studentId: r.studentJntuNo || '',
-          logType: r.movementType === 'ENTRY' ? 'GATE_ENTRY' : r.movementType === 'EXIT' ? 'GATE_EXIT' : 'OUTING',
-          timestamp: r.eventTimeFormatted || (r.outDate ? new Date(r.outDate).toLocaleString() : 'Recent'),
-          status: (r.status === 'APPROVED' ? 'VERIFIED' : r.status === 'COMPLETED' ? 'COMPLETED' : r.status === 'OVERDUE' ? 'OVERDUE' : 'PENDING') as GateLogEntry['status'],
+          studentName: r.student?.name || r.studentName || 'Student',
+          studentId: r.student?.jntuNo || r.studentJntuNo || '',
+          logType:
+            r.movementType === 'RETURN' || r.movementType === 'ENTRY'
+              ? 'GATE_ENTRY'
+              : r.movementType === 'EXIT'
+              ? 'GATE_EXIT'
+              : 'OUTING',
+          timestamp:
+            r.eventTimeFormatted ||
+            (r.eventTimestamp
+              ? new Date(r.eventTimestamp).toLocaleString()
+              : r.outDate
+              ? new Date(r.outDate).toLocaleString()
+              : 'Recent'),
+          status: (r.status === 'APPROVED'
+            ? 'VERIFIED'
+            : r.status === 'COMPLETED' || r.status === 'RETURNED'
+            ? 'COMPLETED'
+            : r.status === 'OVERDUE'
+            ? 'OVERDUE'
+            : 'PENDING') as GateLogEntry['status'],
         }));
         setLogs(mapped);
+        setTotalEntries(historyRes.pagination?.total ?? mapped.length);
+        setTotalPages(Math.max(1, historyRes.pagination?.totalPages ?? 1));
       } else {
-        // Try fallback to outings API directly
-        const outingRes = await managementApiService.getOutings({ limit: 50 }).catch(() => null);
-        if (outingRes && outingRes.success && outingRes.data && outingRes.data.length > 0) {
-          const mapped: GateLogEntry[] = outingRes.data.map((o) => ({
-            id: o.id,
-            studentName: o.student?.name || 'Unknown Student',
-            studentId: o.student?.jntuNo || '',
-            logType: (o.passType === 'LOCAL_OUTING' ? 'OUTING' : 'GATE_EXIT') as GateLogEntry['logType'],
-            timestamp: o.outDate ? new Date(o.outDate).toLocaleString() : 'Recent',
-            status: (o.status === 'OUT' ? 'VERIFIED' : o.status === 'RETURNED' ? 'COMPLETED' : 'PENDING') as GateLogEntry['status'],
-          }));
-          setLogs(mapped);
-        } else {
-          setLogs([]);
-        }
+        setLogs([]);
+        setTotalEntries(0);
+        setTotalPages(1);
       }
     } catch {
       setLogs([]);
+      setTotalEntries(0);
+      setTotalPages(1);
     } finally {
       setIsLoading(false);
     }
-  }, [fromDate, toDate]);
+  }, [fromDate, toDate, searchQuery, currentPage]);
 
   useEffect(() => {
     fetchGateLogs();
@@ -199,7 +213,10 @@ export const OutingLogHistoryPage: React.FC<OutingLogHistoryPageProps> = () => {
           </button>
           <button
             type="button"
-            onClick={fetchGateLogs}
+            onClick={() => {
+              setCurrentPage(1);
+              fetchGateLogs(1);
+            }}
             style={{
               display: 'flex',
               alignItems: 'center',
@@ -261,7 +278,10 @@ export const OutingLogHistoryPage: React.FC<OutingLogHistoryPageProps> = () => {
         <div style={{ display: 'flex', gap: '8px', marginTop: '1.25rem' }}>
           <button
             type="button"
-            onClick={fetchGateLogs}
+            onClick={() => {
+              setCurrentPage(1);
+              fetchGateLogs(1);
+            }}
             style={{
               backgroundColor: '#1E1B4B',
               color: '#FFFFFF',
@@ -279,8 +299,9 @@ export const OutingLogHistoryPage: React.FC<OutingLogHistoryPageProps> = () => {
             type="button"
             onClick={() => {
               setSearchQuery('');
-              setFromDate('2026-09-09T17:34');
-              setToDate('2026-09-10T17:34');
+              setFromDate('');
+              setToDate('');
+              setCurrentPage(1);
             }}
             style={{
               backgroundColor: '#F1F5F9',
@@ -430,7 +451,10 @@ export const OutingLogHistoryPage: React.FC<OutingLogHistoryPageProps> = () => {
             color: '#64748B',
           }}
         >
-          <div>Showing 1 to {filteredLogs.length} of 50 entries</div>
+          <div>
+            Showing {filteredLogs.length === 0 ? 0 : (currentPage - 1) * pageSize + 1} to{' '}
+            {Math.min((currentPage - 1) * pageSize + filteredLogs.length, totalEntries)} of {totalEntries} entries
+          </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
             <button
               type="button"
@@ -460,16 +484,17 @@ export const OutingLogHistoryPage: React.FC<OutingLogHistoryPageProps> = () => {
                 fontSize: '0.85rem',
               }}
             >
-              1
+              {currentPage}
             </span>
             <button
               type="button"
-              onClick={() => setCurrentPage((p) => p + 1)}
+              disabled={currentPage >= totalPages}
+              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
               style={{
                 border: 'none',
                 background: 'none',
-                cursor: 'pointer',
-                color: '#1E1B4B',
+                cursor: currentPage >= totalPages ? 'not-allowed' : 'pointer',
+                color: currentPage >= totalPages ? '#CBD5E1' : '#1E1B4B',
                 fontWeight: 500,
               }}
             >

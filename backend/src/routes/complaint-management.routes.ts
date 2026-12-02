@@ -138,9 +138,14 @@ router.get('/', async (req: AuthenticatedManagementRequest, res: Response): Prom
       where.status = status.toUpperCase();
     }
 
-    // Priority filter
+    // Priority filter (case-insensitive; include CRITICAL/EMERGENCY under URGENT)
     if (priority && priority !== 'ALL') {
-      where.priority = priority.toUpperCase();
+      const pUpper = priority.trim().toUpperCase();
+      if (pUpper === 'URGENT') {
+        where.priority = { in: ['URGENT', 'Urgent', 'urgent', 'CRITICAL', 'EMERGENCY'] };
+      } else {
+        where.priority = { equals: priority.trim(), mode: 'insensitive' };
+      }
     }
 
     // Category filter

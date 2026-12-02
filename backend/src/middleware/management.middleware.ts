@@ -231,6 +231,10 @@ export const authenticateManagementOrMaintenance = async (
       return;
     }
 
+    const headerCollegeCode = (req.headers['x-college-code'] || req.query.collegeCode || '').toString().trim().toUpperCase();
+    const activeCollegeCode = headerCollegeCode || 'ACM-01';
+
+    req.collegeCode = activeCollegeCode;
     req.managementUser = {
       id: user.id,
       jntuNo: user.jntuNo,
@@ -238,7 +242,8 @@ export const authenticateManagementOrMaintenance = async (
       email: user.email,
       role: user.role,
       blockName: user.blockName,
-      hostelScope: resolveHostelScope(user.role, user.blockName),
+      hostelScope: resolveHostelScope(user.role, user.blockName, user.name, user.jntuNo),
+      collegeCode: activeCollegeCode,
     };
 
     next();

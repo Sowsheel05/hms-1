@@ -64,13 +64,16 @@ async function getBlockStatistics(block: { id: string; name: string; code: strin
       if (room.status === 'UNDER_MAINTENANCE') {
         maintenance += cap;
       } else {
-        occupied += room.allocations.length;
+        occupied += Math.min(room.allocations.length, cap);
       }
     }
-    // If student table has allocated residents not tracked in allocations, ensure occupied is accurate
+    // If student table has allocated residents not tracked in allocations, ensure occupied is accurate,
+    // but never allow occupied to exceed available non-maintenance capacity.
+    const maxAssignable = Math.max(0, totalCapacity - maintenance);
     if (allocatedStudents.length > occupied) {
       occupied = allocatedStudents.length;
     }
+    occupied = Math.min(occupied, maxAssignable);
   } else if (allocatedStudents.length > 0) {
     // If block has student allocations before explicit room records
     const distinctRooms = new Set<string>();

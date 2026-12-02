@@ -8,6 +8,61 @@
   display: none;
 }
 
+/* Global Desktop/Laptop Table & Content Overflow Containment (BUG-122) */
+.portal-main-area,
+.portal-main-area.management-main-area,
+.portal-content-body,
+.portal-content-body.management-content-body {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.table-responsive,
+.fee-table-responsive,
+.fee-table-container,
+.fee-table-wrapper,
+.fee-table-card,
+.admin-notif-table-wrapper,
+.user-table-wrapper,
+.user-table-responsive,
+.log-table-container,
+.log-table-wrapper,
+.olh-table-wrapper,
+.outing-table-wrapper,
+.leaves-table-wrapper,
+.gb-table-wrapper,
+.mess-roster-table-card,
+.mess-report-table-wrapper,
+.history-table-container,
+.table-container {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Responsive Unified Login Layout (BUG-123: 375x812 mobile overlap fix) */
+@media screen and (max-width: 900px) {
+  .campusstay-login-wrapper {
+    flex-direction: column !important;
+    min-height: 100vh !important;
+    height: auto !important;
+    overflow-x: hidden !important;
+  }
+
+  .campusstay-form-panel {
+    flex: 1 1 auto !important;
+    max-width: 100% !important;
+    width: 100% !important;
+    min-height: auto !important;
+    padding: 1.75rem 1.25rem 1.5rem !important;
+  }
+
+  .campusstay-illustration-panel {
+    display: none !important;
+  }
+}
+
 @media screen and (max-width: 768px) {
   /* ------------------------------------------------------------------------
      1. GLOBAL ROOT OVERFLOW CONTAINMENT

@@ -254,30 +254,64 @@ export const FeeManagementPage: React.FC<FeeManagementPageProps> = ({ onNavigate
   // ACTION HANDLERS
   // -------------------------------------------------------------------------
 
+  // Escape key closes open modals (BUG-124)
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        if (showAddStructureModal) setShowAddStructureModal(false);
+        if (showAddAccountModal) setShowAddAccountModal(false);
+        if (showAddYearModal) setShowAddYearModal(false);
+        if (showAssignScholarshipModal) setShowAssignScholarshipModal(false);
+        if (showCreateDetentionModal) setShowCreateDetentionModal(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [
+    showAddStructureModal,
+    showAddAccountModal,
+    showAddYearModal,
+    showAssignScholarshipModal,
+    showCreateDetentionModal,
+  ]);
+
   // Fee Structure Handlers
+  const [structureError, setStructureError] = useState<string | null>(null);
   const handleSaveStructure = async (e: React.FormEvent) => {
     e.preventDefault();
+    setStructureError(null);
     try {
+      if (!structureForm.name.trim()) {
+        const msg = 'Fee Name is required.';
+        setStructureError(msg);
+        showToast(msg, 'error');
+        return;
+      }
       const amt = parseFloat(structureForm.amount);
       if (isNaN(amt) || amt <= 0) {
-        showToast('Please enter a valid amount greater than zero.', 'error');
+        const msg = 'Please enter a valid amount greater than zero.';
+        setStructureError(msg);
+        showToast(msg, 'error');
         return;
       }
 
       if (editingStructure) {
         await managementApiService.updateFeeStructure(editingStructure.id, {
-          name: structureForm.name,
+          name: structureForm.name.trim(),
           amount: amt,
           category: structureForm.category,
           feeKind: structureForm.feeKind,
         });
         showToast('Fee structure updated successfully.');
+      } else {
         const targetYearId = (structureForm.academicYearId && structureForm.academicYearId !== 'ALL')
           ? structureForm.academicYearId
           : (selectedYearId !== 'ALL' ? selectedYearId : (academicYears.find(y => y.isCurrent)?.id || academicYears[0]?.id));
 
         if (!targetYearId) {
-          showToast('Please select a valid academic year.', 'error');
+          const msg = 'Please select a valid academic year.';
+          setStructureError(msg);
+          showToast(msg, 'error');
           return;
         }
 
@@ -286,7 +320,7 @@ export const FeeManagementPage: React.FC<FeeManagementPageProps> = ({ onNavigate
           module: structureForm.module,
           category: structureForm.category,
           feeKind: structureForm.feeKind,
-          name: structureForm.name,
+          name: structureForm.name.trim(),
           amount: amt,
         });
         showToast('Fee structure created successfully.');
@@ -296,6 +330,7 @@ export const FeeManagementPage: React.FC<FeeManagementPageProps> = ({ onNavigate
       loadActiveTabData();
       loadKpiStats();
     } catch (err: any) {
+      setStructureError(err.message || 'Operation failed');
       showToast(err.message || 'Operation failed', 'error');
     }
   };
@@ -343,6 +378,32 @@ export const FeeManagementPage: React.FC<FeeManagementPageProps> = ({ onNavigate
   // Academic Year Handlers
   const handleSaveYear = async (e: React.FormEvent) => {
     e.preventDefault();
+    const code = yearForm.code.trim().toUpperCase();
+    if (!code || !yearForm.name.trim() || !yearForm.startDate || !yearForm.endDate) {
+      showToast('Please fill in Academic Year Code, Name, Start Date, and End Date.', 'error');
+      return;
+    }
+    const start = new Date(yearForm.startDate);
+    const end = new Date(yearForm.endDate);
+    if (isNaN(start.getTime()) || isNaN(end.getTime()) || start >= end) {
+      showToast('Start Date must be strictly earlier than End Date.', 'error');
+      return;
+    }
+    const yearMatch = code.match(/^(\d{4})\s*[-–]\s*(\d{2,4})$/);
+    if (yearMatch) {
+      const expectedStartYear = parseInt(yearMatch[1], 10);
+      const expectedEndYear =
+        yearMatch[2].length === 2
+          ? Math.floor(expectedStartYear / 100) * 100 + parseInt(yearMatch[2], 10)
+          : parseInt(yearMatch[2], 10);
+      if (start.getUTCFullYear() !== expectedStartYear || end.getUTCFullYear() !== expectedEndYear) {
+        showToast(
+          `Dates must belong to ${code}: Start Date in ${expectedStartYear} and End Date in ${expectedEndYear}.`,
+          'error'
+        );
+        return;
+      }
+    }
     try {
       await managementApiService.createAcademicYear(yearForm);
       showToast('Academic year created successfully.');
@@ -1384,8 +1445,13 @@ export const FeeManagementPage: React.FC<FeeManagementPageProps> = ({ onNavigate
                 ✕
               </button>
             </div>
-            <form onSubmit={handleSaveStructure}>
+            <form onSubmit={handleSaveStructure} noValidate>
               <div className="fee-modal-body">
+                {structureError && (
+                  <div style={{ padding: '0.65rem 0.85rem', marginBottom: '0.85rem', borderRadius: '8px', background: '#FEF2F2', border: '1px solid #FECACA', color: '#B91C1C', fontSize: '0.85rem', fontWeight: 600 }}>
+                    {structureError}
+                  </div>
+                )}
                 <div className="fee-form-group">
                   <label>Academic Year</label>
                   <select

@@ -26,7 +26,7 @@ export interface StudentFeeSummary {
   excessPaid: number;
   refundedAmount: number;
   paidPercent: number;
-  overallStatus: 'UNPAID' | 'PARTIAL' | 'PAID' | 'OVERPAID';
+  overallStatus: 'UNPAID' | 'PARTIAL' | 'PAID' | 'OVERPAID' | 'NO_FEE';
   hasActiveDetention: boolean;
   detentionDetails?: any;
   items: Array<{
@@ -146,10 +146,13 @@ export class FeeCollectionService {
     if (query.paymentStatus && query.paymentStatus !== 'ALL') {
       const pStatus = query.paymentStatus.toUpperCase();
       if (pStatus === 'PAID') {
-        // Must have fee items in this AY/module, and NO items with remaining dues
+        // Must have non-zero fee items in this AY/module, and NO items with remaining dues
         andConditions.push({
           feeItems: {
-            some: baseItemCondition,
+            some: {
+              ...baseItemCondition,
+              totalFee: { gt: 0 },
+            },
             none: {
               ...baseItemCondition,
               dueAmount: { gt: 0 },
@@ -157,10 +160,14 @@ export class FeeCollectionService {
           },
         });
       } else if (pStatus === 'UNPAID') {
-        // Must have fee items in this AY/module, and NO items with any payment or concession
+        // Must have fee items with dues in this AY/module, and NO items with any payment or concession
         andConditions.push({
           feeItems: {
-            some: baseItemCondition,
+            some: {
+              ...baseItemCondition,
+              totalFee: { gt: 0 },
+              dueAmount: { gt: 0 },
+            },
             none: {
               ...baseItemCondition,
               OR: [
@@ -219,7 +226,10 @@ export class FeeCollectionService {
     } else if (query.dueStatus === 'PAID_ONLY') {
       andConditions.push({
         feeItems: {
-          some: baseItemCondition,
+          some: {
+            ...baseItemCondition,
+            totalFee: { gt: 0 },
+          },
           none: {
             ...baseItemCondition,
             dueAmount: { gt: 0 },
@@ -305,9 +315,14 @@ export class FeeCollectionService {
         };
       });
 
-      const overallPaidPercent = totalFee > 0 ? Math.min(Math.round((paidAmount / totalFee) * 100), 100) : 100;
-      let overallStatus: 'UNPAID' | 'PARTIAL' | 'PAID' | 'OVERPAID' = 'UNPAID';
-      if (items.length > 0) {
+      const isZeroFee = items.length === 0 || (totalFee === 0 && paidAmount === 0 && dueAmount === 0 && excessPaid === 0);
+      const overallPaidPercent = isZeroFee
+        ? 0
+        : totalFee > 0
+        ? Math.min(Math.round((paidAmount / totalFee) * 100), 100)
+        : 100;
+      let overallStatus: 'UNPAID' | 'PARTIAL' | 'PAID' | 'OVERPAID' | 'NO_FEE' = 'NO_FEE';
+      if (!isZeroFee) {
         if (dueAmount === 0 && excessPaid > 0) {
           overallStatus = 'OVERPAID';
         } else if (dueAmount === 0) {

@@ -214,7 +214,7 @@ export class BiometricService {
       whereClause.verificationStatus = options.verificationStatus.toUpperCase();
     }
 
-    const [total, events] = await Promise.all([
+    const [total, rawEvents] = await Promise.all([
       prisma.biometricEvent.count({ where: whereClause }),
       prisma.biometricEvent.findMany({
         where: whereClause,
@@ -223,6 +223,15 @@ export class BiometricService {
         take: limit,
       }),
     ]);
+
+    const seenKeys = new Set<string>();
+    const events = rawEvents.filter((ev) => {
+      const tsSec = Math.floor(ev.eventTimestamp.getTime() / 1000);
+      const key = `${ev.studentId}:${ev.eventType}:${tsSec}`;
+      if (seenKeys.has(key)) return false;
+      seenKeys.add(key);
+      return true;
+    });
 
     const totalPages = Math.ceil(total / limit) || 1;
 

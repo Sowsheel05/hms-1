@@ -1312,7 +1312,7 @@ export const GuestBillingManagementPage: React.FC<GuestBillingManagementPageProp
               </button>
             </div>
 
-            <form onSubmit={handleSaveGuest} style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
+            <form onSubmit={handleSaveGuest} noValidate style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1rem' }}>
               <div>
                 <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: '#334155', marginBottom: '0.35rem' }}>Guest Full Name *</label>
                 <input

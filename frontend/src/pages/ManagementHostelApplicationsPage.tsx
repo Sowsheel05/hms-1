@@ -86,12 +86,23 @@ export const ManagementHostelApplicationsPage: React.FC<ManagementHostelApplicat
     if (showIndicator) setIsRefreshing(true);
     try {
       setError(null);
-      const res = await managementApiService.getHostelApplications({
+      const queryParams = {
         status: statusFilter !== 'ALL' ? statusFilter : undefined,
         preferredBlock: blockFilter !== 'ALL' ? blockFilter : undefined,
         search: searchQuery.trim() || undefined,
         gender: effectiveHostelScope !== 'ALL' ? effectiveHostelScope : undefined,
-      });
+      };
+      let res: ManagementHostelApplicationsResponse;
+      try {
+        res = await managementApiService.getHostelApplications(queryParams);
+      } catch (firstErr: any) {
+        if (firstErr?.name === 'TypeError' || /failed to fetch/i.test(firstErr?.message || '')) {
+          await new Promise((r) => setTimeout(r, 350));
+          res = await managementApiService.getHostelApplications(queryParams);
+        } else {
+          throw firstErr;
+        }
+      }
       setData(res);
       if (res.blocks) {
         setBlocksList(res.blocks);

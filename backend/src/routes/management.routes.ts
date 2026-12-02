@@ -5,6 +5,7 @@ import { prisma } from '../services/prisma.service';
 import { config } from '../config';
 import {
   authenticateManagement,
+  authenticateManagementOrMaintenance,
   AuthenticatedManagementRequest,
   MANAGEMENT_ROLES,
   ALL_MANAGEMENT_ROLES,
@@ -272,7 +273,7 @@ router.get(
  */
 router.get(
   '/dashboard',
-  authenticateManagement,
+  authenticateManagementOrMaintenance,
   async (req: AuthenticatedManagementRequest, res: Response): Promise<void> => {
     try {
       const data = await managementService.getDashboardData(req.managementUser?.hostelScope, req.collegeCode);
@@ -291,25 +292,24 @@ router.get(
 );
 
 /**
- * GET /api/management/events-stream
+ * GET /api/management/events-stream (and /api/management/events alias)
  * Real-time SSE Stream for Management Dashboards
  */
-router.get(
-  '/events-stream',
-  authenticateManagement,
-  (req: AuthenticatedManagementRequest, res: Response): void => {
-    if (!req.managementUser) {
-      res.status(401).json({ success: false, message: 'Authentication required.' });
-      return;
-    }
-
-    res.setHeader('Content-Type', 'text/event-stream');
-    res.setHeader('Cache-Control', 'no-cache, no-transform');
-    res.setHeader('Connection', 'keep-alive');
-    res.flushHeaders?.();
-
-    complaintEventsService.registerManagementClient(req.managementUser.id, res);
+const handleManagementEventsStream = (req: AuthenticatedManagementRequest, res: Response): void => {
+  if (!req.managementUser) {
+    res.status(401).json({ success: false, message: 'Authentication required.' });
+    return;
   }
-);
+
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  res.setHeader('Connection', 'keep-alive');
+  res.flushHeaders?.();
+
+  complaintEventsService.registerManagementClient(req.managementUser.id, res);
+};
+
+router.get('/events-stream', authenticateManagementOrMaintenance, handleManagementEventsStream);
+router.get('/events', authenticateManagementOrMaintenance, handleManagementEventsStream);
 
 export default router;

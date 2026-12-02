@@ -152,9 +152,17 @@ roomManagementRouter.get('/', async (req: AuthenticatedManagementRequest, res: R
       ],
     });
 
-    // Compute occupancy & available beds
+    // Compute occupancy & available beds (deduplicate by studentId and filter stale allocations)
     const formattedRooms = rooms.map((room) => {
-      const activeOccupants = room.allocations.map((alloc) => ({
+      const seenStudentIds = new Set<string>();
+      const consistentAllocations = room.allocations.filter((alloc) => {
+        if (seenStudentIds.has(alloc.student.id)) return false;
+        if (alloc.student.roomNumber && alloc.student.roomNumber !== room.roomNumber) return false;
+        seenStudentIds.add(alloc.student.id);
+        return true;
+      });
+
+      const activeOccupants = consistentAllocations.map((alloc) => ({
         allocationId: alloc.id,
         studentId: alloc.student.id,
         name: alloc.student.name,
@@ -164,7 +172,7 @@ roomManagementRouter.get('/', async (req: AuthenticatedManagementRequest, res: R
         allocatedAt: alloc.allocatedAt,
       }));
 
-      const activeCount = activeOccupants.length;
+      const activeCount = Math.min(activeOccupants.length, room.capacity);
       const availableBeds = Math.max(0, room.capacity - activeCount);
       const occupancyStatus =
         activeCount >= room.capacity
@@ -186,7 +194,7 @@ roomManagementRouter.get('/', async (req: AuthenticatedManagementRequest, res: R
         availableBeds,
         occupancyStatus,
         activeOccupants,
-        allocations: room.allocations.map((alloc) => ({
+        allocations: consistentAllocations.map((alloc) => ({
           id: alloc.id,
           bedNumber: alloc.bedNumber,
           status: alloc.status,
@@ -1850,7 +1858,12 @@ roomAllocationRouter.post('/', async (req: AuthenticatedManagementRequest, res: 
         if (!assignedBed) assignedBed = `Bed-${currentActiveCount + 1}`;
       }
 
-      // 6. Create RoomAllocation record
+      // 6. Vacate any prior ACTIVE allocations for this student, then create new RoomAllocation record
+      await tx.roomAllocation.updateMany({
+        where: { studentId: sId, status: 'ACTIVE' },
+        data: { status: 'REALLOCATED', vacatedAt: new Date() },
+      });
+
       const allocation = await tx.roomAllocation.create({
         data: {
           roomId: rId,

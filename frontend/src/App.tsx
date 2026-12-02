@@ -12,6 +12,7 @@ import { Sidebar } from './components/Sidebar';
 import { DashboardHeader } from './components/DashboardHeader';
 import { PlaceholderModule } from './components/PlaceholderModule';
 import { apiService } from './services/api';
+import { managementRealtime } from './services/management-realtime';
 
 // Step 10 & 11 Management Components
 import { ManagementSidebar } from './components/ManagementSidebar';
@@ -224,19 +225,29 @@ const AuthenticatedManagementApp: React.FC<{
   const [isRealtimeConnected, setIsRealtimeConnected] = useState(true);
   const [refreshHandler, setRefreshHandler] = useState<(() => void) | null>(null);
 
-  const isBlockPage = currentPath === '/management/blocks';
-  const isRoomPage = currentPath === '/management/rooms';
-  const isMessPage = currentPath === '/management/mess';
-  const isOutingsPage = currentPath === '/management/outings';
-  const isLeavesPage = currentPath === '/management/leaves';
-  const isGuestBillingPage = currentPath === '/management/guest-billing' || currentPath === '/management/billing';
-  const isLogHistoryPage = currentPath === '/management/log-history' || currentPath === '/management/logs';
-  const isOutingLogHistoryPage = currentPath === '/management/outing-log-history' || currentPath === '/management/outing-logs';
-  const isUserManagementPage = currentPath === '/management/users';
-  const isFeeManagementPage = currentPath === '/management/fee-management';
-  const isFeeCollectionPage = currentPath === '/management/fee-collection';
-  const isNotificationsPage = currentPath === '/management/notifications';
-  const isHostelApplicationsPage = currentPath === '/management/hostel-applications';
+  const routePath = currentPath.split('?')[0];
+  const isBlockPage = routePath === '/management/blocks';
+  const isRoomPage = routePath === '/management/rooms';
+  const isMessPage = routePath === '/management/mess';
+  const isOutingsPage = routePath === '/management/outings';
+  const isLeavesPage = routePath === '/management/leaves';
+  const isGuestBillingPage = routePath === '/management/guest-billing' || routePath === '/management/billing';
+  const isLogHistoryPage = routePath === '/management/log-history' || routePath === '/management/logs';
+  const isOutingLogHistoryPage = routePath === '/management/outing-log-history' || routePath === '/management/outing-logs';
+  const isUserManagementPage = routePath === '/management/users';
+  const isFeeManagementPage = routePath === '/management/fee-management';
+  const isFeeCollectionPage = routePath === '/management/fee-collection';
+  const isNotificationsPage = routePath === '/management/notifications';
+  const isHostelApplicationsPage = routePath === '/management/hostel-applications';
+
+  // Keep header SSE indicator synchronized across all management modules
+  useEffect(() => {
+    const unsubscribe = managementRealtime.subscribe(
+      () => {},
+      (connected) => setIsRealtimeConnected(connected)
+    );
+    return () => unsubscribe();
+  }, []);
 
   const handleModuleNotice = React.useCallback((name: string) => {
     setModuleNotice(name);
@@ -283,7 +294,7 @@ const AuthenticatedManagementApp: React.FC<{
             <ManagementHostelApplicationsPage onNavigate={onNavigate} />
           ) : isNotificationsPage ? (
             <ManagementNotificationsPage />
-          ) : currentPath === '/management/outing-log-history' ? (
+          ) : routePath === '/management/outing-log-history' ? (
             <ManagementOutingLogHistoryPage onNavigate={onNavigate} />
           ) : isOutingLogHistoryPage ? (
             <OutingLogHistoryPage onNavigate={onNavigate} />
@@ -366,13 +377,13 @@ const AppContent: React.FC = () => {
   const { isAuthenticated: isMgmtAuth, isLoading: isMgmtLoading, logout: mgmtLogout } = useManagementAuth();
 
   const [currentPath, setCurrentPath] = useState<string>(() => {
-    return window.location.pathname || '/login';
+    return (window.location.pathname || '/login') + (window.location.search || '');
   });
 
   // Synchronize state with browser back/forward buttons
   useEffect(() => {
     const handlePopState = () => {
-      const path = window.location.pathname || '/login';
+      const path = (window.location.pathname || '/login') + (window.location.search || '');
       setCurrentPath(path);
     };
 
@@ -381,13 +392,14 @@ const AppContent: React.FC = () => {
   }, []);
 
   const navigateTo = (path: string) => {
-    if (window.location.pathname !== path) {
+    const currentFull = window.location.pathname + window.location.search;
+    if (currentFull !== path) {
       window.history.pushState({}, '', path);
     }
     setCurrentPath(path);
   };
 
-  const isManagementRoute = currentPath.startsWith('/management');
+  const isManagementRoute = currentPath.split('?')[0].startsWith('/management');
 
   // Route protection for Management vs Student routes
   useEffect(() => {
@@ -467,6 +479,7 @@ const AppContent: React.FC = () => {
           currentPath={currentPath}
           onNavigate={navigateTo}
           onLogout={async () => {
+            managementRealtime.disconnect();
             await mgmtLogout();
             navigateTo('/login');
           }}
@@ -478,9 +491,9 @@ const AppContent: React.FC = () => {
       <UnifiedLoginPage
         onLoginSuccess={(role) => {
           if (role === 'STUDENT') {
-            window.location.href = '/dashboard';
+            navigateTo('/dashboard');
           } else {
-            window.location.href = '/management/dashboard';
+            navigateTo('/management/dashboard');
           }
         }}
         onNavigateToRegister={() => navigateTo('/student/register')}
@@ -514,9 +527,9 @@ const AppContent: React.FC = () => {
     <UnifiedLoginPage
       onLoginSuccess={(role) => {
         if (role === 'STUDENT') {
-          window.location.href = '/dashboard';
+          navigateTo('/dashboard');
         } else {
-          window.location.href = '/management/dashboard';
+          navigateTo('/management/dashboard');
         }
       }}
       onNavigateToRegister={() => navigateTo('/student/register')}

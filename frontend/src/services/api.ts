@@ -1,4 +1,5 @@
 import { studentRealtimeClient } from './student-realtime';
+import { managementRealtime } from './management-realtime';
 
 export interface StudentUser {
   id: string;
@@ -1654,7 +1655,7 @@ export const managementApiService = {
     const data = await response.json();
 
     if (!response.ok) {
-      if (response.status === 401 || response.status === 403) {
+      if (response.status === 401) {
         managementAuthStorage.clearToken();
       }
       throw new Error(data.message || 'Failed to retrieve management dashboard data.');
@@ -1669,69 +1670,7 @@ export const managementApiService = {
     onEvent: (event: any) => void,
     onConnectionChange?: (connected: boolean) => void
   ): () => void {
-    let eventSource: EventSource | null = null;
-    let reconnectTimeout: any = null;
-    let isClosed = false;
-
-    const handleEvent = (e: MessageEvent) => {
-      try {
-        const parsed = JSON.parse(e.data);
-        onEvent(parsed);
-      } catch (err) {
-        console.error('Error parsing SSE management update:', err);
-      }
-    };
-
-    const connect = () => {
-      if (isClosed) return;
-      try {
-        const token = managementAuthStorage.getToken();
-        if (!token) return;
-
-        eventSource = new EventSource(`/api/management/events-stream?token=${encodeURIComponent(token)}`);
-
-        eventSource.onopen = () => {
-          onConnectionChange?.(true);
-        };
-
-        eventSource.addEventListener('connected', () => {
-          onConnectionChange?.(true);
-        });
-
-        eventSource.addEventListener('management_dashboard_event', handleEvent);
-        eventSource.addEventListener('management_dashboard_update', handleEvent);
-        eventSource.onmessage = handleEvent;
-
-        eventSource.onerror = () => {
-          onConnectionChange?.(false);
-          if (eventSource) {
-            eventSource.close();
-            eventSource = null;
-          }
-          if (!isClosed) {
-            reconnectTimeout = setTimeout(connect, 3000);
-          }
-        };
-      } catch (err) {
-        console.error('Failed to connect to management SSE stream:', err);
-        onConnectionChange?.(false);
-        if (!isClosed) {
-          reconnectTimeout = setTimeout(connect, 5000);
-        }
-      }
-    };
-
-    connect();
-
-    return () => {
-      isClosed = true;
-      onConnectionChange?.(false);
-      if (reconnectTimeout) clearTimeout(reconnectTimeout);
-      if (eventSource) {
-        eventSource.close();
-        eventSource = null;
-      }
-    };
+    return managementRealtime.subscribe(onEvent, onConnectionChange);
   },
 
   async getBlocks(params?: { search?: string; status?: string; gender?: string }): Promise<BlocksResponse> {
@@ -5602,7 +5541,7 @@ export interface StudentFeeItemSummary {
   excessPaid: number;
   refundedAmount: number;
   paidPercent: number;
-  overallStatus: 'UNPAID' | 'PARTIAL' | 'PAID' | 'OVERPAID';
+  overallStatus: 'UNPAID' | 'PARTIAL' | 'PAID' | 'OVERPAID' | 'NO_FEE';
   hasActiveDetention: boolean;
   detentionDetails?: any;
   items: FeeItemDetail[];

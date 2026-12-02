@@ -144,18 +144,16 @@ router.get('/', async (req: AuthenticatedManagementRequest, res: Response): Prom
     if (fromDateStr || toDateStr) {
       where.createdAt = {};
       if (typeof fromDateStr === 'string' && fromDateStr.trim()) {
-        const fromDate = new Date(fromDateStr.trim());
+        const fStr = fromDateStr.trim();
+        const fromDate = fStr.length <= 10 ? new Date(`${fStr}T00:00:00`) : new Date(fStr);
         if (!isNaN(fromDate.getTime())) {
           where.createdAt.gte = fromDate;
         }
       }
       if (typeof toDateStr === 'string' && toDateStr.trim()) {
-        const toDate = new Date(toDateStr.trim());
+        const tStr = toDateStr.trim();
+        const toDate = tStr.length <= 10 ? new Date(`${tStr}T23:59:59.999`) : new Date(tStr);
         if (!isNaN(toDate.getTime())) {
-          // If just a date string (YYYY-MM-DD), expand to end of day
-          if (toDateStr.trim().length === 10) {
-            toDate.setHours(23, 59, 59, 999);
-          }
           where.createdAt.lte = toDate;
         }
       }

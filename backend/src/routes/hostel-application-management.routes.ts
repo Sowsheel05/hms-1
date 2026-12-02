@@ -360,7 +360,12 @@ router.post('/:id/allocate', async (req: AuthenticatedManagementRequest, res: Re
     const reviewerName = req.managementUser?.name || 'Hostel Administrator';
     const now = new Date();
 
-    const [allocation, updatedStudent, updatedApp] = await prisma.$transaction([
+    const [, allocation, updatedStudent, updatedApp] = await prisma.$transaction([
+      // 0. Vacate any prior ACTIVE allocations for this student to prevent duplicate room occupancy
+      prisma.roomAllocation.updateMany({
+        where: { studentId: application.studentId, status: 'ACTIVE' },
+        data: { status: 'REALLOCATED', vacatedAt: now },
+      }),
       // 1. Create active room allocation
       prisma.roomAllocation.create({
         data: {

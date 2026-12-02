@@ -120,17 +120,16 @@ export class OutingLogHistoryService {
 
       where.createdAt = {};
       if (query.from && isValidYearStr(query.from)) {
-        const fromDate = new Date(query.from);
+        const fromStr = query.from.trim();
+        const fromDate = fromStr.length <= 10 ? new Date(`${fromStr}T00:00:00`) : new Date(fromStr);
         if (!isNaN(fromDate.getTime())) {
           where.createdAt.gte = fromDate;
         }
       }
       if (query.to && isValidYearStr(query.to)) {
-        const toDate = new Date(query.to);
+        const toStr = query.to.trim();
+        const toDate = toStr.length <= 10 ? new Date(`${toStr}T23:59:59.999`) : new Date(toStr);
         if (!isNaN(toDate.getTime())) {
-          if (query.to.length <= 10) {
-            toDate.setHours(23, 59, 59, 999);
-          }
           where.createdAt.lte = toDate;
         }
       }
@@ -175,6 +174,43 @@ export class OutingLogHistoryService {
         where.status = 'PENDING';
       } else if (mType === 'CANCELLED') {
         where.status = 'CANCELLED';
+      }
+    }
+
+    // Source filter (push into Prisma query so pagination counts match records)
+    if (query.source && query.source !== 'ALL') {
+      const src = query.source.toUpperCase();
+      if (src === 'BIOMETRIC_DEVICE') {
+        where.AND = [
+          ...(Array.isArray(where.AND) ? where.AND : where.AND ? [where.AND] : []),
+          { OR: [{ actualReturnTime: { not: null } }, { actualExitTime: { not: null } }] },
+        ];
+      } else if (src === 'MANAGEMENT_PORTAL') {
+        where.actualReturnTime = null;
+        where.actualExitTime = null;
+        where.AND = [
+          ...(Array.isArray(where.AND) ? where.AND : where.AND ? [where.AND] : []),
+          {
+            OR: [
+              { status: 'APPROVED', approvedAt: { not: null } },
+              { status: 'REJECTED', rejectedAt: { not: null } },
+            ],
+          },
+        ];
+      } else if (src === 'STUDENT_PORTAL') {
+        where.actualReturnTime = null;
+        where.actualExitTime = null;
+        where.AND = [
+          ...(Array.isArray(where.AND) ? where.AND : where.AND ? [where.AND] : []),
+          {
+            NOT: {
+              OR: [
+                { status: 'APPROVED', approvedAt: { not: null } },
+                { status: 'REJECTED', rejectedAt: { not: null } },
+              ],
+            },
+          },
+        ];
       }
     }
 
@@ -278,14 +314,8 @@ export class OutingLogHistoryService {
       };
     });
 
-    // Post-filter by source if specified and not ALL
-    let filteredItems = items;
-    if (query.source && query.source !== 'ALL') {
-      filteredItems = items.filter((it) => it.source === query.source);
-    }
-
     return {
-      records: filteredItems,
+      records: items,
       stats: {
         todayRequests,
         todayApproved,

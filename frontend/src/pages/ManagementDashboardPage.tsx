@@ -274,7 +274,17 @@ export const ManagementDashboardPage: React.FC<ManagementDashboardPageProps> = (
     setError(null);
 
     try {
-      const response = await managementApiService.getDashboard();
+      let response: ManagementDashboardData;
+      try {
+        response = await managementApiService.getDashboard();
+      } catch (firstErr: any) {
+        if (firstErr?.name === 'TypeError' || /failed to fetch/i.test(firstErr?.message || '')) {
+          await new Promise((r) => setTimeout(r, 350));
+          response = await managementApiService.getDashboard();
+        } else {
+          throw firstErr;
+        }
+      }
       setData(response);
       setLastRefreshedAt(new Date());
     } catch (err: any) {

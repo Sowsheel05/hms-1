@@ -332,7 +332,7 @@ export const ManagementHeader: React.FC<ManagementHeaderProps> = ({
 
 
         {/* Quick QR Scanner Shortcut for Wardens & Staff */}
-        {(isGirls || isBoys || user?.role?.includes('WARDEN')) && onNavigate && (
+        {(isGirls || isBoys || user?.role?.includes('WARDEN') || user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN' || user?.role === 'MESS_STAFF') && onNavigate && (
           <button
             type="button"
             onClick={() => onNavigate('/management/mess?scan=true')}

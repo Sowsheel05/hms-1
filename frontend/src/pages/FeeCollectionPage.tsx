@@ -1061,10 +1061,12 @@ export const FeeCollectionPage: React.FC<FeeCollectionPageProps> = () => {
                             ? 'badge-partial'
                             : st.overallStatus === 'OVERPAID'
                             ? 'badge-overpaid'
+                            : st.overallStatus === 'NO_FEE'
+                            ? 'badge-neutral'
                             : 'badge-unpaid'
                         }`}
                       >
-                        {st.overallStatus}
+                        {st.overallStatus === 'NO_FEE' ? 'No fee applicable' : st.overallStatus}
                       </span>
                     </div>
 
@@ -1104,12 +1106,14 @@ export const FeeCollectionPage: React.FC<FeeCollectionPageProps> = () => {
                         <div
                           className="fee-card-progress-fill"
                           style={{
-                            width: `${Math.min(100, Math.max(0, st.paidPercent))}%`,
-                            backgroundColor: st.paidPercent === 100 ? '#059669' : '#3b82f6',
+                            width: `${st.overallStatus === 'NO_FEE' ? 0 : Math.min(100, Math.max(0, st.paidPercent))}%`,
+                            backgroundColor: st.overallStatus === 'NO_FEE' ? '#94a3b8' : st.paidPercent === 100 ? '#059669' : '#3b82f6',
                           }}
                         />
                       </div>
-                      <span className="fee-card-progress-label">{st.paidPercent}% Paid</span>
+                      <span className="fee-card-progress-label">
+                        {st.overallStatus === 'NO_FEE' ? 'No fee applicable' : `${st.paidPercent}% Paid`}
+                      </span>
                     </div>
 
                     {/* Actions & Expand Toggle */}
@@ -1378,10 +1382,12 @@ export const FeeCollectionPage: React.FC<FeeCollectionPageProps> = () => {
                                   ? 'badge-partial'
                                   : st.overallStatus === 'OVERPAID'
                                   ? 'badge-overpaid'
+                                  : st.overallStatus === 'NO_FEE'
+                                  ? 'badge-neutral'
                                   : 'badge-unpaid'
                               }`}
                             >
-                              {st.overallStatus}
+                              {st.overallStatus === 'NO_FEE' ? 'No fee applicable' : st.overallStatus}
                             </span>
                           </td>
                           <td className="cell-actions">

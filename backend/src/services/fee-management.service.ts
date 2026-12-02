@@ -103,6 +103,23 @@ export class FeeManagementService {
       throw new Error('Start date must be strictly earlier than end date.');
     }
 
+    // Validate that startDate and endDate belong to the chosen academic year (e.g. 2026-2027)
+    const yearMatch = code.match(/^(\d{4})\s*[-–]\s*(\d{2,4})$/);
+    if (yearMatch) {
+      const expectedStartYear = parseInt(yearMatch[1], 10);
+      const expectedEndYear =
+        yearMatch[2].length === 2
+          ? Math.floor(expectedStartYear / 100) * 100 + parseInt(yearMatch[2], 10)
+          : parseInt(yearMatch[2], 10);
+      const actualStartYear = startDate.getUTCFullYear();
+      const actualEndYear = endDate.getUTCFullYear();
+      if (actualStartYear !== expectedStartYear || actualEndYear !== expectedEndYear) {
+        throw new Error(
+          `Start date must be in ${expectedStartYear} and end date must be in ${expectedEndYear} for academic year ${code}.`
+        );
+      }
+    }
+
     // Check duplicate code
     const existing = await prisma.academicYear.findUnique({ where: { code } });
     if (existing) {
@@ -424,12 +441,36 @@ export class FeeManagementService {
   // =========================================================================
 
   public async getBankAccounts() {
-    return prisma.bankAccount.findMany({
+    let accounts = await prisma.bankAccount.findMany({
       orderBy: [{ status: 'asc' }, { createdAt: 'desc' }],
       include: {
         _count: { select: { payments: true } },
       },
     });
+
+    if (accounts.length === 0) {
+      await prisma.bankAccount.create({
+        data: {
+          name: 'Hostel Main Collection Account',
+          bankName: 'State Bank of India',
+          accountNumber: '0000001001001',
+          ifsc: 'SBIN0000001',
+          kind: 'BANK',
+          accountIdentifier: 'HMS-MAIN-001',
+          displayLabel: 'SBI - Hostel Main Collection',
+          status: 'ACTIVE',
+          createdBy: 'SYSTEM',
+        },
+      });
+      accounts = await prisma.bankAccount.findMany({
+        orderBy: [{ status: 'asc' }, { createdAt: 'desc' }],
+        include: {
+          _count: { select: { payments: true } },
+        },
+      });
+    }
+
+    return accounts;
   }
 
   public async createBankAccount(params: {
