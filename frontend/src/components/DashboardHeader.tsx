@@ -44,8 +44,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
 
   const handleProfileClick = (e: React.MouseEvent) => {
     e.stopPropagation();
-    onNavigate('/dashboard');
-    setProfileOpen(false);
+    setProfileOpen((prev) => !prev);
   };
 
   return (
@@ -72,9 +71,11 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
           className="header-icon-btn"
           aria-label={`Notifications ${unreadNotificationsCount > 0 ? `(${unreadNotificationsCount} unread)` : ''}`}
         >
-          <Bell size={20} />
+          <Bell size={19} />
           {unreadNotificationsCount > 0 && (
-            <span className="notification-dot" aria-hidden="true" />
+            <span className="header-notif-count" aria-hidden="true">
+              {unreadNotificationsCount > 99 ? '99+' : unreadNotificationsCount}
+            </span>
           )}
         </button>
 
@@ -151,7 +152,7 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
               <button
                 type="button"
                 role="menuitem"
-                onClick={handleProfileClick}
+                onClick={() => { setProfileOpen(false); onNavigate('/dashboard'); }}
                 className="dropdown-signout-btn"
                 style={{ color: '#2563EB', marginBottom: '4px' }}
               >
@@ -164,10 +165,10 @@ export const DashboardHeader: React.FC<DashboardHeaderProps> = ({
                 role="menuitem"
                 onClick={() => { setProfileOpen(false); onNavigate('/profile'); }}
                 className="dropdown-signout-btn"
-                style={{ color: '#7C3AED', marginBottom: '4px' }}
+                style={{ color: '#4F46E5', marginBottom: '4px' }}
               >
                 <UserCircle size={16} />
-                <span>Edit Profile Picture</span>
+                <span>My Profile</span>
               </button>
 
               <button

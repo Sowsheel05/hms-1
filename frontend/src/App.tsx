@@ -36,7 +36,7 @@ import { StudentRegistrationPage } from './pages/StudentRegistrationPage';
 import { getRoleDashboardTitle, getRoleDashboardSubtitle } from './utils/roleUtils';
 import { MyFeesPage } from './pages/MyFeesPage';
 import { ProfilePage } from './pages/ProfilePage';
-import { Lock, X } from 'lucide-react';
+import { Lock, X, LayoutDashboard, UtensilsCrossed, Footprints, IndianRupee, Bed } from 'lucide-react';
 
 const ROUTE_MODULE_NAMES: Record<string, string> = {
   '/complaints': 'Complaints & Grievances',
@@ -91,11 +91,12 @@ const AuthenticatedApp: React.FC<{
     if (path === '/notifications') return 'Notifications';
     if (path === '/hostel-application') return 'Hostel Application & Status';
     if (path === '/my-fees') return 'My Fees & Payments';
+    if (path === '/profile') return 'My Profile';
     return ROUTE_MODULE_NAMES[path] || 'Hostel Portal';
   };
 
   return (
-    <div className="portal-layout">
+    <div className="portal-layout student-portal-shell">
       {/* Sidebar: Sticky Desktop & Sliding Mobile Drawer */}
       <Sidebar
         currentPath={currentPath}
@@ -103,6 +104,7 @@ const AuthenticatedApp: React.FC<{
         onClose={() => setMobileMenuOpen(false)}
         onNavigate={onNavigate}
         onLogout={onLogout}
+        unreadNotificationsCount={unreadCount}
       />
 
       {/* Main View Container */}
@@ -178,6 +180,32 @@ const AuthenticatedApp: React.FC<{
               <DashboardPage onNavigate={onNavigate} />
             )}
         </main>
+
+        {/* Mobile Quick Bottom Navigation */}
+        <nav className="sp-mobile-bottom-nav" aria-label="Quick Mobile Navigation">
+          {[
+            { path: '/dashboard', label: 'Home', icon: LayoutDashboard },
+            { path: '/mess-tokens', label: 'Mess', icon: UtensilsCrossed },
+            { path: '/outing-requests', label: 'Outing', icon: Footprints },
+            { path: '/my-fees', label: 'Fees', icon: IndianRupee },
+            { path: '/my-room', label: 'Room', icon: Bed },
+          ].map((tab) => {
+            const TabIcon = tab.icon;
+            const active = currentPath === tab.path;
+            return (
+              <button
+                key={tab.path}
+                type="button"
+                onClick={() => onNavigate(tab.path)}
+                className={`sp-mobile-bottom-btn ${active ? 'active' : ''}`}
+                aria-current={active ? 'page' : undefined}
+              >
+                <TabIcon size={18} />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
+        </nav>
       </div>
     </div>
   );

@@ -10,6 +10,7 @@ import {
   X,
   Building2,
   IndianRupee,
+  UserCircle,
 } from 'lucide-react';
 import { APP_BRANDING } from '../config/branding';
 import { useAuth } from '../context/AuthContext';
@@ -18,19 +19,23 @@ export interface NavItem {
   id: string;
   label: string;
   path: string;
+  section: 'Overview' | 'Daily Services' | 'Finance & Account';
   icon: React.ComponentType<{ size?: number; className?: string }>;
 }
 
 export const NAV_ITEMS: NavItem[] = [
-  { id: 'dashboard', label: 'Dashboard', path: '/dashboard', icon: LayoutDashboard },
-  { id: 'room', label: 'My Room', path: '/my-room', icon: Bed },
-  { id: 'hostel-application', label: 'Hostel Application', path: '/hostel-application', icon: Building2 },
-  { id: 'mess', label: 'Mess Tokens', path: '/mess-tokens', icon: UtensilsCrossed },
-  { id: 'outings', label: 'Outing Requests', path: '/outing-requests', icon: Footprints },
-  { id: 'leaves', label: 'Leaves & Suspension', path: '/leaves', icon: FileText },
-  { id: 'my-fees', label: 'My Fees', path: '/my-fees', icon: IndianRupee },
-  { id: 'notifications', label: 'Notifications', path: '/notifications', icon: Bell },
+  { id: 'dashboard', label: 'Dashboard', path: '/dashboard', section: 'Overview', icon: LayoutDashboard },
+  { id: 'room', label: 'My Room', path: '/my-room', section: 'Overview', icon: Bed },
+  { id: 'hostel-application', label: 'Hostel Application', path: '/hostel-application', section: 'Overview', icon: Building2 },
+  { id: 'mess', label: 'Mess Tokens', path: '/mess-tokens', section: 'Daily Services', icon: UtensilsCrossed },
+  { id: 'outings', label: 'Outing Requests', path: '/outing-requests', section: 'Daily Services', icon: Footprints },
+  { id: 'leaves', label: 'Leaves & Suspension', path: '/leaves', section: 'Daily Services', icon: FileText },
+  { id: 'my-fees', label: 'My Fees', path: '/my-fees', section: 'Finance & Account', icon: IndianRupee },
+  { id: 'notifications', label: 'Notifications', path: '/notifications', section: 'Finance & Account', icon: Bell },
+  { id: 'profile', label: 'My Profile', path: '/profile', section: 'Finance & Account', icon: UserCircle },
 ];
+
+const SECTIONS: NavItem['section'][] = ['Overview', 'Daily Services', 'Finance & Account'];
 
 interface SidebarProps {
   currentPath: string;
@@ -38,6 +43,7 @@ interface SidebarProps {
   onClose: () => void;
   onNavigate: (path: string) => void;
   onLogout: () => void;
+  unreadNotificationsCount?: number;
 }
 
 export const Sidebar: React.FC<SidebarProps> = ({
@@ -46,9 +52,10 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onClose,
   onNavigate,
   onLogout,
+  unreadNotificationsCount = 0,
 }) => {
   const { user } = useAuth();
-  // Lock body scroll on mobile when drawer is open
+
   useEffect(() => {
     if (isOpen) {
       document.body.style.overflow = 'hidden';
@@ -67,7 +74,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
 
   return (
     <>
-      {/* Mobile Backdrop */}
       {isOpen && (
         <div
           className="drawer-backdrop"
@@ -80,7 +86,6 @@ export const Sidebar: React.FC<SidebarProps> = ({
         className={`dashboard-sidebar ${isOpen ? 'drawer-open' : ''}`}
         aria-label="Hostel Navigation"
       >
-        {/* Sidebar Header */}
         <div className="sidebar-header">
           <div className="sidebar-brand-group">
             <div className="sidebar-brand-icon" aria-hidden="true">
@@ -101,40 +106,51 @@ export const Sidebar: React.FC<SidebarProps> = ({
           </button>
         </div>
 
-        {/* Navigation List */}
         <nav className="sidebar-nav">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const isActive = currentPath === item.path;
+          {SECTIONS.map((section) => (
+            <React.Fragment key={section}>
+              <div className="sidebar-nav-section-label">{section}</div>
+              {NAV_ITEMS.filter((item) => item.section === section).map((item) => {
+                const Icon = item.icon;
+                const isActive = currentPath === item.path;
 
-            return (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => handleItemClick(item.path)}
-                className={`sidebar-nav-item nav-item-${item.id} ${isActive ? 'active' : ''}`}
-                aria-current={isActive ? 'page' : undefined}
-              >
-                <span className={`nav-item-icon nav-icon-${item.id}`} aria-hidden="true">
-                  <Icon size={19} />
-                </span>
-                <span className="nav-item-label">{item.label}</span>
-              </button>
-            );
-          })}
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleItemClick(item.path)}
+                    className={`sidebar-nav-item nav-item-${item.id} ${isActive ? 'active' : ''}`}
+                    aria-current={isActive ? 'page' : undefined}
+                  >
+                    <span className={`nav-item-icon nav-icon-${item.id}`} aria-hidden="true">
+                      <Icon size={18} />
+                    </span>
+                    <span className="nav-item-label">{item.label}</span>
+                    {item.id === 'notifications' && unreadNotificationsCount > 0 && (
+                      <span className="sidebar-nav-badge" aria-label={`${unreadNotificationsCount} unread`}>
+                        {unreadNotificationsCount > 99 ? '99+' : unreadNotificationsCount}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </React.Fragment>
+          ))}
         </nav>
 
-        {/* Sidebar Footer with Room Details & Logout */}
         <div className="sidebar-footer">
           {user?.roomNumber && (
             <div
               onClick={() => handleItemClick('/my-room')}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') handleItemClick('/my-room');
+              }}
               role="button"
               tabIndex={0}
               style={{
                 marginBottom: '0.75rem',
-                padding: '0.65rem 0.85rem',
-                background: 'rgba(255, 255, 255, 0.07)',
+                padding: '0.7rem 0.85rem',
+                background: 'rgba(255, 255, 255, 0.06)',
                 borderRadius: '10px',
                 border: '1px solid rgba(255, 255, 255, 0.12)',
                 cursor: 'pointer',
@@ -143,13 +159,13 @@ export const Sidebar: React.FC<SidebarProps> = ({
               }}
               title="Click to view full room details"
             >
-              <div style={{ fontSize: '0.68rem', textTransform: 'uppercase', letterSpacing: '0.04em', color: '#94A3B8', fontWeight: 700 }}>
-                My Room
+              <div style={{ fontSize: '0.66rem', textTransform: 'uppercase', letterSpacing: '0.06em', color: '#94A3B8', fontWeight: 700 }}>
+                Allocated Room
               </div>
-              <div style={{ fontSize: '0.875rem', fontWeight: 800, color: '#38BDF8', marginTop: '0.15rem' }}>
-                Room {user.roomNumber} • {user.bedNumber || 'Bed-1'}
+              <div style={{ fontSize: '0.875rem', fontWeight: 700, color: '#A5B4FC', marginTop: '0.15rem' }}>
+                Room {user.roomNumber} · {user.bedNumber || 'Bed-1'}
               </div>
-              <div style={{ fontSize: '0.7rem', color: '#CBD5E1', marginTop: '0.1rem' }}>
+              <div style={{ fontSize: '0.72rem', color: '#CBD5E1', marginTop: '0.1rem' }}>
                 {user.blockName || 'Alliance Hostel'} · {user.floorName || 'Floor 1'}
               </div>
             </div>
@@ -159,9 +175,8 @@ export const Sidebar: React.FC<SidebarProps> = ({
             type="button"
             onClick={onLogout}
             className="sidebar-logout-btn"
-            aria-label="Sign out"
           >
-            <LogOut size={18} aria-hidden="true" />
+            <LogOut size={18} />
             <span>Sign Out</span>
           </button>
         </div>

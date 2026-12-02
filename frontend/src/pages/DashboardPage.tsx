@@ -11,6 +11,8 @@ import {
   RefreshCw,
   Clock,
   Bell,
+  IndianRupee,
+  Building2,
 } from 'lucide-react';
 import { apiService, DashboardData } from '../services/api';
 import { useAuth } from '../context/AuthContext';
@@ -132,10 +134,10 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
 
           <button
             type="button"
-            onClick={() => onNavigate('/my-room')}
+            onClick={() => onNavigate('/profile')}
             className="welcome-profile-link"
           >
-            <span>View Profile Options</span>
+            <span>My Profile</span>
             <ArrowRight size={16} />
           </button>
         </div>
@@ -204,6 +206,14 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
             <div className="metric-primary-value">
               {outings?.usedThisMonth ?? 0} / {outings?.limit ?? 5}
             </div>
+            <div className="metric-progress-track" aria-hidden="true">
+              <div
+                className="metric-progress-fill"
+                style={{
+                  width: `${Math.min(100, Math.round(((outings?.usedThisMonth ?? 0) / (outings?.limit || 5)) * 100))}%`,
+                }}
+              />
+            </div>
           </div>
         </div>
 
@@ -258,51 +268,91 @@ export const DashboardPage: React.FC<DashboardPageProps> = ({ onNavigate }) => {
 
       {/* Quick Actions Section */}
       <section className="quick-actions-section" aria-label="Quick Actions">
-        <h3 className="section-title">Quick Actions</h3>
+        <h3 className="section-title">Quick Tasks</h3>
 
         <div className="quick-actions-grid">
           <button
             type="button"
-            onClick={() => onNavigate('/outing-requests')}
-            className="btn-quick-action action-outing"
+            onClick={() => onNavigate('/mess-tokens')}
+            className="sp-task-card"
           >
-            <div className="action-icon-wrap">
-              <Footprints size={22} />
+            <div className="sp-task-icon amber">
+              <Utensils size={20} />
             </div>
-            <span className="action-title">Outing Request</span>
+            <div>
+              <span className="sp-task-title">Book Mess Token</span>
+              <span className="sp-task-desc">Generate meal QR &amp; view today&apos;s menu</span>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onNavigate('/outing-requests')}
+            className="sp-task-card"
+          >
+            <div className="sp-task-icon indigo">
+              <Footprints size={20} />
+            </div>
+            <div>
+              <span className="sp-task-title">Request Outing</span>
+              <span className="sp-task-desc">Apply for day/night pass &amp; check gate status</span>
+            </div>
           </button>
 
           <button
             type="button"
             onClick={() => onNavigate('/leaves')}
-            className="btn-quick-action action-leaves"
+            className="sp-task-card"
           >
-            <div className="action-icon-wrap">
-              <FileText size={22} />
+            <div className="sp-task-icon emerald">
+              <FileText size={20} />
             </div>
-            <span className="action-title">Leaves</span>
+            <div>
+              <span className="sp-task-title">Apply for Leave</span>
+              <span className="sp-task-desc">Submit home or medical leave &amp; track approval</span>
+            </div>
           </button>
 
           <button
             type="button"
-            onClick={() => onNavigate('/complaints')}
-            className="btn-quick-action action-complaint"
+            onClick={() => onNavigate('/my-fees')}
+            className="sp-task-card"
           >
-            <div className="action-icon-wrap">
-              <AlertCircle size={22} />
+            <div className="sp-task-icon rose">
+              <IndianRupee size={20} />
             </div>
-            <span className="action-title">Complaint</span>
+            <div>
+              <span className="sp-task-title">Pay &amp; View Fees</span>
+              <span className="sp-task-desc">Check pending dues &amp; download fee receipts</span>
+            </div>
           </button>
 
           <button
             type="button"
-            onClick={() => onNavigate('/mess-tokens')}
-            className="btn-quick-action action-mess"
+            onClick={() => onNavigate('/my-room')}
+            className="sp-task-card"
           >
-            <div className="action-icon-wrap">
-              <Utensils size={22} />
+            <div className="sp-task-icon sky">
+              <Bed size={20} />
             </div>
-            <span className="action-title">Mess Tokens</span>
+            <div>
+              <span className="sp-task-title">My Room &amp; Stay</span>
+              <span className="sp-task-desc">View bed, block, floor &amp; room details</span>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => onNavigate('/hostel-application')}
+            className="sp-task-card"
+          >
+            <div className="sp-task-icon violet">
+              <Building2 size={20} />
+            </div>
+            <div>
+              <span className="sp-task-title">Hostel Application</span>
+              <span className="sp-task-desc">Track application &amp; room allocation status</span>
+            </div>
           </button>
         </div>
       </section>
