@@ -2496,12 +2496,23 @@ export const managementApiService = {
     date: string;
   }): Promise<{
     success: boolean;
+    studentId?: string;
     studentName?: string;
     jntuNo?: string;
+    email?: string;
+    profilePicture?: string | null;
+    photoUrl?: string | null;
     blockName?: string;
+    floorName?: string | null;
     roomNumber?: string;
+    bedNumber?: string | null;
+    roomType?: string | null;
+    allocationStatus?: string;
+    tokenNumber?: string | null;
+    indentStatus?: 'MARKED' | 'SKIPPED' | 'NOT_MARKED' | string;
     mealType?: string;
     date?: string;
+    markedAt?: string;
     attendanceStatus?: string;
     isAlreadyMarked?: boolean;
     message?: string;

@@ -310,13 +310,13 @@ async function runTests() {
       assert.strictEqual(typeof data.total, 'number');
       assert.strictEqual(typeof data.totalPages, 'number');
 
-      // Verify each record has BIOMETRIC badge and student details
+      // Verify each record has QR_VERIFIED badge and student details
       if (data.data.length > 0) {
         const rec = data.data[0];
         assert.ok(rec.id, 'Record must have id');
         assert.ok(rec.studentName, 'Record must have studentName');
         assert.ok(rec.studentId, 'Record must have studentId');
-        assert.strictEqual(rec.badge, 'BIOMETRIC', 'badge must be BIOMETRIC');
+        assert.strictEqual(rec.badge, 'QR_VERIFIED', 'badge must be QR_VERIFIED');
         assert.ok(['Allowed', 'Denied', 'Absent'].includes(rec.status), 'Valid status');
       }
     });

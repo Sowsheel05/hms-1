@@ -8,6 +8,7 @@ import {
 import { complaintEventsService } from '../services/events.service';
 import { auditService } from '../services/audit.service';
 import { resolveEffectiveScope, buildStudentScopeCondition } from '../utils/hostel-scope.utils';
+import { verifyMessQrPayload } from '../utils/mess-qr-auth';
 import * as XLSX from 'xlsx';
 
 const router = Router();
@@ -1808,7 +1809,7 @@ router.get('/attendance', async (req: AuthenticatedManagementRequest, res: Respo
         meal: cfg?.name || t.mealType,
         mealType: t.mealType,
         status: logStatus,
-        badge: 'BIOMETRIC',
+        badge: 'QR_VERIFIED',
         date: t.date,
         time: timeFormatted,
         block: blockName,
@@ -1959,7 +1960,7 @@ router.get('/attendance/export/csv', async (req: AuthenticatedManagementRequest,
         `"${academic.year.replace(/"/g, '""')}"`,
         `"${cfg?.name || r.mealType}"`,
         `"${logStatus}"`,
-        '"BIOMETRIC"',
+        '"QR_VERIFIED"',
         `"${r.date}"`,
         `"${timeFormatted}"`,
         `"${blockName.replace(/"/g, '""')}"`,
@@ -2473,7 +2474,7 @@ router.post('/attendance', async (req: AuthenticatedManagementRequest, res: Resp
 router.post(['/verify-qr', '/verify-mess-qr'], async (req: AuthenticatedManagementRequest, res: Response): Promise<void> => {
   try {
     const { passToken, rawPayload, mealType, date } = req.body;
-    const inputToken = (passToken || rawPayload || '').toString().trim();
+    const inputToken = (rawPayload || passToken || '').toString().trim();
 
     if (!inputToken) {
       res.status(400).json({ success: false, message: 'Valid QR pass token or payload is required.' });
@@ -2497,57 +2498,60 @@ router.post(['/verify-qr', '/verify-mess-qr'], async (req: AuthenticatedManageme
       if (activeSlot.activeMeal) normalizedMeal = activeSlot.activeMeal.type;
     }
 
-    // Try parsing if payload is JSON
-    let studentId: string | undefined;
-    let jntuNo: string | undefined;
-
-    try {
-      const parsed = JSON.parse(inputToken);
-      if (parsed.studentId) studentId = parsed.studentId;
-      if (parsed.jntuNo) jntuNo = parsed.jntuNo;
-      if (!jntuNo && parsed.rollNo) jntuNo = parsed.rollNo;
-    } catch {
-      // Raw string token
-    }
-
-    // If inputToken has HMS-PASS-{jntuNo}-..., extract jntuNo
-    if (!jntuNo && inputToken.startsWith('HMS-PASS-')) {
-      const parts = inputToken.split('-');
-      if (parts.length >= 3 && parts[2]) {
-        jntuNo = parts[2];
-      }
-    }
-
-    // Search for student
-    let student = null;
-    if (studentId) {
-      student = await prisma.student.findUnique({
-        where: { id: studentId },
-        select: { id: true, name: true, jntuNo: true, isActive: true, blockName: true, roomNumber: true },
+    // Cryptographically verify QR payload (type, expiry, and HMAC-SHA256 signature)
+    const qrVerification = verifyMessQrPayload(inputToken);
+    if (!qrVerification.valid || !qrVerification.payload) {
+      res.status(401).json({
+        success: false,
+        code: qrVerification.errorCode || 'INVALID_QR_AUTH',
+        message: qrVerification.message || 'QR authentication failed. Please scan a valid live HMS Mess Pass.',
       });
+      return;
     }
-    if (!student && jntuNo) {
-      student = await prisma.student.findFirst({
-        where: { jntuNo: { equals: jntuNo, mode: 'insensitive' } },
-        select: { id: true, name: true, jntuNo: true, isActive: true, blockName: true, roomNumber: true },
-      });
-    }
-    if (!student) {
-      student = await prisma.student.findFirst({
-        where: {
-          OR: [
-            { id: inputToken },
-            { jntuNo: { equals: inputToken, mode: 'insensitive' } },
-          ],
+
+    const verifiedPayload = qrVerification.payload;
+
+    // Look up authoritative student record by verified studentId
+    const student = await prisma.student.findUnique({
+      where: { id: verifiedPayload.studentId },
+      select: {
+        id: true,
+        name: true,
+        jntuNo: true,
+        email: true,
+        profilePicture: true,
+        allocationStatus: true,
+        isActive: true,
+        blockName: true,
+        floorName: true,
+        roomNumber: true,
+        bedNumber: true,
+        roomType: true,
+        roomAllocations: {
+          where: { status: 'ACTIVE' },
+          include: { room: { include: { block: true } } },
+          take: 1,
         },
-        select: { id: true, name: true, jntuNo: true, isActive: true, blockName: true, roomNumber: true },
-      });
-    }
+      },
+    });
 
     if (!student || !student.isActive) {
       res.status(404).json({
         success: false,
         message: 'Student record not found or account is inactive.',
+      });
+      return;
+    }
+
+    if (
+      student.jntuNo &&
+      verifiedPayload.jntuNo !== 'STU' &&
+      student.jntuNo.toUpperCase() !== verifiedPayload.jntuNo.toUpperCase()
+    ) {
+      res.status(401).json({
+        success: false,
+        code: 'STUDENT_MISMATCH',
+        message: 'QR pass identity mismatch. Please ask the student to refresh their Mess Pass QR.',
       });
       return;
     }
@@ -2575,16 +2579,75 @@ router.post(['/verify-qr', '/verify-mess-qr'], async (req: AuthenticatedManageme
       }
     }
 
-    // Check if attendance already marked
-    const existingAttendance = await prisma.messAttendance.findUnique({
-      where: {
-        studentId_date_mealType: {
-          studentId: student.id,
-          date: targetDate,
-          mealType: normalizedMeal,
+    const activeAlloc = student.roomAllocations[0];
+    const resolvedBlockName = activeAlloc?.room?.block?.name || student.blockName || 'Hostel';
+    const resolvedFloorName = activeAlloc?.room?.floor
+      ? `${activeAlloc.room.floor}${activeAlloc.room.floor === 1 ? 'st' : activeAlloc.room.floor === 2 ? 'nd' : activeAlloc.room.floor === 3 ? 'rd' : 'th'} Floor`
+      : student.floorName || null;
+    const resolvedRoomNumber = activeAlloc?.room?.roomNumber || student.roomNumber || 'N/A';
+    const resolvedBedNumber = activeAlloc?.bedNumber || student.bedNumber || null;
+    const resolvedRoomType = activeAlloc?.room?.roomType || student.roomType || null;
+    const resolvedAllocationStatus = activeAlloc ? 'ALLOCATED' : (student.allocationStatus || 'NOT_ALLOCATED');
+
+    // Fetch student's indent & token for this meal slot
+    const [mealToken, mealIndent, existingAttendance] = await Promise.all([
+      prisma.messToken.findUnique({
+        where: {
+          studentId_date_mealType: {
+            studentId: student.id,
+            date: targetDate,
+            mealType: normalizedMeal,
+          },
         },
-      },
-    });
+        select: { tokenNumber: true, status: true, attendanceIntent: true },
+      }),
+      prisma.messIndent.findUnique({
+        where: {
+          studentId_date_mealType: {
+            studentId: student.id,
+            date: targetDate,
+            mealType: normalizedMeal,
+          },
+        },
+        select: { status: true },
+      }),
+      prisma.messAttendance.findUnique({
+        where: {
+          studentId_date_mealType: {
+            studentId: student.id,
+            date: targetDate,
+            mealType: normalizedMeal,
+          },
+        },
+      }),
+    ]);
+
+    const indentMarked = Boolean(
+      (mealIndent && mealIndent.status === 'MARKED') ||
+      (mealToken && (mealToken.attendanceIntent === 'ATTENDING' || mealToken.status === 'BOOKED' || mealToken.status === 'CONSUMED'))
+    );
+    const indentSkipped = Boolean(
+      (mealIndent && mealIndent.status === 'SKIPPED') ||
+      (mealToken && (mealToken.attendanceIntent === 'SKIPPED' || mealToken.status === 'SKIPPED'))
+    );
+    const resolvedIndentStatus = indentMarked ? 'MARKED' : indentSkipped ? 'SKIPPED' : 'NOT_MARKED';
+
+    const studentDetailsPayload = {
+      studentId: student.id,
+      studentName: student.name,
+      jntuNo: student.jntuNo,
+      email: student.email,
+      profilePicture: student.profilePicture || null,
+      photoUrl: student.profilePicture || null,
+      blockName: resolvedBlockName,
+      floorName: resolvedFloorName,
+      roomNumber: resolvedRoomNumber,
+      bedNumber: resolvedBedNumber,
+      roomType: resolvedRoomType,
+      allocationStatus: resolvedAllocationStatus,
+      tokenNumber: mealToken?.tokenNumber || null,
+      indentStatus: resolvedIndentStatus,
+    };
 
     if (existingAttendance && existingAttendance.status === 'ATE') {
       res.status(200).json({
@@ -2592,12 +2655,11 @@ router.post(['/verify-qr', '/verify-mess-qr'], async (req: AuthenticatedManageme
         isAlreadyMarked: true,
         attendanceStatus: 'ALREADY_MARKED',
         message: `Attendance is ALREADY marked for ${student.name} (${student.jntuNo}) for ${normalizedMeal} on ${targetDate}.`,
-        studentName: student.name,
-        jntuNo: student.jntuNo,
-        blockName: student.blockName || 'Hostel',
-        roomNumber: student.roomNumber || 'N/A',
+        ...studentDetailsPayload,
         mealType: normalizedMeal,
         date: targetDate,
+        markedAt: existingAttendance.markedAt.toISOString(),
+        student: studentDetailsPayload,
       });
       return;
     }
@@ -2675,12 +2737,11 @@ router.post(['/verify-qr', '/verify-mess-qr'], async (req: AuthenticatedManageme
       isAlreadyMarked: false,
       attendanceStatus: 'ATE',
       message: `Meal pass verified! ${student.name} (${student.jntuNo}) marked as Ate for ${normalizedMeal}.`,
-      studentName: student.name,
-      jntuNo: student.jntuNo,
-      blockName: student.blockName || 'Hostel',
-      roomNumber: student.roomNumber || 'N/A',
+      ...studentDetailsPayload,
       mealType: normalizedMeal,
       date: targetDate,
+      markedAt: markedAt.toISOString(),
+      student: studentDetailsPayload,
     });
   } catch (error: any) {
     console.error('Error verifying mess QR pass:', error);

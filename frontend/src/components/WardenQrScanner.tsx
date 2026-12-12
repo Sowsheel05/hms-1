@@ -8,10 +8,12 @@ import {
   Camera,
   RotateCw,
   UtensilsCrossed,
-  User,
   Building2,
   Clock,
   ScanLine,
+  Mail,
+  Ticket,
+  BedDouble,
 } from 'lucide-react';
 import { managementApiService } from '../services/api';
 
@@ -23,12 +25,23 @@ interface WardenQrScannerProps {
 
 interface VerifyResult {
   success: boolean;
+  studentId?: string;
   studentName?: string;
   jntuNo?: string;
+  email?: string;
+  profilePicture?: string | null;
+  photoUrl?: string | null;
   blockName?: string;
+  floorName?: string | null;
   roomNumber?: string;
+  bedNumber?: string | null;
+  roomType?: string | null;
+  allocationStatus?: string;
+  tokenNumber?: string | null;
+  indentStatus?: string;
   mealType?: string;
   date?: string;
+  markedAt?: string;
   attendanceStatus?: string;
   message?: string;
   isAlreadyMarked?: boolean;
@@ -48,6 +61,7 @@ export const WardenQrScanner: React.FC<WardenQrScannerProps> = ({
   const [isCameraStarted, setIsCameraStarted] = useState(false);
   const [isVerifying, setIsVerifying] = useState(false);
   const [verifyResult, setVerifyResult] = useState<VerifyResult | null>(null);
+  const [photoLoadError, setPhotoLoadError] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [lastScannedAt, setLastScannedAt] = useState<string | null>(null);
   const scannerRef = useRef<Html5Qrcode | null>(null);
@@ -81,20 +95,22 @@ export const WardenQrScanner: React.FC<WardenQrScannerProps> = ({
 
     setIsVerifying(true);
     setVerifyResult(null);
+    setPhotoLoadError(false);
     setError(null);
     setLastScannedAt(new Date().toLocaleTimeString());
 
     await stopScanner();
 
     try {
-      // Parse QR payload — supports JSON object OR raw HMS_MESS_ENTRY string
+      // Parse signed dynamic QR payload (keeps full rawPayload for HMAC verification)
       let passToken: string = decodedText;
       try {
         const parsed = JSON.parse(decodedText);
-        if (parsed.token) passToken = parsed.token;
+        if (parsed.passToken) passToken = parsed.passToken;
+        else if (parsed.token) passToken = parsed.token;
         else if (parsed.payload) passToken = parsed.payload;
       } catch {
-        // raw string payload — use as-is
+        // raw string payload — backend will reject unauthenticated payloads
       }
 
       const res = await managementApiService.verifyMessQr({
@@ -206,9 +222,9 @@ export const WardenQrScanner: React.FC<WardenQrScannerProps> = ({
     >
       <div style={{
         background: '#FFFFFF', borderRadius: '20px',
-        width: '100%', maxWidth: '480px',
+        width: '100%', maxWidth: '500px',
+        maxHeight: '92vh', overflowY: 'auto',
         boxShadow: '0 25px 60px -10px rgba(0,0,0,0.35)',
-        overflow: 'hidden',
       }}>
         {/* Header */}
         <div style={{
@@ -376,33 +392,140 @@ export const WardenQrScanner: React.FC<WardenQrScannerProps> = ({
                 </div>
               </div>
 
-              {verifyResult.success && (
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '0.45rem' }}>
-                  {verifyResult.studentName && (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.875rem' }}>
-                      <User size={14} color="#475569" />
-                      <span style={{ fontWeight: 700, color: '#0F172A' }}>{verifyResult.studentName}</span>
-                      {verifyResult.jntuNo && (
-                        <span style={{ fontFamily: 'monospace', fontSize: '0.775rem', color: '#64748B' }}>
-                          ({verifyResult.jntuNo})
-                        </span>
+              {verifyResult.success && (() => {
+                const studentPhoto = verifyResult.profilePicture || verifyResult.photoUrl;
+                const initials = (verifyResult.studentName || 'ST')
+                  .split(' ')
+                  .filter(Boolean)
+                  .map((p) => p[0])
+                  .slice(0, 2)
+                  .join('')
+                  .toUpperCase();
+                const indentLabel =
+                  verifyResult.indentStatus === 'MARKED'
+                    ? 'Indented'
+                    : verifyResult.indentStatus === 'SKIPPED'
+                      ? 'Skipped'
+                      : 'No Indent';
+                const indentColors =
+                  verifyResult.indentStatus === 'MARKED'
+                    ? { bg: '#DCFCE7', text: '#166534', border: '#86EFAC' }
+                    : verifyResult.indentStatus === 'SKIPPED'
+                      ? { bg: '#FEF3C7', text: '#92400E', border: '#FDE68A' }
+                      : { bg: '#F1F5F9', text: '#475569', border: '#CBD5E1' };
+
+                return (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                    {/* Student Photo + Primary Identity */}
+                    <div style={{
+                      display: 'flex', alignItems: 'center', gap: '0.9rem',
+                      background: '#FFFFFF', padding: '0.75rem', borderRadius: '12px',
+                      border: '1px solid rgba(15,23,42,0.08)',
+                    }}>
+                      {studentPhoto && !photoLoadError ? (
+                        <img
+                          src={studentPhoto}
+                          alt={verifyResult.studentName || 'Student photo'}
+                          onError={() => setPhotoLoadError(true)}
+                          style={{
+                            width: 72, height: 72, borderRadius: '12px',
+                            objectFit: 'cover', flexShrink: 0,
+                            border: `2px solid ${statusColor}`,
+                            background: '#F8FAFC',
+                          }}
+                        />
+                      ) : (
+                        <div
+                          aria-label="Student avatar"
+                          style={{
+                            width: 72, height: 72, borderRadius: '12px',
+                            background: 'linear-gradient(135deg, #151B54 0%, #2563EB 100%)',
+                            color: '#FFFFFF', fontWeight: 800, fontSize: '1.35rem',
+                            display: 'flex', alignItems: 'center', justifyContent: 'center',
+                            flexShrink: 0, letterSpacing: '0.04em',
+                            border: `2px solid ${statusColor}`,
+                          }}
+                        >
+                          {initials}
+                        </div>
+                      )}
+
+                      <div style={{ flex: 1, minWidth: 0 }}>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
+                          <span style={{ fontWeight: 800, color: '#0F172A', fontSize: '1rem' }}>
+                            {verifyResult.studentName || 'Student'}
+                          </span>
+                          {verifyResult.indentStatus && (
+                            <span style={{
+                              fontSize: '0.7rem', fontWeight: 700, padding: '0.15rem 0.45rem',
+                              borderRadius: '6px', background: indentColors.bg,
+                              color: indentColors.text, border: `1px solid ${indentColors.border}`,
+                            }}>
+                              {indentLabel}
+                            </span>
+                          )}
+                        </div>
+                        {verifyResult.jntuNo && (
+                          <div style={{
+                            fontFamily: 'monospace', fontSize: '0.8rem', fontWeight: 700,
+                            color: '#1E293B', marginTop: '0.15rem',
+                          }}>
+                            ID: {verifyResult.jntuNo}
+                          </div>
+                        )}
+                        {verifyResult.email && (
+                          <div style={{
+                            display: 'flex', alignItems: 'center', gap: '0.35rem',
+                            fontSize: '0.75rem', color: '#64748B', marginTop: '0.2rem',
+                            overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+                          }}>
+                            <Mail size={12} color="#64748B" style={{ flexShrink: 0 }} />
+                            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>{verifyResult.email}</span>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Hostel, Room, Meal & Token Details */}
+                    <div style={{
+                      display: 'grid', gridTemplateColumns: '1fr', gap: '0.4rem',
+                      fontSize: '0.84rem', color: '#334155',
+                    }}>
+                      {verifyResult.blockName && (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                          <Building2 size={14} color="#475569" style={{ flexShrink: 0 }} />
+                          <span>
+                            <strong>{verifyResult.blockName}</strong>
+                            {verifyResult.floorName ? ` • ${verifyResult.floorName}` : ''}
+                            {verifyResult.roomNumber ? ` • Room ${verifyResult.roomNumber}` : ''}
+                            {verifyResult.bedNumber ? ` (Bed ${verifyResult.bedNumber})` : ''}
+                          </span>
+                        </div>
+                      )}
+                      {verifyResult.roomType && (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#475569' }}>
+                          <BedDouble size={14} color="#475569" style={{ flexShrink: 0 }} />
+                          <span>{verifyResult.roomType}</span>
+                        </div>
+                      )}
+                      {verifyResult.mealType && (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#475569' }}>
+                          <UtensilsCrossed size={14} color="#475569" style={{ flexShrink: 0 }} />
+                          <span>{verifyResult.mealType} • {verifyResult.date}</span>
+                        </div>
+                      )}
+                      {verifyResult.tokenNumber && (
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#475569' }}>
+                          <Ticket size={14} color="#475569" style={{ flexShrink: 0 }} />
+                          <span style={{ fontFamily: 'monospace', fontWeight: 700 }}>
+                            Token: {verifyResult.tokenNumber}
+                          </span>
+                        </div>
                       )}
                     </div>
-                  )}
-                  {verifyResult.blockName && (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.85rem', color: '#475569' }}>
-                      <Building2 size={14} color="#475569" />
-                      <span>{verifyResult.blockName}{verifyResult.roomNumber ? ` — Room ${verifyResult.roomNumber}` : ''}</span>
-                    </div>
-                  )}
-                  {verifyResult.mealType && (
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.85rem', color: '#475569' }}>
-                      <UtensilsCrossed size={14} color="#475569" />
-                      <span>{verifyResult.mealType} • {verifyResult.date}</span>
-                    </div>
-                  )}
-                </div>
-              )}
+                  </div>
+                );
+              })()}
 
               {!verifyResult.success && verifyResult.message && (
                 <p style={{ margin: 0, fontSize: '0.85rem', color: statusColor, fontWeight: 500 }}>

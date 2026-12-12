@@ -14,6 +14,7 @@ model Student {
   passwordHash     String
   name             String
   email            String          @unique
+  profilePicture   String?
   role             String          @default("STUDENT")
   allocationStatus String          @default("NOT_ALLOCATED") // ALLOCATED, PENDING, NOT_ALLOCATED
   blockName        String?

@@ -3,6 +3,7 @@ import crypto from 'crypto';
 import { authenticateStudent, AuthenticatedRequest } from '../middleware/auth.middleware';
 import { prisma } from '../services/prisma.service';
 import { complaintEventsService } from '../services/events.service';
+import { signMessQrPass, MESS_QR_PASS_TYPE } from '../utils/mess-qr-auth';
 
 const router = Router();
 
@@ -1084,20 +1085,30 @@ router.get(['/mess/qr', '/mess-qr'], authenticateStudent, async (req: Authentica
     const timestamp = now.toISOString();
     const epoch = Date.now();
     const tokenNonce = crypto.randomBytes(6).toString('hex').toUpperCase();
-    const passToken = `HMS-PASS-${student.jntuNo || 'STU'}-${epoch}-${tokenNonce}`;
+    const jntuNo = student.jntuNo || 'STU';
+    const passToken = `HMS-PASS-${jntuNo}-${epoch}-${tokenNonce}`;
     const validUntil = new Date(epoch + 15 * 60 * 1000).toISOString(); // 15-minute validity window
+
+    const signature = signMessQrPass({
+      studentId: student.id,
+      jntuNo,
+      passToken,
+      issuedAt: timestamp,
+      validUntil,
+    });
 
     const dynamicPayload = JSON.stringify({
       version: '2.0',
-      type: 'MESS_VERIFICATION_PASS',
+      type: MESS_QR_PASS_TYPE,
       studentId: student.id,
-      jntuNo: student.jntuNo,
+      jntuNo,
       studentName: student.name,
       roomNumber: student.roomNumber || 'N/A',
       blockName: student.blockName || 'Campusly Hostel',
       passToken,
       issuedAt: timestamp,
       validUntil,
+      signature,
     });
 
     res.json({
@@ -1105,6 +1116,7 @@ router.get(['/mess/qr', '/mess-qr'], authenticateStudent, async (req: Authentica
       isDynamic: true,
       payload: dynamicPayload,
       passToken,
+      signature,
       timestamp,
       validUntil,
       student: {

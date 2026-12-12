@@ -146,7 +146,7 @@ router.get('/dashboard', authenticateStudent, async (req: AuthenticatedRequest, 
         name: student.name,
         email: student.email,
         phone: null,
-        profilePicture: null,
+        profilePicture: student.profilePicture || null,
         role: student.role,
       },
       room: roomDetails,
@@ -246,7 +246,7 @@ router.get('/profile', authenticateStudent, async (req: AuthenticatedRequest, re
         name: student.name,
         email: student.email,
         phone: null,
-        profilePicture: null,
+        profilePicture: student.profilePicture || null,
         role: student.role,
         allocationStatus,
         blockName,
@@ -275,17 +275,25 @@ const handleProfilePictureUpload = async (req: AuthenticatedRequest, res: Respon
       return;
     }
 
-    const { profilePicture, phone } = req.body || {};
+    const { profilePicture } = req.body || {};
 
     if (profilePicture !== undefined && typeof profilePicture !== 'string' && profilePicture !== null) {
       res.status(400).json({ success: false, message: 'Invalid profile picture format.' });
       return;
     }
 
+    const updated = await prisma.student.update({
+      where: { id: req.student.id },
+      data: {
+        ...(profilePicture !== undefined ? { profilePicture } : {}),
+      },
+      select: { profilePicture: true },
+    });
+
     res.status(200).json({
       success: true,
       message: 'Profile updated successfully.',
-      profilePicture: null,
+      profilePicture: updated.profilePicture || null,
       phone: null,
     });
   } catch (error: any) {
@@ -307,6 +315,11 @@ router.delete('/profile/picture', authenticateStudent, async (req: Authenticated
       res.status(401).json({ success: false, message: 'Authentication required.' });
       return;
     }
+
+    await prisma.student.update({
+      where: { id: req.student.id },
+      data: { profilePicture: null },
+    });
 
     res.status(200).json({
       success: true,
