@@ -14,11 +14,13 @@ import {
   Mail,
   Ticket,
   BedDouble,
+  Upload,
 } from 'lucide-react';
 import { managementApiService } from '../services/api';
 
 interface WardenQrScannerProps {
   onClose: () => void;
+  onVerified?: () => void;
   defaultMeal?: string;
   defaultDate?: string;
 }
@@ -51,6 +53,7 @@ const SCANNER_ID = 'warden-qr-reader';
 
 export const WardenQrScanner: React.FC<WardenQrScannerProps> = ({
   onClose,
+  onVerified,
   defaultMeal = 'LUNCH',
   defaultDate,
 }) => {
@@ -66,6 +69,8 @@ export const WardenQrScanner: React.FC<WardenQrScannerProps> = ({
   const [lastScannedAt, setLastScannedAt] = useState<string | null>(null);
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const debounceRef = useRef<NodeJS.Timeout | null>(null);
+  const isVerifyingRef = useRef<boolean>(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   const stopScanner = useCallback(async () => {
     if (scannerRef.current) {
@@ -85,14 +90,15 @@ export const WardenQrScanner: React.FC<WardenQrScannerProps> = ({
   }, []);
 
   const handleScannedCode = useCallback(async (decodedText: string) => {
-    if (isVerifying) return;
+    if (isVerifyingRef.current) return;
 
-    // Debounce: ignore scans within 3s of last scan
+    // Debounce: ignore duplicate frames within 2.5s of last scan
     if (debounceRef.current) return;
     debounceRef.current = setTimeout(() => {
       debounceRef.current = null;
-    }, 3000);
+    }, 2500);
 
+    isVerifyingRef.current = true;
     setIsVerifying(true);
     setVerifyResult(null);
     setPhotoLoadError(false);
@@ -121,15 +127,19 @@ export const WardenQrScanner: React.FC<WardenQrScannerProps> = ({
       });
 
       setVerifyResult(res);
+      if (res.success) {
+        onVerified?.();
+      }
     } catch (err: any) {
       setVerifyResult({
         success: false,
         message: err.message || 'Verification failed. Please try again.',
       });
     } finally {
+      isVerifyingRef.current = false;
       setIsVerifying(false);
     }
-  }, [isVerifying, scannerMeal, scannerDate, stopScanner]);
+  }, [scannerMeal, scannerDate, stopScanner, onVerified]);
 
   const startScanner = useCallback(async () => {
     setVerifyResult(null);
@@ -196,9 +206,33 @@ export const WardenQrScanner: React.FC<WardenQrScannerProps> = ({
   }, [stopScanner, onClose]);
 
   const handleRescan = async () => {
+    if (debounceRef.current) {
+      clearTimeout(debounceRef.current);
+      debounceRef.current = null;
+    }
     setVerifyResult(null);
     setError(null);
     await startScanner();
+  };
+
+  const handleQrImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    if (debounceRef.current) {
+      clearTimeout(debounceRef.current);
+      debounceRef.current = null;
+    }
+    setError(null);
+    try {
+      const fileScanner = new Html5Qrcode('warden-qr-file-reader', { verbose: false });
+      const decodedText = await fileScanner.scanFile(file, false);
+      fileScanner.clear();
+      await handleScannedCode(decodedText);
+    } catch {
+      setError('Could not detect a valid QR code in the selected image.');
+    }
   };
 
   const statusColor = verifyResult?.success
@@ -568,34 +602,60 @@ export const WardenQrScanner: React.FC<WardenQrScannerProps> = ({
         )}
 
         {/* Footer actions */}
+        <div id="warden-qr-file-reader" style={{ display: 'none' }} />
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept="image/*"
+          onChange={handleQrImageUpload}
+          style={{ display: 'none' }}
+          aria-label="Upload QR image"
+        />
         <div style={{
           padding: '0.95rem 1.35rem', borderTop: '1px solid #E2E8F0',
           background: '#F8FAFC',
-          display: 'flex', alignItems: 'center', gap: '0.75rem',
+          display: 'flex', alignItems: 'center', gap: '0.65rem', flexWrap: 'wrap',
         }}>
           {!isCameraStarted && !isVerifying ? (
-            <button
-              type="button"
-              onClick={verifyResult ? handleRescan : startScanner}
-              disabled={isScanning && !isCameraStarted}
-              style={{
-                flex: 1, height: '42px', display: 'inline-flex', alignItems: 'center',
-                justifyContent: 'center', gap: '0.5rem',
-                background: '#151B54', color: '#FFFFFF',
-                border: 'none', borderRadius: '10px',
-                padding: '0 1.25rem', fontWeight: 700,
-                fontSize: '0.88rem', cursor: 'pointer',
-                transition: 'all 0.15s ease',
-                opacity: isScanning && !isCameraStarted ? 0.6 : 1,
-              }}
-            >
-              {isScanning && !isCameraStarted
-                ? <><RotateCw size={16} style={{ animation: 'spin 1s linear infinite' }} /> Starting...</>
-                : verifyResult
-                  ? <><ScanLine size={16} /> Scan Next Student</>
-                  : <><Camera size={16} /> Start Scanner</>
-              }
-            </button>
+            <>
+              <button
+                type="button"
+                onClick={verifyResult ? handleRescan : startScanner}
+                disabled={isScanning && !isCameraStarted}
+                style={{
+                  flex: 1, minWidth: '160px', height: '42px', display: 'inline-flex', alignItems: 'center',
+                  justifyContent: 'center', gap: '0.5rem',
+                  background: '#151B54', color: '#FFFFFF',
+                  border: 'none', borderRadius: '10px',
+                  padding: '0 1.15rem', fontWeight: 700,
+                  fontSize: '0.88rem', cursor: 'pointer',
+                  transition: 'all 0.15s ease',
+                  opacity: isScanning && !isCameraStarted ? 0.6 : 1,
+                }}
+              >
+                {isScanning && !isCameraStarted
+                  ? <><RotateCw size={16} style={{ animation: 'spin 1s linear infinite' }} /> Starting...</>
+                  : verifyResult
+                    ? <><ScanLine size={16} /> Scan Next Student</>
+                    : <><Camera size={16} /> Start Scanner</>
+                }
+              </button>
+              <button
+                type="button"
+                onClick={() => fileInputRef.current?.click()}
+                style={{
+                  height: '42px', padding: '0 0.9rem', display: 'inline-flex', alignItems: 'center',
+                  justifyContent: 'center', gap: '0.4rem',
+                  background: '#FFFFFF', color: '#151B54',
+                  border: '1px solid #CBD5E1', borderRadius: '10px',
+                  fontWeight: 700, fontSize: '0.82rem', cursor: 'pointer',
+                  whiteSpace: 'nowrap',
+                }}
+                title="Verify a student QR code from an uploaded image"
+              >
+                <Upload size={15} /> QR Image
+              </button>
+            </>
           ) : (
             <button
               type="button"

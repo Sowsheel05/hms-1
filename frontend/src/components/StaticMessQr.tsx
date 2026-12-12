@@ -235,20 +235,24 @@ export const StaticMessQrModal: React.FC<StaticMessQrModalProps> = ({
 
   useEffect(() => {
     let isMounted = true;
-    QRCode.toDataURL(modalPayload, {
-      width: 280,
-      margin: 2,
-      color: {
-        dark: '#0F172A',
-        light: '#FFFFFF',
-      },
-    })
-      .then((url) => {
-        if (isMounted) setModalQrUrl(url);
+    if (modalPayload && modalPayload !== STATIC_MESS_QR_PAYLOAD) {
+      QRCode.toDataURL(modalPayload, {
+        width: 280,
+        margin: 2,
+        color: {
+          dark: '#0F172A',
+          light: '#FFFFFF',
+        },
       })
-      .catch((err) => {
-        console.error('Failed to generate modal QR:', err);
-      });
+        .then((url) => {
+          if (isMounted) setModalQrUrl(url);
+        })
+        .catch((err) => {
+          console.error('Failed to generate modal QR:', err);
+        });
+    } else {
+      setModalQrUrl('');
+    }
 
     // Close on Escape key
     const handleKeyDown = (e: KeyboardEvent) => {

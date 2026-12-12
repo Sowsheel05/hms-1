@@ -3703,6 +3703,11 @@ export const MessManagementPage: React.FC<MessManagementPageProps> = () => {
               fetchAttendanceMarking(markingPage, true);
             }
           }}
+          onVerified={() => {
+            if (activeTab === 'attendance-marking') {
+              fetchAttendanceMarking(markingPage, true);
+            }
+          }}
           defaultMeal={markingMeal}
           defaultDate={markingDate}
         />

@@ -44,7 +44,7 @@ app.use(
   })
 );
 
-app.use(express.json({ limit: '1mb' }));
+app.use(express.json({ limit: '10mb' }));
 
 // Safe request logger
 app.use((req, res, next) => {
