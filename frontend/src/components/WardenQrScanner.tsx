@@ -222,29 +222,31 @@ export const WardenQrScanner: React.FC<WardenQrScannerProps> = ({
     >
       <div style={{
         background: '#FFFFFF', borderRadius: '20px',
-        width: '100%', maxWidth: '500px',
+        width: '100%', maxWidth: '520px',
         maxHeight: '92vh', overflowY: 'auto',
         boxShadow: '0 25px 60px -10px rgba(0,0,0,0.35)',
       }}>
         {/* Header */}
         <div style={{
           background: 'linear-gradient(135deg, #151B54 0%, #2563EB 100%)',
-          padding: '1.25rem 1.5rem',
+          padding: '1.1rem 1.35rem',
           display: 'flex', alignItems: 'center', justifyContent: 'space-between',
+          gap: '0.75rem',
         }}>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', minWidth: 0 }}>
             <div style={{
               width: 40, height: 40, borderRadius: '10px',
-              background: 'rgba(255,255,255,0.2)',
+              background: 'rgba(255,255,255,0.18)',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
+              flexShrink: 0,
             }}>
-              <ScanLine size={22} color="#FFFFFF" />
+              <ScanLine size={20} color="#FFFFFF" />
             </div>
-            <div>
-              <h2 id="warden-scanner-title" style={{ margin: 0, fontSize: '1.05rem', fontWeight: 800, color: '#FFFFFF' }}>
+            <div style={{ minWidth: 0 }}>
+              <h2 id="warden-scanner-title" style={{ margin: 0, fontSize: '1.02rem', fontWeight: 800, color: '#FFFFFF', lineHeight: 1.25 }}>
                 Mess QR Scanner
               </h2>
-              <p style={{ margin: 0, fontSize: '0.775rem', color: 'rgba(255,255,255,0.7)' }}>
+              <p style={{ margin: '0.1rem 0 0', fontSize: '0.75rem', color: 'rgba(255,255,255,0.78)' }}>
                 Warden attendance verification
               </p>
             </div>
@@ -254,44 +256,45 @@ export const WardenQrScanner: React.FC<WardenQrScannerProps> = ({
             onClick={() => { stopScanner(); onClose(); }}
             style={{
               background: 'rgba(255,255,255,0.15)', border: 'none',
-              borderRadius: '8px', padding: '0.5rem', cursor: 'pointer',
+              borderRadius: '8px', width: 34, height: 34, cursor: 'pointer',
               display: 'flex', alignItems: 'center', justifyContent: 'center',
-              color: '#FFFFFF',
+              color: '#FFFFFF', flexShrink: 0,
             }}
             aria-label="Close scanner"
           >
-            <X size={20} />
+            <X size={18} />
           </button>
         </div>
 
-        {/* Filters */}
+        {/* Filters — equal 2-column grid */}
         <div style={{
-          padding: '1rem 1.25rem', background: '#F8FAFC',
+          padding: '0.9rem 1.35rem', background: '#F8FAFC',
           borderBottom: '1px solid #E2E8F0',
-          display: 'flex', gap: '0.75rem', flexWrap: 'wrap',
+          display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '0.75rem',
         }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', flex: 1 }}>
-            <label style={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748B', textTransform: 'uppercase' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+            <label style={{ fontSize: '0.68rem', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
               Meal Slot
             </label>
             <select
               value={scannerMeal}
               onChange={e => setScannerMeal(e.target.value)}
               style={{
+                width: '100%', height: '38px',
                 border: '1px solid #CBD5E1', borderRadius: '8px',
-                padding: '0.45rem 0.75rem', fontSize: '0.85rem',
+                padding: '0 0.65rem', fontSize: '0.84rem',
                 fontWeight: 600, color: '#0F172A', background: '#FFFFFF',
-                cursor: 'pointer',
+                cursor: 'pointer', boxSizing: 'border-box',
               }}
             >
-              <option value="BREAKFAST">🍳 Breakfast</option>
-              <option value="LUNCH">🍲 Lunch</option>
-              <option value="SNACKS">☕ Evening Snacks</option>
-              <option value="DINNER">🍛 Dinner</option>
+              <option value="BREAKFAST">Breakfast</option>
+              <option value="LUNCH">Lunch</option>
+              <option value="SNACKS">Evening Snacks</option>
+              <option value="DINNER">Dinner</option>
             </select>
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem', flex: 1 }}>
-            <label style={{ fontSize: '0.7rem', fontWeight: 700, color: '#64748B', textTransform: 'uppercase' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+            <label style={{ fontSize: '0.68rem', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
               Date
             </label>
             <input
@@ -299,97 +302,107 @@ export const WardenQrScanner: React.FC<WardenQrScannerProps> = ({
               value={scannerDate}
               onChange={e => setScannerDate(e.target.value)}
               style={{
+                width: '100%', height: '38px',
                 border: '1px solid #CBD5E1', borderRadius: '8px',
-                padding: '0.45rem 0.75rem', fontSize: '0.85rem',
+                padding: '0 0.65rem', fontSize: '0.84rem',
                 fontWeight: 600, color: '#0F172A', background: '#FFFFFF',
+                boxSizing: 'border-box',
               }}
             />
           </div>
         </div>
 
-        {/* Camera viewport */}
-        <div style={{ padding: '1.25rem', background: '#0F172A', minHeight: '280px', position: 'relative' }}>
-          {/* QR target div — html5-qrcode renders into here */}
-          <div
-            id={SCANNER_ID}
-            style={{
-              borderRadius: '12px',
-              overflow: 'hidden',
-              display: isCameraStarted ? 'block' : 'none',
-            }}
-          />
+        {/* Camera viewport — collapsed when showing scan result */}
+        {(!verifyResult || isCameraStarted || isVerifying) && (
+          <div style={{ padding: '1.25rem 1.35rem', background: '#0F172A', minHeight: '250px', position: 'relative', display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+            {/* QR target div — html5-qrcode renders into here */}
+            <div
+              id={SCANNER_ID}
+              style={{
+                borderRadius: '12px',
+                overflow: 'hidden',
+                display: isCameraStarted ? 'block' : 'none',
+              }}
+            />
 
-          {/* Placeholder when camera is off */}
-          {!isCameraStarted && !isVerifying && !verifyResult && (
-            <div style={{
-              display: 'flex', flexDirection: 'column', alignItems: 'center',
-              justifyContent: 'center', minHeight: '220px', gap: '1rem',
-            }}>
+            {/* Placeholder when camera is off */}
+            {!isCameraStarted && !isVerifying && !verifyResult && (
               <div style={{
-                width: 80, height: 80, borderRadius: '20px',
-                background: 'rgba(255,255,255,0.08)',
-                display: 'flex', alignItems: 'center', justifyContent: 'center',
+                display: 'flex', flexDirection: 'column', alignItems: 'center',
+                justifyContent: 'center', minHeight: '210px', gap: '0.85rem',
               }}>
-                <QrCode size={40} color="rgba(255,255,255,0.5)" />
+                <div style={{
+                  width: 72, height: 72, borderRadius: '18px',
+                  background: 'rgba(255,255,255,0.08)',
+                  display: 'flex', alignItems: 'center', justifyContent: 'center',
+                }}>
+                  <QrCode size={36} color="rgba(255,255,255,0.55)" />
+                </div>
+                <p style={{ color: 'rgba(255,255,255,0.65)', fontSize: '0.86rem', textAlign: 'center', margin: 0, lineHeight: 1.5 }}>
+                  Press <strong style={{ color: '#FFFFFF' }}>Start Scanner</strong> and point<br />
+                  your camera at the student&apos;s Mess Pass QR
+                </p>
               </div>
-              <p style={{ color: 'rgba(255,255,255,0.5)', fontSize: '0.875rem', textAlign: 'center', margin: 0 }}>
-                Press <strong style={{ color: '#FFFFFF' }}>Start Scanner</strong> and point<br />
-                your camera at the student's QR code
-              </p>
-            </div>
-          )}
+            )}
 
-          {/* Verifying overlay */}
-          {isVerifying && (
-            <div style={{
-              position: 'absolute', inset: 0,
-              display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
-              background: 'rgba(15,23,42,0.92)', borderRadius: '12px',
-              gap: '0.75rem',
-            }}>
-              <RotateCw size={36} color="#60A5FA" style={{ animation: 'spin 1s linear infinite' }} />
-              <p style={{ color: '#FFFFFF', fontWeight: 600, margin: 0 }}>Verifying with server...</p>
-            </div>
-          )}
+            {/* Verifying overlay */}
+            {isVerifying && (
+              <div style={{
+                position: 'absolute', inset: 0,
+                display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center',
+                background: 'rgba(15,23,42,0.92)',
+                gap: '0.75rem',
+              }}>
+                <RotateCw size={34} color="#60A5FA" style={{ animation: 'spin 1s linear infinite' }} />
+                <p style={{ color: '#FFFFFF', fontWeight: 600, fontSize: '0.9rem', margin: 0 }}>Authenticating QR pass...</p>
+              </div>
+            )}
 
-          {/* Error */}
-          {error && !verifyResult && (
-            <div style={{
-              margin: '1rem 0', background: 'rgba(239,68,68,0.15)',
-              border: '1px solid rgba(239,68,68,0.3)',
-              borderRadius: '10px', padding: '0.85rem 1rem',
-              display: 'flex', alignItems: 'flex-start', gap: '0.65rem',
-            }}>
-              <AlertTriangle size={18} color="#FCA5A5" style={{ flexShrink: 0, marginTop: '1px' }} />
-              <p style={{ color: '#FCA5A5', fontSize: '0.85rem', margin: 0, fontWeight: 500 }}>{error}</p>
-            </div>
-          )}
-        </div>
+            {/* Error */}
+            {error && !verifyResult && (
+              <div style={{
+                marginTop: '0.75rem', background: 'rgba(239,68,68,0.16)',
+                border: '1px solid rgba(239,68,68,0.35)',
+                borderRadius: '10px', padding: '0.75rem 0.9rem',
+                display: 'flex', alignItems: 'center', gap: '0.6rem',
+              }}>
+                <AlertTriangle size={18} color="#FCA5A5" style={{ flexShrink: 0 }} />
+                <p style={{ color: '#FCA5A5', fontSize: '0.83rem', margin: 0, fontWeight: 500, lineHeight: 1.4 }}>{error}</p>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* Result card */}
         {verifyResult && (
-          <div style={{ padding: '1.25rem', borderTop: '1px solid #E2E8F0' }}>
+          <div style={{ padding: '1.15rem 1.35rem', background: '#FFFFFF' }}>
             <div style={{
-              background: statusBg, border: `1px solid ${statusColor}30`,
-              borderRadius: '14px', padding: '1.15rem',
+              background: statusBg, border: `1px solid ${statusColor}35`,
+              borderRadius: '14px', padding: '1rem',
+              display: 'flex', flexDirection: 'column', gap: '0.85rem',
             }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginBottom: '0.85rem' }}>
-                {verifyResult.success
-                  ? <CheckCircle2 size={22} color={statusColor} />
-                  : <AlertTriangle size={22} color={statusColor} />
-                }
-                <div>
-                  <p style={{ margin: 0, fontWeight: 800, color: statusColor, fontSize: '0.95rem' }}>
+              {/* Top Status Row */}
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.6rem', flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                  {verifyResult.success
+                    ? <CheckCircle2 size={20} color={statusColor} style={{ flexShrink: 0 }} />
+                    : <AlertTriangle size={20} color={statusColor} style={{ flexShrink: 0 }} />
+                  }
+                  <p style={{ margin: 0, fontWeight: 800, color: statusColor, fontSize: '0.94rem' }}>
                     {verifyResult.success
-                      ? verifyResult.isAlreadyMarked ? 'Already Marked' : '✓ Verified — Attendance Marked'
+                      ? verifyResult.isAlreadyMarked ? 'Already Marked' : 'Verified — Attendance Marked'
                       : 'Verification Failed'}
                   </p>
-                  {lastScannedAt && (
-                    <p style={{ margin: 0, fontSize: '0.72rem', color: '#64748B', display: 'flex', alignItems: 'center', gap: '0.3rem' }}>
-                      <Clock size={11} /> Scanned at {lastScannedAt}
-                    </p>
-                  )}
                 </div>
+                {lastScannedAt && (
+                  <span style={{
+                    fontSize: '0.72rem', fontWeight: 600, color: '#475569',
+                    background: 'rgba(255,255,255,0.75)', padding: '0.2rem 0.5rem',
+                    borderRadius: '6px', display: 'inline-flex', alignItems: 'center', gap: '0.3rem',
+                  }}>
+                    <Clock size={11} /> {lastScannedAt}
+                  </span>
+                )}
               </div>
 
               {verifyResult.success && (() => {
@@ -415,11 +428,11 @@ export const WardenQrScanner: React.FC<WardenQrScannerProps> = ({
                       : { bg: '#F1F5F9', text: '#475569', border: '#CBD5E1' };
 
                 return (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
+                  <>
                     {/* Student Photo + Primary Identity */}
                     <div style={{
                       display: 'flex', alignItems: 'center', gap: '0.9rem',
-                      background: '#FFFFFF', padding: '0.75rem', borderRadius: '12px',
+                      background: '#FFFFFF', padding: '0.8rem', borderRadius: '12px',
                       border: '1px solid rgba(15,23,42,0.08)',
                     }}>
                       {studentPhoto && !photoLoadError ? (
@@ -428,7 +441,7 @@ export const WardenQrScanner: React.FC<WardenQrScannerProps> = ({
                           alt={verifyResult.studentName || 'Student photo'}
                           onError={() => setPhotoLoadError(true)}
                           style={{
-                            width: 72, height: 72, borderRadius: '12px',
+                            width: 76, height: 76, borderRadius: '12px',
                             objectFit: 'cover', flexShrink: 0,
                             border: `2px solid ${statusColor}`,
                             background: '#F8FAFC',
@@ -438,9 +451,9 @@ export const WardenQrScanner: React.FC<WardenQrScannerProps> = ({
                         <div
                           aria-label="Student avatar"
                           style={{
-                            width: 72, height: 72, borderRadius: '12px',
+                            width: 76, height: 76, borderRadius: '12px',
                             background: 'linear-gradient(135deg, #151B54 0%, #2563EB 100%)',
-                            color: '#FFFFFF', fontWeight: 800, fontSize: '1.35rem',
+                            color: '#FFFFFF', fontWeight: 800, fontSize: '1.4rem',
                             display: 'flex', alignItems: 'center', justifyContent: 'center',
                             flexShrink: 0, letterSpacing: '0.04em',
                             border: `2px solid ${statusColor}`,
@@ -450,16 +463,17 @@ export const WardenQrScanner: React.FC<WardenQrScannerProps> = ({
                         </div>
                       )}
 
-                      <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', flexWrap: 'wrap' }}>
-                          <span style={{ fontWeight: 800, color: '#0F172A', fontSize: '1rem' }}>
+                      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+                        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '0.4rem', flexWrap: 'wrap' }}>
+                          <span style={{ fontWeight: 800, color: '#0F172A', fontSize: '1rem', lineHeight: 1.25 }}>
                             {verifyResult.studentName || 'Student'}
                           </span>
                           {verifyResult.indentStatus && (
                             <span style={{
-                              fontSize: '0.7rem', fontWeight: 700, padding: '0.15rem 0.45rem',
-                              borderRadius: '6px', background: indentColors.bg,
+                              fontSize: '0.68rem', fontWeight: 700, padding: '0.15rem 0.5rem',
+                              borderRadius: '999px', background: indentColors.bg,
                               color: indentColors.text, border: `1px solid ${indentColors.border}`,
+                              whiteSpace: 'nowrap',
                             }}>
                               {indentLabel}
                             </span>
@@ -468,7 +482,7 @@ export const WardenQrScanner: React.FC<WardenQrScannerProps> = ({
                         {verifyResult.jntuNo && (
                           <div style={{
                             fontFamily: 'monospace', fontSize: '0.8rem', fontWeight: 700,
-                            color: '#1E293B', marginTop: '0.15rem',
+                            color: '#334155',
                           }}>
                             ID: {verifyResult.jntuNo}
                           </div>
@@ -476,7 +490,7 @@ export const WardenQrScanner: React.FC<WardenQrScannerProps> = ({
                         {verifyResult.email && (
                           <div style={{
                             display: 'flex', alignItems: 'center', gap: '0.35rem',
-                            fontSize: '0.75rem', color: '#64748B', marginTop: '0.2rem',
+                            fontSize: '0.75rem', color: '#64748B',
                             overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
                           }}>
                             <Mail size={12} color="#64748B" style={{ flexShrink: 0 }} />
@@ -486,49 +500,66 @@ export const WardenQrScanner: React.FC<WardenQrScannerProps> = ({
                       </div>
                     </div>
 
-                    {/* Hostel, Room, Meal & Token Details */}
+                    {/* Structured 2-Column Hostel, Meal & Token Details */}
                     <div style={{
-                      display: 'grid', gridTemplateColumns: '1fr', gap: '0.4rem',
-                      fontSize: '0.84rem', color: '#334155',
+                      background: 'rgba(255,255,255,0.85)', borderRadius: '10px',
+                      padding: '0.75rem 0.85rem', border: '1px solid rgba(15,23,42,0.06)',
+                      display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(185px, 1fr))',
+                      gap: '0.6rem 0.9rem', fontSize: '0.8rem', color: '#334155',
                     }}>
-                      {verifyResult.blockName && (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                          <Building2 size={14} color="#475569" style={{ flexShrink: 0 }} />
-                          <span>
-                            <strong>{verifyResult.blockName}</strong>
-                            {verifyResult.floorName ? ` • ${verifyResult.floorName}` : ''}
-                            {verifyResult.roomNumber ? ` • Room ${verifyResult.roomNumber}` : ''}
-                            {verifyResult.bedNumber ? ` (Bed ${verifyResult.bedNumber})` : ''}
-                          </span>
+                      <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.45rem' }}>
+                        <Building2 size={14} color="#475569" style={{ flexShrink: 0, marginTop: '2px' }} />
+                        <div>
+                          <div style={{ fontSize: '0.67rem', fontWeight: 700, color: '#64748B', textTransform: 'uppercase' }}>Hostel & Room</div>
+                          <div style={{ fontWeight: 700, color: '#0F172A' }}>
+                            {verifyResult.blockName || 'Hostel'}{verifyResult.roomNumber ? ` • Rm ${verifyResult.roomNumber}` : ''}
+                          </div>
+                          {verifyResult.floorName && (
+                            <div style={{ fontSize: '0.72rem', color: '#64748B' }}>{verifyResult.floorName}</div>
+                          )}
                         </div>
-                      )}
-                      {verifyResult.roomType && (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#475569' }}>
-                          <BedDouble size={14} color="#475569" style={{ flexShrink: 0 }} />
-                          <span>{verifyResult.roomType}</span>
+                      </div>
+
+                      <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.45rem' }}>
+                        <BedDouble size={14} color="#475569" style={{ flexShrink: 0, marginTop: '2px' }} />
+                        <div>
+                          <div style={{ fontSize: '0.67rem', fontWeight: 700, color: '#64748B', textTransform: 'uppercase' }}>Bed & Type</div>
+                          <div style={{ fontWeight: 700, color: '#0F172A' }}>
+                            {verifyResult.bedNumber ? `Bed ${verifyResult.bedNumber}` : 'Assigned'}
+                          </div>
+                          {verifyResult.roomType && (
+                            <div style={{ fontSize: '0.72rem', color: '#64748B' }}>{verifyResult.roomType}</div>
+                          )}
                         </div>
-                      )}
-                      {verifyResult.mealType && (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#475569' }}>
-                          <UtensilsCrossed size={14} color="#475569" style={{ flexShrink: 0 }} />
-                          <span>{verifyResult.mealType} • {verifyResult.date}</span>
+                      </div>
+
+                      <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.45rem' }}>
+                        <UtensilsCrossed size={14} color="#475569" style={{ flexShrink: 0, marginTop: '2px' }} />
+                        <div>
+                          <div style={{ fontSize: '0.67rem', fontWeight: 700, color: '#64748B', textTransform: 'uppercase' }}>Meal Slot</div>
+                          <div style={{ fontWeight: 700, color: '#0F172A' }}>
+                            {verifyResult.mealType || scannerMeal}
+                          </div>
+                          <div style={{ fontSize: '0.72rem', color: '#64748B' }}>{verifyResult.date || scannerDate}</div>
                         </div>
-                      )}
-                      {verifyResult.tokenNumber && (
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', color: '#475569' }}>
-                          <Ticket size={14} color="#475569" style={{ flexShrink: 0 }} />
-                          <span style={{ fontFamily: 'monospace', fontWeight: 700 }}>
-                            Token: {verifyResult.tokenNumber}
-                          </span>
+                      </div>
+
+                      <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.45rem' }}>
+                        <Ticket size={14} color="#475569" style={{ flexShrink: 0, marginTop: '2px' }} />
+                        <div>
+                          <div style={{ fontSize: '0.67rem', fontWeight: 700, color: '#64748B', textTransform: 'uppercase' }}>Mess Token</div>
+                          <div style={{ fontWeight: 700, color: '#0F172A', fontFamily: verifyResult.tokenNumber ? 'monospace' : 'inherit' }}>
+                            {verifyResult.tokenNumber || 'Walk-in (No Token)'}
+                          </div>
                         </div>
-                      )}
+                      </div>
                     </div>
-                  </div>
+                  </>
                 );
               })()}
 
               {!verifyResult.success && verifyResult.message && (
-                <p style={{ margin: 0, fontSize: '0.85rem', color: statusColor, fontWeight: 500 }}>
+                <p style={{ margin: 0, fontSize: '0.84rem', color: statusColor, fontWeight: 600, lineHeight: 1.45 }}>
                   {verifyResult.message}
                 </p>
               )}
@@ -538,8 +569,9 @@ export const WardenQrScanner: React.FC<WardenQrScannerProps> = ({
 
         {/* Footer actions */}
         <div style={{
-          padding: '1rem 1.25rem', borderTop: '1px solid #E2E8F0',
-          display: 'flex', gap: '0.75rem',
+          padding: '0.95rem 1.35rem', borderTop: '1px solid #E2E8F0',
+          background: '#F8FAFC',
+          display: 'flex', alignItems: 'center', gap: '0.75rem',
         }}>
           {!isCameraStarted && !isVerifying ? (
             <button
@@ -547,12 +579,12 @@ export const WardenQrScanner: React.FC<WardenQrScannerProps> = ({
               onClick={verifyResult ? handleRescan : startScanner}
               disabled={isScanning && !isCameraStarted}
               style={{
-                flex: 1, display: 'inline-flex', alignItems: 'center',
+                flex: 1, height: '42px', display: 'inline-flex', alignItems: 'center',
                 justifyContent: 'center', gap: '0.5rem',
                 background: '#151B54', color: '#FFFFFF',
                 border: 'none', borderRadius: '10px',
-                padding: '0.75rem 1.25rem', fontWeight: 700,
-                fontSize: '0.9rem', cursor: 'pointer',
+                padding: '0 1.25rem', fontWeight: 700,
+                fontSize: '0.88rem', cursor: 'pointer',
                 transition: 'all 0.15s ease',
                 opacity: isScanning && !isCameraStarted ? 0.6 : 1,
               }}
@@ -569,12 +601,12 @@ export const WardenQrScanner: React.FC<WardenQrScannerProps> = ({
               type="button"
               onClick={stopScanner}
               style={{
-                flex: 1, display: 'inline-flex', alignItems: 'center',
+                flex: 1, height: '42px', display: 'inline-flex', alignItems: 'center',
                 justifyContent: 'center', gap: '0.5rem',
-                background: '#F1F5F9', color: '#475569',
+                background: '#FFFFFF', color: '#334155',
                 border: '1px solid #CBD5E1', borderRadius: '10px',
-                padding: '0.75rem 1.25rem', fontWeight: 700,
-                fontSize: '0.9rem', cursor: 'pointer',
+                padding: '0 1.25rem', fontWeight: 700,
+                fontSize: '0.88rem', cursor: 'pointer',
               }}
             >
               <X size={16} /> Stop Camera
@@ -584,10 +616,11 @@ export const WardenQrScanner: React.FC<WardenQrScannerProps> = ({
             type="button"
             onClick={() => { stopScanner(); onClose(); }}
             style={{
-              padding: '0.75rem 1.25rem',
-              background: 'transparent', color: '#64748B',
-              border: '1px solid #E2E8F0', borderRadius: '10px',
-              fontWeight: 600, fontSize: '0.875rem', cursor: 'pointer',
+              height: '42px', minWidth: '92px',
+              padding: '0 1.15rem',
+              background: '#FFFFFF', color: '#64748B',
+              border: '1px solid #CBD5E1', borderRadius: '10px',
+              fontWeight: 600, fontSize: '0.86rem', cursor: 'pointer',
             }}
           >
             Close

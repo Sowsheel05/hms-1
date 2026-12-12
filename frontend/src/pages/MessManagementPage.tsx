@@ -1237,7 +1237,7 @@ export const MessManagementPage: React.FC<MessManagementPageProps> = () => {
               {/* Search Box */}
               <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
                 <label style={{ fontSize: '0.725rem', fontWeight: 700, color: '#475569', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Search Resident</label>
-                <div className="campusly-search-input-group" style={{ minWidth: '260px', position: 'relative' }}>
+                <div className="campusly-search-input-group" style={{ minWidth: '250px', position: 'relative' }}>
                   <Search size={16} className="campusly-search-icon" style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: '#64748B', pointerEvents: 'none' }} />
                   <input
                     type="text"
@@ -1248,72 +1248,40 @@ export const MessManagementPage: React.FC<MessManagementPageProps> = () => {
                       setMarkingSearch(e.target.value);
                       setMarkingPage(1);
                     }}
-                    style={{ height: '40px', borderRadius: '8px', border: '1px solid #CBD5E1', paddingLeft: '2.4rem', fontSize: '0.85rem' }}
+                    style={{ height: '40px', borderRadius: '8px', border: '1px solid #CBD5E1', paddingLeft: '2.4rem', fontSize: '0.85rem', boxSizing: 'border-box' }}
                     aria-label="Search students by name, email or ID"
                   />
                 </div>
               </div>
 
               {/* Batch Action Button */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
-                <label style={{ fontSize: '0.725rem', fontWeight: 700, color: 'transparent', userSelect: 'none' }}>Action</label>
-                <button
-                  type="button"
-                  className="btn-mark-ate"
-                  onClick={handleMarkAllIndentedAte}
-                  disabled={!markingData || markingData.students.length === 0}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '0.4rem',
-                    padding: '0 1rem',
-                    height: '40px',
-                    borderRadius: '8px',
-                    fontWeight: 700,
-                    fontSize: '0.85rem',
-                    backgroundColor: '#10B981',
-                    color: '#FFFFFF',
-                    border: 'none',
-                    cursor: 'pointer',
-                    boxShadow: '0 1px 2px rgba(16, 185, 129, 0.2)',
-                    transition: 'all 0.15s ease'
-                  }}
-                >
-                  <Check size={16} />
-                  <span>Mark All Indented</span>
-                </button>
-              </div>
-
-              {/* Warden QR Scanner Button */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
-                <label style={{ fontSize: '0.725rem', fontWeight: 700, color: 'transparent', userSelect: 'none' }}>Scanner</label>
-                <button
-                  type="button"
-                  onClick={() => setIsQrScannerOpen(true)}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    gap: '0.4rem',
-                    padding: '0 1rem',
-                    height: '40px',
-                    borderRadius: '8px',
-                    fontWeight: 700,
-                    fontSize: '0.85rem',
-                    backgroundColor: '#151B54',
-                    color: '#FFFFFF',
-                    border: 'none',
-                    cursor: 'pointer',
-                    boxShadow: '0 1px 2px rgba(21, 27, 84, 0.2)',
-                    transition: 'all 0.15s ease',
-                  }}
-                  title="Open QR scanner to verify student mess pass"
-                >
-                  <ScanLine size={16} />
-                  <span>Scan QR</span>
-                </button>
-              </div>
+              <button
+                type="button"
+                className="btn-mark-ate"
+                onClick={handleMarkAllIndentedAte}
+                disabled={!markingData || markingData.students.length === 0}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: '0.4rem',
+                  padding: '0 1.05rem',
+                  height: '40px',
+                  borderRadius: '8px',
+                  fontWeight: 700,
+                  fontSize: '0.85rem',
+                  backgroundColor: '#10B981',
+                  color: '#FFFFFF',
+                  border: 'none',
+                  cursor: 'pointer',
+                  boxShadow: '0 1px 2px rgba(16, 185, 129, 0.2)',
+                  transition: 'all 0.15s ease',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                <Check size={16} />
+                <span>Mark All Indented</span>
+              </button>
 
             </div>
           </div>
