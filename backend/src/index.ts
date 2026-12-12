@@ -1,5 +1,6 @@
 import express from 'express';
 import cors from 'cors';
+import helmet from 'helmet';
 import { config } from './config';
 import authRoutes from './routes/auth.routes';
 import dashboardRoutes from './routes/dashboard.routes';
@@ -23,12 +24,19 @@ const allowedOrigins = (process.env.CORS_ORIGIN || 'http://localhost:5173')
 
 const isOriginAllowed = (origin: string): boolean => {
   if (allowedOrigins.includes(origin)) return true;
-  // Allow localhost / 127.0.0.1 on any port in development
-  if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return true;
-  // Allow local LAN IPs (192.168.x.x, 10.x.x.x, 172.16-31.x.x) on any port
-  if (/^https?:\/\/(192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[0-1])\.\d+\.\d+)(:\d+)?$/.test(origin)) return true;
+  // Allow localhost / LAN IPs only in non-production environments
+  if (process.env.NODE_ENV !== 'production') {
+    if (/^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return true;
+    if (/^https?:\/\/(192\.168\.\d+\.\d+|10\.\d+\.\d+\.\d+|172\.(1[6-9]|2\d|3[0-1])\.\d+\.\d+)(:\d+)?$/.test(origin)) return true;
+  }
   return false;
 };
+
+app.use(
+  helmet({
+    crossOriginResourcePolicy: { policy: 'cross-origin' },
+  })
+);
 
 app.use(
   cors({
@@ -76,7 +84,9 @@ app.use('/api/student', complaintRoutes);
 app.use('/api/student', leaveRoutes);
 app.use('/api/student', notificationRoutes);
 app.use('/api/student', biometricRoutes);
-app.use('/api', testBiometricRouter);
+if (process.env.NODE_ENV !== 'production' || process.env.ENABLE_TEST_BIOMETRIC_ENDPOINT === 'true') {
+  app.use('/api', testBiometricRouter);
+}
 app.use('/api/student/hostel-application', hostelApplicationRoutes);
 app.use('/api/student', studentFeeRoutes);
 app.use('/api/management', managementRoutes);
