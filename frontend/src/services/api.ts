@@ -6040,6 +6040,7 @@ export interface AttendanceMarkingStudent {
   studentName: string;
   name: string;
   email: string;
+  profilePicture?: string | null;
   block: string;
   blockName: string;
   room: string;

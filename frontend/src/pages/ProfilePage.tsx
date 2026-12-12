@@ -7,8 +7,31 @@ interface ProfilePageProps {
   onNavigate: (path: string) => void;
 }
 
-const MAX_FILE_SIZE_MB = 2;
+const MAX_FILE_SIZE_MB = 5;
 const MAX_FILE_SIZE_BYTES = MAX_FILE_SIZE_MB * 1024 * 1024;
+
+function compressProfileImage(dataUrl: string, maxDim = 512, quality = 0.85): Promise<string> {
+  return new Promise((resolve) => {
+    const img = new Image();
+    img.onload = () => {
+      const scale = Math.min(1, maxDim / Math.max(img.width || 1, img.height || 1));
+      const width = Math.max(1, Math.round(img.width * scale));
+      const height = Math.max(1, Math.round(img.height * scale));
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) {
+        resolve(dataUrl);
+        return;
+      }
+      ctx.drawImage(img, 0, 0, width, height);
+      resolve(canvas.toDataURL('image/jpeg', quality));
+    };
+    img.onerror = () => resolve(dataUrl);
+    img.src = dataUrl;
+  });
+}
 
 export const ProfilePage: React.FC<ProfilePageProps> = ({ onNavigate }) => {
   const { user, updateUser } = useAuth();
@@ -47,7 +70,8 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ onNavigate }) => {
 
       const reader = new FileReader();
       reader.onload = async (ev) => {
-        const dataUrl = ev.target?.result as string;
+        const rawDataUrl = ev.target?.result as string;
+        const dataUrl = await compressProfileImage(rawDataUrl);
         setPreview(dataUrl);
 
         setUploading(true);
@@ -159,7 +183,7 @@ export const ProfilePage: React.FC<ProfilePageProps> = ({ onNavigate }) => {
           Profile Picture
         </h1>
         <p style={{ color: '#64748B', fontSize: '0.9rem', marginBottom: '2rem' }}>
-          Upload a photo to personalize your student account.
+          Upload a clear photo for your student account, Mess Pass, and Warden QR verification.
         </p>
 
         {/* Avatar Preview */}

@@ -1110,7 +1110,7 @@ export const MessManagementPage: React.FC<MessManagementPageProps> = () => {
             </div>
           </div>
 
-          {/* 2-Way Attendance Marking Mode Bar */}
+          {/* QR-First Attendance Mode Bar */}
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: '0.85rem', margin: '1rem 0' }}>
             <button
               type="button"
@@ -1119,22 +1119,26 @@ export const MessManagementPage: React.FC<MessManagementPageProps> = () => {
                 display: 'flex',
                 alignItems: 'center',
                 gap: '0.9rem',
-                padding: '0.95rem 1.15rem',
-                background: 'linear-gradient(135deg, #1E1B4B 0%, #312E81 100%)',
+                padding: '0.95rem 1.2rem',
+                background: 'linear-gradient(135deg, #151B54 0%, #2563EB 100%)',
                 color: '#FFFFFF',
-                border: '1px solid #4338CA',
+                border: '1px solid #1E40AF',
                 borderRadius: '12px',
                 cursor: 'pointer',
                 textAlign: 'left',
-                boxShadow: '0 4px 12px rgba(49, 46, 129, 0.18)',
+                boxShadow: '0 4px 14px rgba(21, 27, 84, 0.2)',
+                transition: 'transform 0.15s ease, box-shadow 0.15s ease',
               }}
             >
-              <div style={{ width: '42px', height: '42px', borderRadius: '10px', background: 'rgba(255,255,255,0.16)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                <ScanLine size={20} />
+              <div style={{ width: '44px', height: '44px', borderRadius: '10px', background: 'rgba(255,255,255,0.18)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                <ScanLine size={21} />
               </div>
-              <div style={{ flex: 1 }}>
-                <div style={{ fontSize: '0.9rem', fontWeight: 800 }}>1. QR-Based Attendance</div>
-                <div style={{ fontSize: '0.76rem', color: '#E0E7FF', marginTop: '0.15rem' }}>Scan student Mess QR pass with camera to auto-mark Present</div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: '0.94rem', fontWeight: 800 }}>Launch QR Attendance Scanner</span>
+                  <span style={{ fontSize: '0.66rem', fontWeight: 700, padding: '0.12rem 0.45rem', borderRadius: '999px', background: 'rgba(255,255,255,0.2)', color: '#FFFFFF', textTransform: 'uppercase', letterSpacing: '0.04em' }}>Primary</span>
+                </div>
+                <div style={{ fontSize: '0.76rem', color: '#DBEAFE', marginTop: '0.18rem' }}>Auto-starts camera, verifies signed pass, and displays student photo &amp; details</div>
               </div>
             </button>
 
@@ -1143,20 +1147,20 @@ export const MessManagementPage: React.FC<MessManagementPageProps> = () => {
                 display: 'flex',
                 alignItems: 'center',
                 gap: '0.9rem',
-                padding: '0.95rem 1.15rem',
-                backgroundColor: '#ECFDF5',
-                color: '#065F46',
-                border: '1px solid #A7F3D0',
+                padding: '0.95rem 1.2rem',
+                backgroundColor: '#F8FAFC',
+                color: '#0F172A',
+                border: '1px solid #E2E8F0',
                 borderRadius: '12px',
                 textAlign: 'left',
               }}
             >
-              <div style={{ width: '42px', height: '42px', borderRadius: '10px', background: '#D1FAE5', color: '#059669', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                <CheckCircle2 size={20} />
+              <div style={{ width: '44px', height: '44px', borderRadius: '10px', background: '#ECFDF5', color: '#059669', border: '1px solid #A7F3D0', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                <CheckCircle2 size={21} />
               </div>
-              <div style={{ flex: 1 }}>
-                <div style={{ fontSize: '0.9rem', fontWeight: 800 }}>2. Tap Student as Present</div>
-                <div style={{ fontSize: '0.76rem', color: '#047857', marginTop: '0.15rem' }}>Tap any student card or row below to mark Present (auto-saves)</div>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ fontSize: '0.92rem', fontWeight: 800, color: '#0F172A' }}>Manual Roster Fallback</div>
+                <div style={{ fontSize: '0.76rem', color: '#64748B', marginTop: '0.18rem' }}>Tap any student row or card below to toggle Present/Absent (auto-saves)</div>
               </div>
             </div>
           </div>
@@ -1662,8 +1666,16 @@ export const MessManagementPage: React.FC<MessManagementPageProps> = () => {
                               onClick={() => handleStudentStatusUpdate(student, isAte ? 'PENDING' : 'ATE')}
                               title={isAte ? 'Tap to unmark Present' : 'Tap student to mark Present'}
                             >
-                              <div className={`roster-avatar ${isAte ? 'ate' : ''}`}>
-                                {initial}
+                              <div className={`roster-avatar ${isAte ? 'ate' : ''}`} style={{ overflow: 'hidden', padding: 0 }}>
+                                {student.profilePicture ? (
+                                  <img
+                                    src={student.profilePicture}
+                                    alt={student.studentName}
+                                    style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                                  />
+                                ) : (
+                                  initial
+                                )}
                               </div>
                               <div className="roster-student-info">
                                 <span className="roster-student-name">
@@ -1777,8 +1789,16 @@ export const MessManagementPage: React.FC<MessManagementPageProps> = () => {
                       {/* Header: Avatar, Name, Roll No, External link */}
                       <div className="student-card-header">
                         <div className="student-card-identity">
-                          <div className="student-card-avatar">
-                            {initial}
+                          <div className="student-card-avatar" style={{ overflow: 'hidden', padding: 0 }}>
+                            {student.profilePicture ? (
+                              <img
+                                src={student.profilePicture}
+                                alt={student.studentName}
+                                style={{ width: '100%', height: '100%', objectFit: 'cover' }}
+                              />
+                            ) : (
+                              initial
+                            )}
                           </div>
                           <div className="student-card-meta-wrap">
                             <span

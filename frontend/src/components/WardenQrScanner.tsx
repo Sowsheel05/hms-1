@@ -67,8 +67,11 @@ export const WardenQrScanner: React.FC<WardenQrScannerProps> = ({
   const [photoLoadError, setPhotoLoadError] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [lastScannedAt, setLastScannedAt] = useState<string | null>(null);
+  const [rapidMode, setRapidMode] = useState<boolean>(false);
+  const [scanCount, setScanCount] = useState<number>(0);
   const scannerRef = useRef<Html5Qrcode | null>(null);
   const debounceRef = useRef<NodeJS.Timeout | null>(null);
+  const rapidTimerRef = useRef<NodeJS.Timeout | null>(null);
   const isVerifyingRef = useRef<boolean>(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -128,6 +131,7 @@ export const WardenQrScanner: React.FC<WardenQrScannerProps> = ({
 
       setVerifyResult(res);
       if (res.success) {
+        setScanCount((c) => c + 1);
         onVerified?.();
       }
     } catch (err: any) {
@@ -188,13 +192,33 @@ export const WardenQrScanner: React.FC<WardenQrScannerProps> = ({
     }
   }, [handleScannedCode]);
 
-  // Cleanup on unmount
+  // Auto-start camera on modal open and clean up on unmount
   useEffect(() => {
+    startScanner();
     return () => {
       stopScanner();
       if (debounceRef.current) clearTimeout(debounceRef.current);
+      if (rapidTimerRef.current) clearTimeout(rapidTimerRef.current);
     };
-  }, [stopScanner]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Rapid continuous scan mode: auto-reopen camera 2.2s after a successful scan
+  useEffect(() => {
+    if (rapidTimerRef.current) {
+      clearTimeout(rapidTimerRef.current);
+      rapidTimerRef.current = null;
+    }
+    if (rapidMode && verifyResult?.success && !isCameraStarted && !isVerifying) {
+      rapidTimerRef.current = setTimeout(() => {
+        handleRescan();
+      }, 2200);
+    }
+    return () => {
+      if (rapidTimerRef.current) clearTimeout(rapidTimerRef.current);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rapidMode, verifyResult, isCameraStarted, isVerifying]);
 
   // Close on Escape
   useEffect(() => {
@@ -277,9 +301,20 @@ export const WardenQrScanner: React.FC<WardenQrScannerProps> = ({
               <ScanLine size={20} color="#FFFFFF" />
             </div>
             <div style={{ minWidth: 0 }}>
-              <h2 id="warden-scanner-title" style={{ margin: 0, fontSize: '1.02rem', fontWeight: 800, color: '#FFFFFF', lineHeight: 1.25 }}>
-                Mess QR Scanner
-              </h2>
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                <h2 id="warden-scanner-title" style={{ margin: 0, fontSize: '1.02rem', fontWeight: 800, color: '#FFFFFF', lineHeight: 1.25 }}>
+                  Mess QR Scanner
+                </h2>
+                {scanCount > 0 && (
+                  <span style={{
+                    fontSize: '0.7rem', fontWeight: 700, padding: '0.12rem 0.5rem',
+                    borderRadius: '999px', background: 'rgba(16, 185, 129, 0.25)',
+                    color: '#A7F3D0', border: '1px solid rgba(167, 243, 208, 0.4)',
+                  }}>
+                    {scanCount} Verified
+                  </span>
+                )}
+              </div>
               <p style={{ margin: '0.1rem 0 0', fontSize: '0.75rem', color: 'rgba(255,255,255,0.78)' }}>
                 Warden attendance verification
               </p>
@@ -300,50 +335,66 @@ export const WardenQrScanner: React.FC<WardenQrScannerProps> = ({
           </button>
         </div>
 
-        {/* Filters — equal 2-column grid */}
+        {/* Filters — equal 2-column grid + Rapid Mode toggle */}
         <div style={{
           padding: '0.9rem 1.35rem', background: '#F8FAFC',
           borderBottom: '1px solid #E2E8F0',
-          display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '0.75rem',
+          display: 'flex', flexDirection: 'column', gap: '0.65rem',
         }}>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-            <label style={{ fontSize: '0.68rem', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-              Meal Slot
-            </label>
-            <select
-              value={scannerMeal}
-              onChange={e => setScannerMeal(e.target.value)}
-              style={{
-                width: '100%', height: '38px',
-                border: '1px solid #CBD5E1', borderRadius: '8px',
-                padding: '0 0.65rem', fontSize: '0.84rem',
-                fontWeight: 600, color: '#0F172A', background: '#FFFFFF',
-                cursor: 'pointer', boxSizing: 'border-box',
-              }}
-            >
-              <option value="BREAKFAST">Breakfast</option>
-              <option value="LUNCH">Lunch</option>
-              <option value="SNACKS">Evening Snacks</option>
-              <option value="DINNER">Dinner</option>
-            </select>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '0.75rem' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+              <label style={{ fontSize: '0.68rem', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                Meal Slot
+              </label>
+              <select
+                value={scannerMeal}
+                onChange={e => setScannerMeal(e.target.value)}
+                style={{
+                  width: '100%', height: '38px',
+                  border: '1px solid #CBD5E1', borderRadius: '8px',
+                  padding: '0 0.65rem', fontSize: '0.84rem',
+                  fontWeight: 600, color: '#0F172A', background: '#FFFFFF',
+                  cursor: 'pointer', boxSizing: 'border-box',
+                }}
+              >
+                <option value="BREAKFAST">Breakfast</option>
+                <option value="LUNCH">Lunch</option>
+                <option value="SNACKS">Evening Snacks</option>
+                <option value="DINNER">Dinner</option>
+              </select>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
+              <label style={{ fontSize: '0.68rem', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+                Date
+              </label>
+              <input
+                type="date"
+                value={scannerDate}
+                onChange={e => setScannerDate(e.target.value)}
+                style={{
+                  width: '100%', height: '38px',
+                  border: '1px solid #CBD5E1', borderRadius: '8px',
+                  padding: '0 0.65rem', fontSize: '0.84rem',
+                  fontWeight: 600, color: '#0F172A', background: '#FFFFFF',
+                  boxSizing: 'border-box',
+                }}
+              />
+            </div>
           </div>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem' }}>
-            <label style={{ fontSize: '0.68rem', fontWeight: 700, color: '#64748B', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
-              Date
-            </label>
+
+          <label style={{
+            display: 'inline-flex', alignItems: 'center', gap: '0.5rem',
+            fontSize: '0.78rem', fontWeight: 600, color: '#334155', cursor: 'pointer',
+            userSelect: 'none',
+          }}>
             <input
-              type="date"
-              value={scannerDate}
-              onChange={e => setScannerDate(e.target.value)}
-              style={{
-                width: '100%', height: '38px',
-                border: '1px solid #CBD5E1', borderRadius: '8px',
-                padding: '0 0.65rem', fontSize: '0.84rem',
-                fontWeight: 600, color: '#0F172A', background: '#FFFFFF',
-                boxSizing: 'border-box',
-              }}
+              type="checkbox"
+              checked={rapidMode}
+              onChange={(e) => setRapidMode(e.target.checked)}
+              style={{ accentColor: '#151B54', width: 15, height: 15, cursor: 'pointer' }}
             />
-          </div>
+            <span>Rapid Queue Mode (auto-reopen camera 2s after each verified scan)</span>
+          </label>
         </div>
 
         {/* Camera viewport — collapsed when showing scan result */}

@@ -59,20 +59,24 @@ export const StaticMessQrCard: React.FC<StaticMessQrProps> = ({
 
   useEffect(() => {
     let isMounted = true;
-    QRCode.toDataURL(activePayload, {
-      width: 220,
-      margin: 1,
-      color: {
-        dark: '#0F172A',
-        light: '#FFFFFF',
-      },
-    })
-      .then((url) => {
-        if (isMounted) setQrDataUrl(url);
+    if (activePayload && activePayload !== STATIC_MESS_QR_PAYLOAD) {
+      QRCode.toDataURL(activePayload, {
+        width: 220,
+        margin: 1,
+        color: {
+          dark: '#0F172A',
+          light: '#FFFFFF',
+        },
       })
-      .catch((err) => {
-        console.error('Failed to generate dynamic Mess QR:', err);
-      });
+        .then((url) => {
+          if (isMounted) setQrDataUrl(url);
+        })
+        .catch((err) => {
+          console.error('Failed to generate dynamic Mess QR:', err);
+        });
+    } else {
+      setQrDataUrl('');
+    }
 
     return () => {
       isMounted = false;
