@@ -8,6 +8,7 @@ on:
 
 jobs:
   validate-and-deploy:
+    if: github.repository == 'harsha-perfect-solutions/hms'
     name: Build & Zero-Downtime Deploy
     runs-on: ubuntu-latest
     steps:

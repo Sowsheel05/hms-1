@@ -56,6 +56,9 @@ npm --prefix frontend install
 echo "==> Generating Prisma client (without modifying database)..."
 npm --prefix backend run prisma:generate
 
+echo "==> Applying non-destructive schema column sync..."
+printf 'ALTER TABLE "Student" ADD COLUMN IF NOT EXISTS "profilePicture" TEXT;\n' | npx --prefix backend prisma db execute --stdin --schema backend/prisma/schema.prisma
+
 echo "==> Building backend and frontend production bundles..."
 npm --prefix backend run build
 npm --prefix frontend run build
